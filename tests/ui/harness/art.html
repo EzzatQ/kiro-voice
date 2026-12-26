@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- The app store's icon and banners, drawn by call.shot.mjs (store). The banner is the call card while the voice speaks. -->
+<html lang="en"><meta charset="utf-8"><title>Store art</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#19161d;color:#fff;font-family:'Space Grotesk',system-ui,sans-serif}
+body.icon{background:#0f2420}
+svg{position:absolute;inset:0;width:100%;height:100%}
+.words{position:absolute;margin:0}
+h1{margin:0;font-weight:700;letter-spacing:-.03em;line-height:1}
+p{margin:0;font-weight:500;line-height:1.3;white-space:nowrap}
+</style>
+<body><svg><path id="ghost"/><path id="eyes"/></svg><div class="words"><h1></h1><p></p></div>
+<script type="module">
+const q = new URLSearchParams(location.search), icon = q.get('theme') === 'icon', W = +q.get('w'), H = +q.get('h'), strip = H < 400
+document.body.className = q.get('theme')
+const $ = (id) => document.getElementById(id)
+const eye = (cx, cy, rx, ry) => `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${rx * 2} 0a${rx} ${ry} 0 1 0 ${-rx * 2} 0z`
+if (icon) {
+  const x = 116, w = 280, top = 84, hem = 398, amp = 17, r = w / 2
+  const y = (at) => (hem + amp * Math.sin((at - x) / (w / 3) * Math.PI * 2)).toFixed(1)
+  let d = `M${x} ${y(x)}V${top + r}a${r} ${r} 0 0 1 ${w} 0V${y(x + w)}`
+  for (let at = x + w; at >= x; at -= 2) d += `L${at} ${y(at)}`
+  $('ghost').setAttribute('d', d + 'z'); $('ghost').setAttribute('fill', '#00d492')
+  $('eyes').setAttribute('d', eye(x + w * 0.34, top + r * 1.02, w * 0.066, w * 0.1) + eye(x + w * 0.66, top + r * 1.02, w * 0.066, w * 0.1)); $('eyes').setAttribute('fill', '#0f2420')
+} else {
+  // Its hem moves with the voice: louder in the middle of a phrase, nearly still between two.
+  const [hem, amp, step, left, eyes, rx, ry, gap, text, big, small] = strip ? [222, 17, 92, 92, 112, 19, 31, 78, 268, 84, 31] : [536, 38, 150, 96, 262, 38, 62, 150, 372, 144, 44]
+  const y = (at) => (hem + amp * (0.45 + 0.55 * Math.sin(at / W * Math.PI * 2.2 - 0.5) ** 2) * Math.sin(at / step * Math.PI * 2)).toFixed(1)
+  let d = `M0 0H${W}V${y(W)}`
+  for (let at = W; at >= 0; at -= 2) d += `L${at} ${y(at)}`
+  $('ghost').setAttribute('d', d + 'z'); $('ghost').setAttribute('fill', '#8e48ff')
+  $('eyes').setAttribute('d', eye(left + rx, eyes, rx, ry) + eye(left + rx + gap, eyes, rx, ry)); $('eyes').setAttribute('fill', '#fff')
+  const box = document.querySelector('.words').style, h1 = document.querySelector('h1'), p = document.querySelector('p')
+  h1.textContent = 'Kiro Voice'; p.textContent = 'Do your work on the go, hands-free.'
+  box.left = text + 'px'; box.top = eyes + 'px'; box.transform = 'translateY(-50%)'
+  h1.style.fontSize = big + 'px'; p.style.fontSize = small + 'px'; p.style.marginTop = small * 0.4 + 'px'
+}
+</script></body></html>

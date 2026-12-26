@@ -1,0 +1,3 @@
+# Installed by Kiro Crew for the backend process only (never into the gateway).
+boto3>=1.34,<2
+aws-sdk-bedrock-runtime[awscrt]==0.15.0

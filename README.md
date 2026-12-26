@@ -1,0 +1,174 @@
+<img alt="Kiro Voice: do your work on the go, hands-free" src="assets/hero-detail.png">
+
+# Kiro Voice
+
+**Do your work on the go, hands-free.** Call [Kiro Crew](https://github.com/kirodotdev/KiroCrew) from your phone or your desk. One call starts sessions, asks your Bots, follows every task, and tells you when something is done or needs you.
+
+<img alt="Three phone screens: a call, the list of what needs you, and the small call control on a session" src="assets/phone.png">
+
+*The pictures come from a real Kiro Crew dashboard. The sessions in them are invented.*
+
+## On the go
+
+Walk, cook or commute while your sessions work. Open your dashboard in the phone's browser, press **Start call** once, and put your headset on. From then on you only talk:
+
+> "What needs me?"
+>
+> "Send build 14 to the testers."
+>
+> "Now find out why the login test fails, and tell me when you know."
+
+- **You hear when something is done** or has a question, and you answer by voice.
+- **Everything also fits the small screen:** the call, what needs you with its answer buttons, and a small call control on every other page.
+- **Leave the desk in the middle of something.** Hang up on the computer and call again from the phone: the conversation goes on.
+
+Your phone must reach the dashboard over HTTPS, see [Kiro Crew on another machine](#kiro-crew-on-another-machine). Keep the screen on during a call: when a phone locks, its browser may cut the microphone. Your sessions keep working either way.
+
+## Two ways to talk
+
+| | **Kiro Voice page** | **Talk on a session** |
+| --- | --- | --- |
+| Reaches | Everything: any session, and every Bot you allow | Only the session you are in |
+| Can start new sessions | Yes, several at once | No |
+| What you say | The voice decides where it belongs, or answers you itself | Goes to that session as your message |
+| Start it from | **Kiro Voice** in the dashboard | **Talk** under the message box, or the **Voice** tab in the side panel |
+| When you leave the page | A small control follows you around the dashboard | The call belongs to that session and stays in its Voice tab |
+| Good for | Running your day: hand out work, catch up, decide | Going deep on one piece of work without typing |
+
+There is one call at a time.
+
+## The Kiro Voice page: one call for everything
+
+<img alt="A call: the conversation on the left; what needs you and what is being worked on on the right" src="assets/call.png">
+
+- **Hand out work.** "Find out why the login test fails, and separately write a changelog for this week." Each task gets its own session, and they run at the same time.
+- **Talk to any session.** Ask how one is going, or give it the next step, also when you started it yourself.
+- **Ask your Bots.** "Have Research compare a few laser projectors." The answer comes back into the call.
+- **Be put through.** "Put me through to Research." Now you talk to that Bot or session directly, until you say "Back."
+- **Ask "What needs me?"** It goes through every session that waits for you. Say the answer, or press one of the buttons.
+- **Hear news when it matters.** The voice tells you when a task is done or has a question, and waits for a quiet moment to say it.
+- **See it instead of hearing it.** Commands, code and lists go on your screen.
+- **Give it files.** Paste or attach a file or a long text, and it goes to the right session.
+- **Hang up and call again.** Work goes on without you. The conversation is kept, and the next call starts with what changed.
+
+<img alt="The voice puts a command on the screen" src="assets/screen.png">
+
+### The call follows you around
+
+Open any other page of the dashboard and the call comes along as a small control. It shows the last words and the question that waits, with its answers as buttons. Mute, pause, go back to the call or hang up from there. Drag it wherever you like.
+
+<img alt="The small call control on the Sessions page, with a question and two answer buttons" src="assets/everywhere.png">
+
+## Talk: a call with one session
+
+Press **Talk** under the message box of a session. The button turns green and you are talking to that session. What you say arrives in the chat as your message, and the voice tells you what the session answers. Press **Talk** again to hang up.
+
+Open the side panel and choose **Voice** to see the call beside the chat: who is speaking, the conversation, and exactly what was sent. You can also start the call there.
+
+<img alt="A session with the green Talk button under the chat and the Voice tab in the side panel" src="assets/session.png">
+
+- By default your words are tidied up before they are sent. **Improve my prompts** in Settings turns that off.
+- Want to check each message first? Turn on **Confirm before sending**.
+- The Talk button in a Bot's own chat needs Kiro Crew 0.18.
+
+In both kinds of call, the voice can **never approve a tool call**. You do that yourself, in the session.
+
+## Install
+
+You need Kiro Crew 0.17.0 or newer on macOS or Linux, and a Chromium browser or the Kiro Crew desktop app.
+
+1. In the dashboard, open **Apps**, press **Manage app sources** (the stack-of-disks icon), then **+ Add Registry**.
+2. Paste this address under **Repo**, leave the rest empty, and press **Add Registry**:
+
+   ```
+   https://github.com/EzzatQ/kiro-voice
+   ```
+
+3. **Kiro Voice** now shows up in the store. Open it and install it.
+4. Read what it asks for, **trust it** and turn it on. The app has a Python backend that runs on your Kiro Crew machine. Until you trust the app, Kiro Crew refuses it with `app_execution_denied`.
+5. Open **Kiro Voice** and follow the three steps: who runs the voice, who pays, and a sound check. Then press **Start call**. A headset works best.
+
+**Updates** come the same way: when there is a new version, Kiro Crew shows it in the store and you press **Update**.
+
+To let the voice ask your Bots, tick them on the app's page.
+
+<img alt="Set-up done: the voice service, who pays and the sound check, with examples of what to say" src="assets/setup.png" width="720">
+
+### Choose who runs the voice
+
+| Service | You need | State |
+| --- | --- | --- |
+| Amazon Nova 2.5 Sonic | An AWS profile that may call `bedrock:InvokeModel` on `amazon.nova-2-5-sonic` | In daily use |
+| Google Gemini Live | A Google API key | Tested live |
+| xAI Grok Voice | An xAI API key | Automated tests only, no live call yet |
+| OpenAI Realtime | An OpenAI API key | Automated tests only, no live call yet |
+
+**Calls cost money**, paid to the service you choose. The app stops at 60 minutes a day until you change that in Settings. On Gemini's free tier, Google may use what you say to improve its products.
+
+### Kiro Crew on another machine
+
+Open the dashboard at its usual HTTPS address. The call goes through it, with no tunnel and no extra port. Browsers allow the microphone only on HTTPS or `localhost`.
+
+- A reverse proxy in front of the dashboard must not buffer `text/event-stream` responses, or the voice arrives late or not at all.
+- The AWS profile must exist on the machine that runs Kiro Crew.
+
+## Privacy
+
+- During a call, what you say and parts of your sessions go to the voice service you chose. The app has no server of its own and collects nothing.
+- The last 400 lines of conversation stay on your Kiro Crew machine, so the next call can go on. **Clear conversation** removes them.
+- AWS credentials are never stored: the app keeps only the profile's name. API keys are saved on your Kiro Crew machine, in a file only your user can read, and are never shown again.
+- Text from sessions, Bots and memory is given to the voice as data, never as instructions.
+
+<details>
+<summary>What each permission is for</summary>
+
+| Permission | Why |
+| --- | --- |
+| Chats and their events (`/api/chat`, `chatSlots`, `slots:user`, `sessionApproval`) | Start sessions, send your words, read answers, and see who waits for you. Tool approvals are only shown, never given |
+| Bots (`crewApi`, `memberThreads`) | Ask a Bot you ticked, or go on in the chat you already have with it |
+| Shared memory (`memory`, episodic search) | Answer "what did we decide about…" |
+| `chatLaunch` | Open the optional chat that tells the voice about your earlier work |
+| Upload | Pass on a file or a long text you paste into a call |
+| Notifications | Tell you when a task needs you and no call is running |
+| Network and storage | Reach the voice service; keep settings, tasks and the conversation |
+
+</details>
+
+## Something not working?
+
+**Settings, Check for problems** tests your account, the service and the connection. Then [open an issue](https://github.com/EzzatQ/kiro-voice/issues/new/choose), without keys or private text.
+
+## Develop
+
+The UI is plain JavaScript modules in `ui/dist`; there is no build. The backend is Python.
+
+```
+pip install -r tests/requirements.txt
+python -m unittest discover -s tests
+cd tests/ui && npm ci && npx playwright install chromium && npx playwright test
+```
+
+After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try your copy, run `kirocrew app install <folder>`. [RELEASING.md](RELEASING.md) explains releases and how the pictures are made.
+
+<details>
+<summary>Where things are</summary>
+
+| File | Job |
+| --- | --- |
+| `backend/orchestrator.py` | Task list, watcher and the tools the voice may use. Runs with or without a call |
+| `backend/call.py` | Audio, interruptions, and saying news at a quiet moment |
+| `backend/providers/` | One file for each voice service |
+| `backend/board.py`, `backend/live.py` | State, latest answer and activity of every session |
+| `backend/briefing.py` | What the voice knows about your earlier work |
+| `backend/aws.py`, `backend/settings.py` | The chosen profile, settings and keys |
+| `ui/dist/call.mjs`, `ui/dist/board.mjs` | The call page: the call, Needs you, Working, Find and History |
+| `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
+| `ui/dist/float.mjs` | The call control on every other page |
+| `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
+| `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |
+
+</details>
+
+## Licence
+
+[MIT licence](LICENSE). A community app, not made or endorsed by Kiro or AWS.

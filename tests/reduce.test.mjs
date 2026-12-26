@@ -1,0 +1,97 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { EMPTY, reduce } from '../ui/dist/reduce.mjs?v=dev'
+
+const run = (s, ...events) => events.reduce((a, e) => reduce(a, e, 5000), s)
+const live = { ...EMPTY, status: 'listening' }
+const says = (role, text, more) => ({ t: 'transcript', role, text, ...more })
+const words = (s) => s.lines.map((l) => [l.role, l.text])
+
+test('words go on the last line while it is open and of the same speaker', () => {
+  let s = run(live, says('user', 'hel'), says('user', 'lo'), says('assistant', 'Hi'), says('user', 'and'))
+  assert.deepEqual(words(s), [['user', 'hello'], ['assistant', 'Hi'], ['user', 'and']])
+  s = run(s, says('user', 'and then', { cumulative: true, final: true }), says('user', 'more'))
+  assert.deepEqual(words(s), [['user', 'hello'], ['assistant', 'Hi'], ['user', 'and then'], ['user', 'more']])
+})
+test('what the voice says after a tool is a line of its own', () => {
+  const s = run(live, says('assistant', 'Let me check.'), { t: 'tool', name: 'read_session', status: 'done', target: 'Docs' }, says('assistant', 'It is done.'))
+  assert.deepEqual(s.lines.map((l) => l.text), ['Let me check.', 'Docs', 'It is done.'])
+})
+test('one line for each item and role', () => {
+  let s = run(live, says('user', 'a', { itemId: '1' }), says('user', 'b', { itemId: '2' }), says('user', 'aa', { itemId: '1', final: true }), says('user', 'x', { itemId: '1' }), says('assistant', 'y', { itemId: '1' }))
+  assert.deepEqual(words(s), [['user', 'aa'], ['user', 'b'], ['assistant', 'y']])
+  s = run(s, says('user', 'AA', { itemId: '1', final: true }))
+  assert.equal(s.lines[0].text, 'AA')
+})
+test('waiting begins with the owner and ends with the voice', () => {
+  let s = run(live, says('user', 'a'))
+  assert.equal(s.waitAt, 5000)
+  assert.equal(run(s, says('assistant', 'b')).waitAt, 0)
+  s = run(s, { t: 'turn_complete' })
+  assert.deepEqual([s.waitAt, s.lines[0].done], [0, true])
+  assert.equal(run(s, says('user', 'c')).lines.length, 2)
+})
+test('keeps the last 80 lines', () => {
+  const s = run(live, ...Array.from({ length: 100 }, (_, i) => says('user', `${i}`, { final: true })))
+  assert.deepEqual([s.lines.length, s.lines[0].text], [80, '20'])
+})
+test('state, closed, socket_closed, error', () => {
+  const starting = { ...EMPTY, status: 'connecting', starting: true }
+  const s = run(starting, { t: 'state', state: 'listening', provider: 'nova' })
+  assert.deepEqual([s.status, s.starting, s.provider], ['listening', false, 'nova'])
+  const pending = { ...s, pending: { pendingId: 1 } }
+  assert.deepEqual((({ status, pending: p, stopReason }) => [status, p, stopReason])(run(pending, { t: 'closed', reason: 'idle' })), ['idle', null, 'idle'])
+  const dropped = run(pending, { t: 'socket_closed', code: 1006 })
+  assert.deepEqual([dropped.status, dropped.pending, dropped.code], ['idle', null, 'dropped'])
+  const moved = run({ ...s, code: 'x' }, { t: 'socket_closed', code: 4001 })
+  assert.equal(moved.code, 'moved')
+  assert.match(moved.error, /newer window/)
+  assert.equal(run({ ...s, code: 'daily_cap' }, { t: 'socket_closed', code: 1006 }).code, 'daily_cap')
+  assert.equal(run(EMPTY, { t: 'socket_closed', code: 1006 }).code, '')
+  assert.deepEqual((({ status, error, code }) => [status, error, code])(run(s, { t: 'error', message: 'm', code: 'c' })), ['listening', 'm', 'c'])
+  assert.deepEqual((({ status, starting: x }) => [status, x])(run(starting, { t: 'error', message: 'm' })), ['idle', false])
+})
+test('what waits for an OK', () => {
+  const s = run(live, { t: 'pending', pendingId: 'p', title: 'T' })
+  assert.deepEqual([s.pending.title, s.pendingShownAt], ['T', 5000])
+  assert.equal(run(s, { t: 'pending_cleared', pendingId: 'other' }).pending.pendingId, 'p')
+  assert.equal(run(s, { t: 'pending_cleared', pendingId: 'p' }).pending, null)
+  const sent = run(s, { t: 'sent', title: 'T' })
+  assert.deepEqual([sent.pending, sent.notice], [null, 'Sent to T.'])
+  const l = run(s, { t: 'relayed', text: 'x', queued: true, rewritten: false, asSpoken: true }).lines[0]
+  assert.deepEqual([l.role, l.text, l.queued, l.rewritten, l.asSpoken], ['sent', 'x', true, false, true])
+})
+test('chip, sink, meter, echo, mic, ttfa', () => {
+  const s = run({ ...live, waitAt: 9, noMic: true }, { t: 'chip', state: 'hearing' })
+  assert.deepEqual([s.chip, s.waitAt], ['hearing', 9])
+  assert.equal(run(s, { t: 'chip', state: 'speaking' }).waitAt, 0)
+  assert.match(run(s, { t: 'sink', result: 'fallback' }).notice, /not connected/)
+  assert.match(run(s, { t: 'sink', result: 'unsupported' }).notice, /cannot choose/)
+  assert.deepEqual(run(s, { t: 'meter', minutesToday: 3, capMinutes: 60 }).meter, { minutesToday: 3, capMinutes: 60 })
+  assert.deepEqual(run(s, { t: 'echo', risk: 1 }).echo, { risk: 1 })
+  const m = run(s, { t: 'mic', sampleRate: 1 })
+  assert.deepEqual([m.mic, m.noMic], [{ sampleRate: 1 }, false])
+  assert.deepEqual(run(s, ...Array.from({ length: 25 }, (_, ms) => ({ t: 'ttfa', ms }))).ttfa, Array.from({ length: 20 }, (_, i) => i + 5))
+})
+test('the board, and who is on the line', () => {
+  const past = { at: 1, seconds: 2, lines: [] }
+  let s = run({ ...live, past }, { t: 'tasks', tasks: [1], sessionCount: 4 })
+  assert.deepEqual([s.tasks, s.bots, s.sessions, s.events, s.cards, s.past, s.sessionTotal, s.lines.length], [[1], [], [], [], [], past, 4, 0])
+  s = run(s, { t: 'tasks', direct: 'Ada', directKey: 'k', sessionTotal: 9, sessionCount: 4 })
+  assert.deepEqual([s.directKey, s.sessionTotal, s.lines[0].role], ['k', 9, 'break'])
+  assert.match(s.lines[0].text, /Ada/)
+  assert.match(run(s, { t: 'tasks' }).lines[1].text, /Kiro Voice/)
+  assert.equal(run(EMPTY, { t: 'tasks', direct: 'Ada' }).lines.length, 0)
+  assert.equal(run(s, { t: 'announce', task: 'T1' }).about, 'T1')
+})
+test('typed, attached and tools', () => {
+  const s = run(live, { t: 'typed', text: 'x' })
+  assert.deepEqual([s.lines[0], s.waitAt], [{ role: 'user', text: 'x', done: true, typed: true }, 5000])
+  assert.deepEqual(run(live, ...[1, 2, 3, 4, 5, 6, 7].map((id) => ({ t: 'attached', id, name: 'n', kind: 'file' }))).attached.map((a) => a.id), [2, 3, 4, 5, 6, 7])
+  const on = run(s, { t: 'tool', name: 'read_session', status: 'start' })
+  assert.deepEqual([on.tool, on.toolAt, on.waitAt], ['read_session', 5000, 0])
+  const off = run(on, { t: 'tool', name: 'read_session', status: 'done', target: 'Docs' })
+  assert.deepEqual([off.tool, off.toolAt, off.waitAt, off.lines[1]], ['', 0, 5000, { role: 'did', name: 'read_session', text: 'Docs', done: true }])
+  assert.equal(run(on, { t: 'tool', name: 'x', status: 'done', ok: false }).lines.length, 1)
+})
+test('an unknown message changes nothing', () => assert.equal(reduce(live, { t: 'new' }), live))

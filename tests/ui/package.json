@@ -1,0 +1,15 @@
+{
+  "name": "kiro-voice-ui-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "refresh-tokens": "node refresh-host-tokens.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "axe-core": "4.14.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

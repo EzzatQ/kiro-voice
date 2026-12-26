@@ -1,0 +1,144 @@
+{
+  "name": "kiro-voice",
+  "version": "0.1.0",
+  "displayName": "Kiro Voice",
+  "description": "Do your work on the go, hands-free: call Kiro Crew, and it starts sessions, asks your Bots and follows every task. It tells you when something is done or needs you, and it can never approve a tool call. Runs on Amazon Nova 2.5 Sonic with your AWS profile, or on Gemini, Grok or OpenAI with an API key.",
+  "repo": "kiro-voice",
+  "tags": [
+    "voice",
+    "speech",
+    "hands-free",
+    "automation",
+    "orchestration",
+    "productivity"
+  ],
+  "highlights": [
+    "One call for all your work: start tasks, answer questions and hear results without switching sessions",
+    "Made for the phone too: talk while you walk, and answer what needs you by voice or with one tap",
+    "Several tasks at once, each in its own session",
+    "Ask \"What needs me?\" and go through every session that waits for you",
+    "Talk to one Bot or session, then say \"back\"",
+    "Hang up and call again: the voice tells you what changed",
+    "Amazon Nova, Gemini, Grok or OpenAI, on your own account",
+    "The voice can never approve a tool call"
+  ],
+  "author": "EzzatQ",
+  "license": "MIT",
+  "links": [
+    {
+      "label": "Source code",
+      "url": "https://github.com/EzzatQ/kiro-voice"
+    },
+    {
+      "label": "Report a problem",
+      "url": "https://github.com/EzzatQ/kiro-voice/issues"
+    },
+    {
+      "label": "What's new",
+      "url": "https://github.com/EzzatQ/kiro-voice/blob/main/CHANGELOG.md"
+    }
+  ],
+  "minKiroCrewVersion": "0.17.0",
+  "defaultEnabled": false,
+  "iconPath": "assets/icon.png",
+  "heroImage": "assets/hero.png",
+  "heroImageDetail": "assets/hero-detail.png",
+  "screenshots": [
+    "assets/phone.png",
+    "assets/call.png",
+    "assets/session.png",
+    "assets/everywhere.png",
+    "assets/screen.png"
+  ],
+  "platform": {
+    "os": [
+      "macos",
+      "linux"
+    ]
+  },
+  "permissions": {
+    "api": [
+      "/apps/kiro-voice/api",
+      "/apps/kiro-voice/api/*",
+      "/api/chat",
+      "/api/chat/slots",
+      "/api/chat/slots/*",
+      "=/api/memory/episodic/search",
+      "=/api/upload/file",
+      "/api/notifications/push"
+    ],
+    "events": [
+      "slots:user"
+    ],
+    "sessionApproval": true,
+    "memberThreads": true,
+    "chatLaunch": {
+      "keyPrefix": "kiro-voice-setup-",
+      "agents": [
+        "kirocrew"
+      ],
+      "memoryModes": [
+        "persistent"
+      ]
+    },
+    "network": true,
+    "storage": true,
+    "memory": "shared",
+    "chatSlots": true,
+    "crewApi": [
+      "responses:write",
+      "bots:chat",
+      "bots:read"
+    ]
+  },
+  "credentialMasks": [
+    "secrets/"
+  ],
+  "backend": {
+    "entryPoint": "backend/main.py",
+    "type": "python",
+    "port": "auto",
+    "healthCheck": "/health",
+    "signedPrincipal": true
+  },
+  "ui": {
+    "entry": "dist/index.mjs",
+    "pages": [
+      {
+        "route": "/apps/kiro-voice",
+        "label": "Kiro Voice",
+        "icon": "AudioLines"
+      }
+    ]
+  },
+  "contributes": {
+    "panelTabs": [
+      {
+        "id": "voice",
+        "title": "Voice",
+        "menuLabel": "Kiro Voice",
+        "menuDescription": "Speak with this session, read what was said, and check each message before it goes out.",
+        "icon": "AudioLines",
+        "entry": "dist/panel.mjs"
+      }
+    ],
+    "sessionControls": [
+      {
+        "id": "talk",
+        "entryPoint": "dist/session-control.mjs",
+        "label": "Talk",
+        "icon": "AudioLines",
+        "statusPath": "status"
+      }
+    ]
+  },
+  "notifications": {
+    "channels": [
+      {
+        "id": "waiting",
+        "name": "A task needs you",
+        "defaultPriority": "default"
+      }
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+// What each message of a call changes on the page. Pure: a state and an event give the next state.
+const LINES = 80
+const NUMBERS = 20
+const ATTACHED = 6
+
+export const NO_PAST = { at: 0, seconds: 0, lines: [] }
+export const EMPTY = {
+  status: 'idle', provider: '', sessionKey: '', starting: false, stay: false, since: 0,
+  lines: [], pending: null, pendingShownAt: 0, error: '', code: '', notice: '', stopReason: '', meter: null, echo: null,
+  tool: '', toolAt: 0, waitAt: 0, mic: null, noMic: false, muted: false, paused: false, chip: '', ttfa: [], awake: '',
+  tasks: [], bots: [], sessions: [], sessionCount: 0, sessionTotal: 0, events: [], cards: [], past: NO_PAST,
+  direct: '', directKey: '', about: '', attached: [], answered: {},
+}
+// What ends with a call, whatever ended it.
+export const OVER = { status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '' }
+
+export const isActive = (s) => !!s.starting || s.status === 'listening'
+const inCall = (s) => isActive(s) || s.status === 'reconnecting'
+const add = (lines, line) => [...lines, line].slice(-LINES)
+const swap = (lines, i, line) => lines.map((l, n) => (n === i ? line : l))
+const contents = ({ t: _t, ...rest }) => rest
+
+function transcript(s, { role, text = '', final = false, cumulative = false, itemId }, now) {
+  const heard = text.trim() ? { waitAt: role === 'user' ? now : role === 'assistant' ? 0 : s.waitAt } : {}
+  if (itemId) {
+    const i = s.lines.findIndex((l) => l.itemId === itemId && l.role === role)
+    if (i >= 0 && s.lines[i].final && !final) return s
+    const line = { role, text, done: !!final, itemId, final: !!final }
+    if (i < 0) return text ? { ...s, ...heard, lines: add(s.lines, line) } : s
+    return { ...s, ...heard, lines: swap(s.lines, i, { ...line, text: text || s.lines[i].text }) }
+  }
+  const i = s.lines.length - 1
+  const open = i >= 0 && s.lines[i].role === role && !s.lines[i].done && !s.lines[i].itemId // anything in between begins a new line
+  if (!open) return text ? { ...s, ...heard, lines: add(s.lines, { role, text, done: !!final }) } : s
+  const said = s.lines[i].text
+  return { ...s, ...heard, lines: swap(s.lines, i, { role, text: cumulative ? text || said : said + text, done: !!final }) }
+}
+
+function board(s, e) {
+  const list = (x) => (Array.isArray(x) ? x : [])
+  const sessionCount = e.sessionCount ?? 0
+  const next = { ...s, tasks: list(e.tasks), bots: list(e.bots), sessions: list(e.sessions), events: list(e.events), cards: list(e.cards),
+    sessionCount, sessionTotal: e.sessionTotal ?? sessionCount, past: e.past || s.past, direct: e.direct || '', directKey: e.directKey || '' }
+  if (next.direct !== s.direct && inCall(s)) next.lines = add(s.lines, { role: 'break', text: `${next.direct || 'Kiro Voice'} is on the line`, done: true })
+  return next
+}
+
+const SINK = { fallback: 'Your chosen speaker is not connected. The system’s speaker is used.', unsupported: 'This browser cannot choose a speaker. The system’s speaker is used.' }
+
+export function reduce(s, e, now = Date.now()) {
+  switch (e.t) {
+    case 'transcript': return transcript(s, e, now)
+    case 'turn_complete': return { ...s, waitAt: 0, lines: s.lines.map((l) => (l.done ? l : { ...l, done: true })) }
+    case 'state': return { ...s, status: e.state, provider: e.provider || s.provider, starting: e.state === 'connecting' && s.starting }
+    case 'closed': return { ...s, ...OVER, stopReason: e.reason || '' }
+    case 'socket_closed': return { ...s, ...OVER,
+      ...(e.code === 4001 ? { code: 'moved', error: 'Voice moved to a newer window.' } : { code: s.code || (inCall(s) ? 'dropped' : '') }) }
+    case 'error': return { ...s, ...(s.starting ? OVER : {}), error: e.message || 'Something went wrong.', code: e.code || '' }
+    case 'pending': return { ...s, pending: e, pendingShownAt: now }
+    case 'pending_cleared': return s.pending && s.pending.pendingId === e.pendingId ? { ...s, pending: null, pendingShownAt: 0 } : s
+    case 'sent': return { ...s, pending: null, pendingShownAt: 0, notice: e.title ? `Sent to ${e.title}.` : 'Sent.' }
+    case 'relayed': return { ...s, lines: add(s.lines, { role: 'sent', text: e.text || '', queued: !!e.queued, rewritten: !!e.rewritten, asSpoken: !!e.asSpoken, done: true }) }
+    case 'chip': return { ...s, chip: e.state || '', waitAt: e.state === 'speaking' ? 0 : s.waitAt }
+    case 'sink': return SINK[e.result] ? { ...s, notice: SINK[e.result] } : s
+    case 'meter': return { ...s, meter: contents(e) }
+    case 'echo': return { ...s, echo: contents(e) }
+    case 'mic': return { ...s, mic: contents(e), noMic: false }
+    case 'ttfa': return Number.isFinite(e.ms) ? { ...s, ttfa: [...s.ttfa, e.ms].slice(-NUMBERS) } : s
+    case 'tasks': return board(s, e)
+    case 'announce': return { ...s, about: e.task || '' }
+    case 'typed': return { ...s, waitAt: now, lines: add(s.lines, { role: 'user', text: e.text || '', done: true, typed: true }) }
+    case 'attached': return { ...s, attached: [...s.attached, { id: e.id, name: e.name, kind: e.kind }].slice(-ATTACHED) }
+    case 'tool':
+      if (e.status === 'start') return { ...s, tool: e.name, toolAt: now, waitAt: 0 }
+      return { ...s, tool: '', toolAt: 0, waitAt: now, lines: e.ok === false ? s.lines : add(s.lines, { role: 'did', name: e.name, text: e.target || '', done: true }) }
+    default: return s
+  }
+}

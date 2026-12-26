@@ -1,0 +1,182 @@
+import asyncio
+import unittest
+
+from backend.providers import link as links
+from tests.call_fakes import LOUD, PCM, SILENCE, CallCase, settle
+
+
+class SoundUp(CallCase):
+    async def test_which_frames_are_passed_on(self):
+        self.new()
+        await self.call.audio(SILENCE)
+        await self.say("start", sessionKey="s1")
+        for frame in (b"", b"abc", bytes(16002), bytes(16000), SILENCE):
+            await self.call.audio(frame)
+        self.assertEqual([len(f) for f in self.link.heard], [16000, 3200])
+        await self.call.close()
+        await self.call.audio(SILENCE)
+        self.assertEqual(len(self.link.heard), 2)
+
+    async def test_loudspeaker_mode(self):
+        self.settings.update_config({"audioOutput": "speakers"})
+        await self.begin(halfDuplex=True)
+        await self.happen(links.Sound(PCM))
+
+        async def passed() -> bool:
+            before = len(self.link.heard)
+            await self.call.audio(LOUD)
+            return len(self.link.heard) > before
+        self.assertFalse(await passed())
+        self.assertEqual(self.call.chip()["voice"], "speaking")
+        await self.say("ptt", down=True)
+        self.assertTrue(await passed())
+        await self.say("ptt", down=False)
+        self.assertFalse(await passed())
+        await self.say("pause", on=True)
+        self.assertTrue(await passed())
+        await self.say("pause", on=False)
+        await self.say("playback", idle=False)
+        self.assertFalse(await passed())
+        await self.say("playback", idle=True)
+        self.assertTrue(await passed())
+
+    async def test_only_with_both_the_setting_and_the_page(self):
+        await self.begin(halfDuplex=True)
+        await self.happen(links.Sound(PCM))
+        await self.call.audio(LOUD)
+        self.assertEqual(len(self.link.heard), 1)
+
+    async def test_a_gap_is_logged(self):
+        await self.begin()
+        await self.call.audio(SILENCE)
+        self.time.now += 2.9
+        with self.assertNoLogs("kiro-voice"):
+            await self.call.audio(SILENCE)
+        self.time.now += 3
+        with self.assertLogs("kiro-voice"):
+            await self.call.audio(SILENCE)
+
+    async def test_a_failure_ends_the_call_once(self):
+        await self.begin()
+        self.link.failing["hear"] = ConnectionError("gone")
+        await self.call.audio(SILENCE)
+        await self.call.audio(SILENCE)
+        self.assertEqual(self.page.of("error"), [{"t": "error", "code": "dropped",
+                                                  "message": "voice connection failed: ConnectionError"}])
+        self.assertEqual(self.page.of("closed"), [{"t": "closed", "reason": "provider_closed"}])
+        self.assertEqual(self.call.chip()["detail"], "error: ConnectionError")
+
+
+class Events(CallCase):
+    async def test_words(self):
+        await self.begin()
+        await self.happen(links.Words("user", "fix it", final=True, whole=True, item="i1"))
+        self.assertEqual(self.page.of("transcript"), [{"t": "transcript", "role": "user", "text": "fix it",
+                                                       "final": True, "cumulative": True, "itemId": "i1"}])
+        self.assertTrue(self.call.chip()["tooltip"].endswith("You: fix it"))
+        await self.happen(links.Words("assistant", "x" * 150))
+        self.assertTrue(self.call.chip()["tooltip"].endswith("Voice: " + "x" * 120))
+        self.assertLessEqual(len(self.call.chip()["tooltip"]), 200)
+
+    async def test_sound_cut_and_turn(self):
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        self.assertEqual(self.page.sound, [PCM])
+        self.assertEqual(self.call.chip()["voice"], "speaking")
+        await self.happen(links.Cut())
+        self.assertEqual(len(self.page.of("interrupted")), 1)
+        self.assertEqual(self.call.chip()["voice"], "listening")
+        await self.happen(links.TurnDone())
+        self.assertEqual(len(self.page.of("turn_complete")), 1)
+
+    async def test_playback_idle_lets_the_link_go_on(self):
+        await self.begin()
+        await self.happen(links.Sound(PCM), links.TurnDone())
+        self.assertEqual(self.link.all("quiet"), [])
+        await self.say("playback", idle=True)
+        self.assertEqual(self.link.did.count(("quiet",)), 1)
+
+    async def test_fault(self):
+        await self.begin()
+        await self.happen(links.Fault("connection ended: ExpiredToken"), links.Fault("ExpiredToken"))
+        self.assertEqual(self.errors, ["aws_signin", ""])
+        self.assertTrue(self.call.active)
+        await self.happen(links.Ended())
+        self.assertEqual(self.page.of("closed")[0]["reason"], "provider_closed")
+        self.assertEqual(self.call.chip()["voice"], "error")
+
+    async def test_a_broken_stream(self):
+        await self.begin()
+        await self.happen(RuntimeError("boom"))
+        self.assertEqual(self.page.of("error")[0]["message"], "voice connection failed: RuntimeError")
+        self.assertFalse(self.call.active)
+
+    async def test_the_vendor_leaves(self):
+        self.prepare = lambda link: setattr(link, "renewing", asyncio.Event())
+        await self.begin(desk=True)
+        await self.happen(links.Leaving("5s"), links.Leaving("4s"))
+        self.assertEqual(self.link.did.count(("renew",)), 1)
+        await self.say("text", text="meanwhile")
+        await self.happen(links.Call("c1", "start_task", {}))
+        self.assertEqual((self.link.all("typed"), self.link.all("answer")), ([], []))
+        self.link.renewing.set()
+        await settle()
+        self.assertEqual([m["state"] for m in self.page.of("state")], ["listening", "reconnecting", "listening"])
+        self.assertEqual(self.link.all("typed"), ["meanwhile"])
+        self.assertEqual(len(self.link.all("answer")), 1)
+
+    async def test_a_renewal_that_fails(self):
+        await self.begin()
+        self.link.failing["renew"] = OSError("network")
+        await self.happen(links.Leaving(""))
+        self.assertEqual(self.errors, ["offline"])
+        self.assertFalse(self.call.active)
+
+
+class PageMessages(CallCase):
+    async def test_wake_and_nonsense(self):
+        self.new()
+        await self.say("wake")
+        for odd in (None, [], "x", {}, {"t": 4}, {"t": "execute", "name": "stop"}, {"t": ["wake"]}):
+            await self.call.message(odd)
+        self.assertEqual(self.page.sent, [{"t": "awake"}])
+
+    async def test_diag(self):
+        self.new()
+        with self.assertLogs("kiro-voice") as logs:
+            await self.say("diag", qc=True, host="yes", refreshes=True, err="a\nb" + "c" * 200)
+        line = logs.records[0].getMessage()
+        self.assertIn("qc=True host=False refreshes=0", line)
+        self.assertNotIn("\n", line)
+        self.assertLess(len(line.split("err=")[1]), 121)
+
+
+class Chip(CallCase):
+    async def test_hearing_ends_by_itself(self):
+        await self.begin()
+        await self.call.audio(LOUD)
+        self.assertEqual(self.call.chip()["detail"], "● hears you")
+        await self.time.advance(1.1)
+        self.assertEqual([m["state"] for m in self.page.of("chip")][-2:], ["hearing", "listening"])
+
+    async def test_working_and_order(self):
+        self.crew.row["running"] = True
+        await self.begin()
+        await self.time.advance(2.5)
+        self.assertEqual(self.call.chip()["detail"], "session at work")
+        await self.call.audio(LOUD)
+        self.assertEqual(self.call.chip()["voice"], "hearing")
+        await self.happen(links.Sound(PCM))
+        self.assertEqual(self.call.chip()["voice"], "speaking")
+        await self.happen(links.Call("c", "send_instruction", {"text": "run the tests"}))
+        chip = self.call.chip()
+        self.assertEqual((chip["detail"], chip["state"]), ("needs your click", "warn"))
+
+    async def test_idle(self):
+        self.new()
+        chip = self.call.chip()
+        self.assertEqual((chip["state"], chip["detail"], chip["voice"]), ("none", "", "idle"))
+
+
+if __name__ == "__main__":
+    unittest.main()

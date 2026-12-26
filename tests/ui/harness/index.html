@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiro Crew (stand-in)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/harness/host-tokens.css">
+<style>
+*{box-sizing:border-box}
+.host{display:grid;grid-template:42px minmax(0,1fr) / 236px minmax(0,1fr);height:100dvh}
+.host-bar{grid-column:1/-1;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--border)}
+.host-rail{padding:12px 16px;border-right:1px solid var(--border)}
+.host-main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.host-main>#app{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
+.host-main.beside{flex-direction:row}
+.host-main.beside>.host-chat{flex:1;min-width:0;padding:16px}
+.host-main.beside>#app{flex:0 0 340px;max-width:100%;border-left:1px solid var(--border)}
+.host-chat{display:none}
+.beside>.host-chat{display:block}
+@media (max-width:899.98px){.host{grid-template-columns:minmax(0,1fr)}.host-rail{display:none}}
+@media (max-width:480px){.beside>.host-chat{display:none}.host-main.beside>#app{margin-left:auto}}
+</style>
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark'</script>
+<script src="/harness/react.umd.js"></script>
+<script src="/harness/react-dom.umd.js"></script>
+<script>window.__kirocrew_modules = { react: window.React, 'react-dom': window.ReactDOM }</script>
+<script type="importmap">
+{ "imports": {
+  "react": "/harness/host-react.mjs",
+  "react-dom/client": "/harness/host-react-dom.mjs",
+  "@kirocrew/app-sdk": "/harness/fake-sdk.mjs",
+  "@tanstack/react-query": "/harness/fake-query.mjs"
+} }
+</script>
+</head>
+<body>
+<div class="host">
+  <div class="host-bar">Kiro Crew</div>
+  <div class="host-rail">Dashboard</div>
+  <main class="host-main"><div class="host-chat">The chat of this session</div><div id="app"></div></main>
+</div>
+<script type="module" src="/harness/mount.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+# Changelog
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-27
+
+First release: one call for all of Kiro Crew, with your existing sessions and Bots in it, and a conversation that goes on from call to call.
+
+### Added
+
+- **Orchestrator**: the voice starts sessions, answers their questions, asks Bots, looks things up in shared memory and can put you through to one task or Bot.
+- **Task ledger**: lives in the backend, not in the call. Tasks keep running after you hang up, and untold news waits for the next call.
+- **Amazon Nova 2.5 Sonic** through an AWS profile. The account is shown and confirmed first.
+- **Calls over HTTPS**: audio goes through the dashboard's own address, so the browser can be on another computer than Kiro Crew.
+- **Call page**: animated voice, task cards with replies, mute, speaker, captions, typing, pasting, files and @ mentions.
+- **The voice answers in**: the language you speak, or always one language (Settings, Language). The old switch for this had no effect. Settings also says which languages Nova is made for.
+- **An answer you give out loud is not lost**: when a session's question is still open after you spoke, the voice is told to send your answer, in any language. The check that it really sent what it says it sent now also knows Arabic, Hebrew, French, German, Spanish, Italian, Portuguese and Hindi.
+- The voice knows today's date, stops steering you back to work when you are only chatting, and repeats a complaint about the app in one sentence so you can correct it.
+- **New design for every page.** During a call the ghost fills the top of the call: in your accent colour while it speaks, grey when paused, yellow when it needs something from you. It names who you talk to, and that is also where you switch.
+- **Set-up for a first call**: who runs the voice, who pays, a sound check without a call, and what you can say. The page asks Nova once if your account may use it, so a missing permission shows before the first call.
+- **When something goes wrong**, the page says what happened, what to do and has the button for it: an expired AWS sign-in, no access to Nova, a blocked microphone, a lost connection, a reached limit.
+- **Find and History**: one search over all your sessions and Bots, and one list of what finished and what changed. They replace the Bots list, Recent sessions, Finished tasks and Activity.
+- A result you have not heard yet waits in **Needs you** until you dismiss it or the voice tells it.
+- The floating call control shows the voice's question with its answer buttons, and says so when a call broke off while you were on another page.
+- You can type a call without a microphone and turn it on later.
+- **The conversation goes on from call to call**: what was said stays on the page after a call and after a restart, and the next call picks up from there (within a day). The last 400 lines are kept on your host, enough for a long call; Clear conversation removes them.
+- The call page uses the whole window: three columns on a wide screen, two on a laptop, one on a narrow window or phone. What waits for you is shown as cards side by side, and the call stays in view.
+- **A floating call control** on every other dashboard page, in place of Kiro Crew's bar: move it where you like, mute, pause, open or end the call, and read the last two lines.
+- **Pause** holds a call: the microphone sends silence, the voice stops where it is and goes on from there, and news waits. A paused call ends after 30 minutes.
+- **Needs you** scrolls in its own space and can be folded, and so can each card in it. The page remembers it; a card opens again when its session asks something new.
+- **Your sessions on the call page**: every session with its state (waits for you, working and at which step, interrupted), the ones that wait first, each with Talk and Open.
+- **Answer buttons**: when a task or session offers answers (`[OPTIONS: ...]`, a short list under a question, or a plain yes/no question), one press sends the answer. Tool approvals never get buttons.
+- **Activity**: a short line for each step your sessions take while the page is open or a call runs. It stays between calls and after a restart.
+- **On your screen**: the voice can show a command, code, a link, a list or a task's whole result on the page instead of reading it out.
+- Finished tasks show their whole answer, and a question shows the question instead of the start of the message.
+- **New call page**: a ghost whose hem moves with the sound, the whole conversation as text, the length of the call and today's minutes, call keys with icons, and questions you can start a call with. Tasks are grouped into Needs you, Working and Finished; finished ones are one line until you open them.
+- **Your existing sessions**: say "put me through to" one, or tell the voice what to write into it, also when Kiro Voice did not start it. Its answers are told. The voice cannot stop such a session or approve anything in it.
+- **A Kiro Voice folder**: every session a call starts is filed there. The folder is made on first use, and you may rename or move it.
+- **Status of every session**: the voice says who waits for you, who is working and what was said last, and can read one session's latest reply. Full replies are available for messages that arrive while the app runs; for older ones, the first 80 characters.
+- **Get to know my Kiro Crew**: a button on the Kiro Voice page opens a chat of yours that reads your sessions, Bots and shared memory and writes the voice a briefing. Every call starts with it, and you can read, refresh or forget it on the page. Needs the new permission `chatLaunch`.
+- **Bots without the Crew API**: where Kiro Crew keeps that API to its owner, the voice uses your existing chat with each Bot. Needs the new permission `memberThreads`, so the app must be turned on again after this update.
+- **Talk to a Bot** from the Bots list on the Kiro Voice page. On Kiro Crew 0.18 the Talk button also shows on the Bots page itself.
+- The log names each tool the voice used and whether it worked, without any content.
+
+### Changed while it was built
+
+- Needs Kiro Crew 0.17.0, before 0.18.0.
+- New icon, and pictures for the app store.
+- **Settings** has a menu that stays in place while the settings scroll. It shows only the key of the voice service you chose. "Check for problems" tests the service, your account and the connection in plain words.
+- The Test voice tab is gone: the sound check needs no call and costs nothing.
+- An answer that comes after the question changed is refused with a note, not sent to the wrong question.
+- Opening a session's panel no longer ends a call that runs on the Kiro Voice page.
+- The Bots list on the Kiro Voice page is folded away under "Talk to a Bot". The Talk button in a Bot's own chat needs Kiro Crew 0.18.
+- In Talk, the voice now writes the request it sends to the session, and your own words go along with it. "Improve my prompts" is used only when the voice sends your words alone.
+
+### Fixed while it was built
+
+- Tasks are no longer marked failed while Kiro Crew restarts or updates. They are checked again when it is back, and tasks marked that way before are checked once after this update.
+- A task that had answered before is no longer marked "The session never answered" after Kiro Crew restarted.
+- The next call never knew how the last one ended, and Kiro Crew was not notified when a task needed you between calls: the app never noticed that a call was over.
+- The voice went from one subject to another without saying so. It now names the new subject first.
+- The call area on a wide page ended above the bottom of the window.
+- A result that came after "a worker is checking" was never told. Kiro Voice now follows a session for three hours after its answer and tells what is new, in the call or at the start of the next one. It stops following when you go on in the session yourself.
+- A stopped session could go on: a message still waiting in it started the next turn. A stop now takes waiting messages out first, checks that the session rests, and stops it again if a helper wakes it. A session you start again yourself is left alone.
+- The voice could say "I sent it" or "I'll start a task" when nothing had gone out. It now hands over first and speaks after, and the app checks its words (English only) and has it correct itself.
+- Connected to a Bot from the Kiro Voice page, nothing you said reached it ("no such task"). Your words now go to that Bot's chat, and its answers are told.
+- Talk sent only the last piece of what you said when you paused in the middle, and sent words the way they were misheard. It now sends one complete request, and asks first when a sentence is cut off.
+- Talk went deaf after the first answer: what a Bot or session said later on its own was never told. It now listens to it for the whole call.
+- Talk on one Bot went on when you switched to another Bot on the Bots page.
+- Reaching the daily minute cap, also in the middle of a call, now says what happened and links to the setting.
+- A long answer turned into fast, scrambled speech after a while. Nova sends speech about six times faster than it plays, and the page kept only 10 seconds of it. The audio files now carry the build number too, so the browser cannot keep an old one.
+- An answer could be told very late or never: news that met the renewal of the Nova connection (every 6 to 8 minutes) was lost. It now waits for the new connection, no renewal starts right after news, and news the voice does not take up within 6 seconds is given once more.
+- An answer with links in it reached the voice as an 80-character preview.
+- In Talk, a finished session is noticed within 2.5 seconds, before up to 6.
+- Every follow-up question was sent to the session again. The voice now answers from what the session already said, then looks the answer up, and asks the session only if it is not there or you tell it to. It gets up to 4,000 characters of an answer, before 1,200, and keeps them when its connection is renewed.
+- The Bots list also showed plain agents, under their agent names. It now holds only Bots, which have a private memory, under the names you gave them.
+- A call ended at once when Nova's content filter disliked a word in the briefing or the task list (clone, mimic, imitate, impersonate, deepfake). The set-up chat is told to avoid them, the opening text rewords them, and any other refusal costs the background text, not the call.
+- News was always told 20 seconds late with Nova: its caption arrives after its turn ended and marked the voice busy again.
+- A session that simply finished could be taken for one that asked a question.

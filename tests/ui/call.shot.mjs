@@ -1,0 +1,671 @@
+// Looks at the call page in a real browser: node tests/ui/call.shot.mjs <out dir>. It drives the REAL ui/dist modules
+// with a scripted backend socket, and fails on any page error. REACT_UMD = a node_modules folder with react 18.
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { createRequire } from 'node:module'
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+const { chromium } = createRequire(import.meta.url)('playwright')
+const here = path.dirname(fileURLToPath(import.meta.url))
+const out = process.argv[2] || '.'
+const dist = path.resolve(here, '../../ui/dist')
+const react = process.env.REACT_UMD
+const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }
+const TASKS = [
+  { id: 't4', title: 'Compare laser projectors', kind: 'bot', target: 'research', status: 'working', detail: 'Reading three shop pages', told: true, updated: 4 },
+  { id: 't3', title: 'Fix the login test', kind: 'session', target: 'kiro-voice-3', status: 'question', detail: 'The test fails on main and on the release branch. Which one should I fix first?', choices: ['main', 'The release branch'], told: false, updated: 3 },
+  { id: 't2', title: 'Clean up old branches', kind: 'session', target: 'kiro-voice-2', status: 'approval', detail: 'It wants to delete 4 merged branches.', told: true, updated: 2 },
+  { id: 't5', title: 'Invoice export bug', kind: 'session', target: 'kiro-voice-5', status: 'done', detail: ('The export rounds to whole cents now. ' + 'Every test of the export passes. ').repeat(5), told: false, updated: 5 },
+  { id: 't1', title: 'Weekly report', kind: 'session', target: 'kiro-voice-1', status: 'done', detail: 'The report is saved as report.md with a short summary on top.', told: true, updated: 1 }]
+const BOTS = [{ id: 'research', name: 'Research', busy: true, thread: 'member-research', agent: 'research' }, { id: 'release', name: 'Release', busy: false, thread: 'member-release', agent: 'release' },
+  { id: 'new', name: 'Never opened', busy: false, thread: '', agent: '' }]
+const now = Math.floor(Date.now() / 1000)
+const session = (key, title, state, more) => ({ key, title, state, said: '', mine: false, at: now - 600, step: '', steps: '', choices: [], ...more })
+const BOARD = { sessionCount: 61, sessionTotal: 64, cards: [], sessions: [
+  session('chat-1', 'Mobile app release', 'choice', { said: 'Build 14 passed review. Send it to testers now?', choices: ['Send it', 'Wait for build 15'] }),
+  session('chat-2', 'Database move', 'approval'), session('chat-4', 'Slow search page: find the query and fix it', 'choice', { at: now - 90000, said: 'I found it: the search reads the whole orders table each time. An index fixes it, and the page then loads in …', choices: ['Add the index and run the tests again', 'Show me the query first', 'Try it on a copy of the data'] }),
+  session('chat-5', 'Form field order', 'choice', { said: 'Keep the name first.' }), session('chat-3', 'Billing tests', 'working', { step: 'Run the slow tests again', steps: '3 of 5' }),
+  ...[...Array(12)].map((_, i) => session('chat-1' + i, 'Older session ' + i + (i % 3 ? '' : ' with a name that is quite a bit longer than most'), 'idle', { said: 'Everything is saved.', at: now - 86400 * (i + 1) }))],
+  events: [{ id: 3, at: now, key: 'chat-1', name: 'Mobile app release', what: 'Waits for your choice', text: 'Send it to testers now?', state: 'choice' },
+    { id: 2, at: now - 60, key: 'chat-3', name: 'Billing tests', what: 'Next step', text: 'Run the slow tests again', state: 'working' },
+    { id: 1, at: now - 300, key: 'chat-10', name: 'Older session 0', what: 'Finished', text: 'Everything is saved.', state: 'idle' }] }
+// A real server, not request interception: audio worklets bypass interception.
+const server = http.createServer((req, res) => {
+  const p = new URL(req.url, 'http://localhost').pathname
+  const file = p === '/' ? path.join(here, 'harness/index.html') : p.startsWith('/apps/') ? path.join(dist, path.basename(p))
+    : p.endsWith('react.umd.js') ? path.join(react, 'react/umd/react.development.js') : p.endsWith('react-dom.umd.js') ? path.join(react, 'react-dom/umd/react-dom.development.js')
+      : p === '/favicon.ico' ? '' : path.join(here, 'harness', path.basename(p))
+  if (!file || !fs.existsSync(file)) { res.writeHead(p === '/favicon.ico' ? 204 : 404); return res.end() }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' }); res.end(fs.readFileSync(file))
+}).listen(0, '127.0.0.1')
+await new Promise((r) => server.once('listening', r))
+const ORIGIN = `http://localhost:${server.address().port}`
+const browser = await chromium.launch({ executablePath: process.env.KIRO_VOICE_CHROMIUM || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+const problems = []
+const opened = new AsyncLocalStorage() // the pages of the running part: closed at its end, or the browser runs out of microphones
+async function open({ theme, width, height, ready = true, panel = '', first = '', touch = false, data = { TASKS, BOTS, BOARD } }) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, permissions: ['microphone'], hasTouch: touch, isMobile: touch })
+  ctx.setDefaultTimeout(8000)
+  opened.getStore().push(ctx)
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
+  await page.addInitScript(({ TASKS, BOTS, BOARD, ready }) => {
+    window.__sent = []
+    window.__locks = []
+    Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => {
+      if (window.__noLock) throw new DOMException('no', 'NotAllowedError')
+      const l = new EventTarget(); l.released = false; l.release = async () => { l.released = true; l.dispatchEvent(new Event('release')) }; window.__locks.push(l); return l
+    } } })
+    window.__callFixture = { ready, tasks: TASKS, bots: BOTS, board: BOARD }
+    window.WebSocket = class {
+      constructor() { this.readyState = 0; this.bufferedAmount = 0; window.__ws = this; setTimeout(() => { this.readyState = 1; this.onopen() }, 10) }
+      send(d) {
+        if (typeof d !== 'string') { window.__frames = (window.__frames || 0) + 1; window.__lastFrame = new Int16Array(d).some((x) => x !== 0); return }
+        const m = JSON.parse(d); window.__sent.push(m)
+        if (m.t === 'start') { this.push({ t: 'tasks', tasks: TASKS, bots: BOTS, direct: '', ...BOARD }); this.push({ t: 'state', state: 'listening', provider: 'nova' }) }
+        const who = m.t === 'connect' && ([...BOTS.map((b) => [b.id, b.name]), ...BOARD.sessions.map((x) => [x.key, x.title])].find((x) => x[0] === m.to) || ['', ''])
+        if (who) this.push({ t: 'tasks', tasks: TASKS, bots: BOTS, direct: who[1], directKey: who[0], ...BOARD })
+      }
+      push(o) { this.onmessage({ data: JSON.stringify(o) }) }
+      close() { this.readyState = 3 }
+    }
+  }, { ...data, ready })
+  await page.goto(`${ORIGIN}/?theme=${theme}&provider=nova${panel ? '&panel=' + panel : ''}`)
+  await (first ? page.getByText(first, { exact: true }) : page.getByRole('button', { name: 'Start call' })).first().waitFor()
+  return page
+}
+const axeSource = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+async function accessible(page, what) {
+  await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
+  await page.evaluate(axeSource)
+  const r = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] }))
+  for (const v of r.violations) for (const n of v.nodes) problems.push(`AXE ${what}: ${v.id} ${n.target.join(' ')} ${(n.any[0] || n.all[0] || n.none[0] || {}).message || ''}`)
+}
+const check = (ok, what) => { if (!ok) problems.push('CHECK FAILED: ' + what) }
+
+const inView = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth })
+const push = (page, ...events) => page.evaluate((list) => list.forEach((o) => window.__ws.push(o)), events)
+const sent = (page, t) => page.evaluate((t) => window.__sent.filter((m) => m.t === t), t)
+const button = (where, name) => where.getByRole('button', { name, exact: true })
+const listening = (page) => page.getByRole('status').filter({ hasText: /^Listening$/ }).first().waitFor()
+const start = async (page) => { await button(page, 'Start call').click(); await listening(page) }
+const board = (more = {}) => ({ t: 'tasks', tasks: TASKS, bots: BOTS, direct: '', ...BOARD, ...more })
+const said = (role, text) => [{ t: 'transcript', role, text }, { t: 'turn_complete' }]
+
+// The parts below do not depend on each other and run side by side; node call.shot.mjs <out> <name> runs the ones that match.
+// Each has its own page, and its locators follow that page.
+const sections = []
+const lazy = (find) => new Proxy({}, { get: (_, key) => { const at = find(); return typeof at[key] === 'function' ? at[key].bind(at) : at[key] } })
+const section = (name, run) => sections.push({ name, run })
+const finders = (page) => {
+  const part = (name) => lazy(() => page().getByRole('region', { name, exact: true }))
+  return { part, needsYou: part('Needs you'), side: part('Sessions and Bots'), box: lazy(() => page().getByLabel('Message', { exact: true })), float: part('Kiro Voice call'),
+    last: () => page().evaluate(() => JSON.stringify(window.__backend.calls.filter((c) => c.path.endsWith('/tasks/reply')).at(-1).body)),
+    asked: async () => (await sent(page(), 'text')).filter((m) => m.text === 'What can you do?').length }
+}
+
+// A phone that locks during a call. Only the page's own logic: a desktop browser does not stop a page like a phone does.
+section('phone lock', async () => {
+const page = await open({ theme: 'dark', width: 390, height: 844, touch: true })
+const show = (state) => page.evaluate((state) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')) }, state)
+await start(page)
+check(await page.evaluate(() => window.__locks.filter((l) => !l.released).length) === 1, 'a call keeps the screen of a phone on')
+await push(page, ...said('user', 'What is still running?'))
+await show('hidden')
+await page.evaluate(() => { window.__ws.readyState = 3; window.__ws.onclose({ code: 1006 }) })
+await page.getByRole('status').filter({ hasText: /^Reconnecting$/ }).first().waitFor()
+await page.getByText('Mic off', { exact: true }).waitFor()
+await page.waitForTimeout(400)
+check((await sent(page, 'start')).length === 1, 'nothing is opened behind the locked screen')
+await page.screenshot({ path: `${out}/phone-reconnecting.png` })
+await accessible(page, 'phone reconnecting')
+await show('visible')
+await listening(page)
+check((await sent(page, 'start')).map((m) => m.again).join() === 'false,true', 'the call comes back after the unlock')
+await button(page, 'End call').click()
+await button(page, 'Start call').or(button(page, 'Continue call')).first().waitFor()
+check(await page.evaluate(() => window.__locks.every((l) => l.released)), 'the screen may go dark after the call')
+await page.evaluate(() => { window.__noLock = true })
+await start(page)
+await page.getByText('This phone does not let the page keep the screen on.', { exact: false }).waitFor()
+await page.screenshot({ path: `${out}/phone-no-wake-lock.png` })
+await accessible(page, 'phone without a screen lock')
+})
+
+section('call', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await page.getByText('Database move').first().waitFor()
+await page.screenshot({ path: `${out}/idle-dark.png` })
+await accessible(page, 'idle')
+await start(page)
+await push(page, ...said('user', 'Also compare a few laser projectors for me, please.'), { t: 'transcript', role: 'assistant', text: "Sure, I've asked the Research Bot. The login test needs a decision too: main or the release branch first?" },
+  { t: 'announce', kind: 'question', task: 't3' }, { t: 'chip', state: 'speaking' })
+await page.getByText('Speaking', { exact: true }).waitFor()
+await needsYou.getByText('The voice is asking about this').waitFor()
+await page.screenshot({ path: `${out}/call-speaking.png` })
+await button(page, 'Mute').click(); await page.waitForTimeout(500)
+check(await page.evaluate(() => window.__frames > 0 && window.__lastFrame === false), 'mute sends silence and keeps sending')
+await page.getByText('You are muted').waitFor()
+await button(page, 'Unmute').click()
+await box.fill(''); await box.pressSequentially('ask @re')
+await page.getByRole('option').first().waitFor()
+await page.screenshot({ path: `${out}/call-mention.png` })
+await box.press('Enter')
+check((await box.inputValue()) === 'ask @Research ', 'Enter picks the mention, got ' + await box.inputValue())
+await box.pressSequentially('for prices'); await box.press('Enter')
+check((await sent(page, 'text')).some((m) => m.text === 'ask @Research for prices'), 'Enter sends typed text')
+
+})
+
+section('needs you', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await start(page)
+await needsYou.waitFor()
+check(await needsYou.getByRole('listitem').count() === 7, 'tasks and sessions that wait are together')
+check(await needsYou.getByRole('listitem').locator('[aria-expanded=true]').count() === 3, 'the first three are open')
+await button(needsYou, 'Collapse all').click(); await button(needsYou, 'Expand all').click()
+check(await needsYou.getByRole('group').count() === 3, 'only what offered answers has buttons: ' + await needsYou.getByRole('group').count())
+await button(needsYou, 'Open to approve: Database move').waitFor()
+check(await button(needsYou, 'Approve').count() === 0, 'nothing is approved here')
+await needsYou.getByLabel('Answer Fix the login test').fill('main first')
+await button(needsYou, 'Send answer to Fix the login test').click()
+await needsYou.getByText('You chose: main first').waitFor()
+check(await last() === '{"task":"t3","text":"main first","updated":3}', 'the card answers its own task: ' + await last())
+await button(needsYou, 'Send it').click()
+await needsYou.getByText('You chose: Send it').waitFor()
+check(await last() === `{"session":"chat-1","text":"Send it","updated":${now - 600}}`, 'one press answers a session: ' + await last())
+check(await needsYou.getByRole('listitem').count() === 7, 'an answered card keeps its place for a moment')
+const done = needsYou.getByRole('listitem').filter({ hasText: 'Invoice export bug' })
+await button(done, 'Read it').click(); await button(done, 'Show less').waitFor()
+await button(done, 'Dismiss Invoice export bug').click()
+check(await page.evaluate(() => window.__backend.calls.some((c) => c.path.endsWith('/tasks/seen') && c.body.task === 't5' && c.body.updated === 5)), 'a read result can be put away')
+await part('Working').getByText('Step 3 of 5: Run the slow tests again').waitFor()
+
+})
+
+section('find', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await start(page)
+await side.waitFor()
+check(await side.getByRole('listitem').count() === 8, 'Find starts with a short list')
+await side.getByText('64 sessions. Type to search them all.').waitFor()
+await side.getByLabel('Find a session or Bot').fill('older session 1')
+await page.waitForFunction(() => window.__backend.calls.some((c) => c.path.endsWith('/sessions/search')))
+await side.getByText('Older session 11').waitFor()
+await side.getByLabel('Find a session or Bot').fill('zebra')
+await side.getByText('Nothing matches "zebra".').waitFor()
+await button(side, 'Clear').click()
+await side.getByRole('tab', { name: 'History' }).click()
+await side.getByText('Next step: Run the slow tests again').waitFor()
+await side.getByText('Weekly report').waitFor()
+await page.screenshot({ path: `${out}/call-history.png` })
+await side.getByRole('tab', { name: 'History' }).press('ArrowLeft')
+await side.getByLabel('Find a session or Bot').waitFor()
+
+})
+
+section('cards', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await start(page)
+// What the voice puts on the screen, as text.
+const CARD = { id: 'c1', title: 'Command to deploy', kind: 'code', text: 'git push origin main\nmake deploy <img src=x onerror=alert(1)>' }
+await push(page, board({ cards: [CARD] }))
+const screen = part('On your screen')
+await screen.getByText('make deploy <img src=x').waitFor()
+check(await inView(button(page, 'End call')), 'the call keys stay in view under a card')
+await page.screenshot({ path: `${out}/call-card.png` })
+await button(screen, 'Hide').click()
+await button(page, 'Show Command to deploy').waitFor()
+await push(page, board({ cards: [{ id: 'c2', title: 'Pull request', kind: 'link', text: 'https://example.com/pr/7' }, CARD] }))
+check(await screen.getByRole('link').getAttribute('rel') === 'noopener noreferrer', 'a new card shows itself, links open apart')
+await button(screen, 'Command to deploy').click()
+await screen.getByText('make deploy').waitFor()
+})
+
+section('long call', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await start(page)
+await push(page, { t: 'meter', minutesToday: 12.4, capMinutes: 600 }); await page.waitForTimeout(50)
+check(await page.getByText(/left today/).count() === 0, 'the limit stays out of the way')
+await push(page, { t: 'meter', minutesToday: 54, capMinutes: 60 })
+await page.getByText('6 minutes left today').waitFor()
+check(/^\d+:\d\d$/.test(await page.getByRole('timer').innerText()), 'the call shows its length')
+await push(page, board(), ...[...Array(30)].flatMap((_, i) => said(i % 2 ? 'assistant' : 'user', `Line ${i} of a long call.`)), { t: 'tool', status: 'start', name: 'list_open' })
+await page.getByText('Checking your sessions').waitFor()
+const log = page.getByRole('log', { name: 'Conversation' })
+await page.waitForTimeout(200)
+check(await log.evaluate((e) => e.scrollHeight > e.clientHeight && e.scrollHeight - e.scrollTop - e.clientHeight < 5), 'the conversation follows the newest line')
+await log.evaluate((e) => { e.scrollTop = 0 }); await page.waitForTimeout(100)
+await push(page, { t: 'transcript', role: 'assistant', text: 'One more.' }); await page.waitForTimeout(200)
+check(await log.evaluate((e) => e.scrollTop < 5), 'reading back is not interrupted')
+await page.screenshot({ path: `${out}/call-long.png` })
+await button(page, 'Newest line').click()
+await accessible(page, 'dark call')
+await button(page, 'More').click()
+await page.getByRole('menuitem', { name: 'Hide captions' }).waitFor()
+await page.screenshot({ path: `${out}/call-more.png` })
+await accessible(page, 'More menu')
+await page.keyboard.press('Escape')
+check(await button(page, 'More').evaluate((e) => e === document.activeElement), 'Escape gives the focus back')
+})
+
+section('starters', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await start(page)
+await button(page, 'End call').click()
+await button(page, 'What needs me?').or(button(page, 'What can you do?')).first().waitFor()
+await button(page, 'What can you do?').click()
+await box.waitFor()
+await page.waitForFunction(() => window.__sent.some((m) => m.t === 'text' && m.text === 'What can you do?')); await page.waitForTimeout(300)
+check(await asked() === 1, 'a question on the page starts the call and is asked once')
+await button(page, 'End call').click()
+await start(page); await page.waitForTimeout(300)
+check(await asked() === 1, 'the next call does not ask it again')
+await button(page, 'End call').click()
+
+})
+
+section('typing', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+// Typing without a microphone; it can be turned on later.
+const frames = () => page.evaluate(() => window.__frames || 0)
+await button(page, 'Type instead').click(); await box.waitFor()
+const before = await frames(); await page.waitForTimeout(300)
+check(await frames() === before && await button(page, 'Mute').isDisabled(), 'a typed call opens no microphone')
+await button(page, 'Turn on microphone').click()
+await page.getByText('Mic on').waitFor(); await page.waitForTimeout(300)
+check(await frames() > before, 'the microphone can join later')
+
+})
+
+section('one on the line', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'light', width: 1280, height: 800 })
+const line = () => sent(page, 'connect').then((x) => x.map((m) => m.to))
+await page.getByText('Never opened').waitFor()
+check(await button(page, 'Talk to Never opened').count() === 0, 'no Talk before the chat exists')
+await button(page, 'Talk to Release').click()
+await button(page, 'Back to Kiro Voice').waitFor()
+check(JSON.stringify(await line()) === '["release"]', 'the call starts with the Bot on the line: ' + JSON.stringify(await line()))
+await push(page, { t: 'pending', pendingId: 'x', nonce: 'n', title: 'Release', text: 'Ship it', keyTail: 'release', ttl: 60 })
+const confirm = page.getByRole('alertdialog', { name: /^Send this to Release\?/ })
+check(await button(confirm, 'Send').isDisabled(), 'the send button waits before it arms')
+await page.waitForTimeout(1600)
+check(await button(confirm, 'Send').isEnabled(), 'then it can be pressed')
+await page.screenshot({ path: `${out}/call-bot.png` })
+await accessible(page, 'Bot on the line')
+await button(page, 'Talking to Release').click()
+await page.getByRole('menuitemradio', { name: 'Research' }).click()
+await button(page, 'Talking to Research').waitFor()
+await button(page, 'Back to Kiro Voice').click()
+await button(page, 'Talking to Kiro Voice').waitFor()
+await button(page, 'Talk to Billing tests').first().click()
+await button(page, 'Talking to Billing tests').waitFor()
+check(JSON.stringify(await line()) === '["release","research","","chat-3"]' && (await sent(page, 'start')).length === 1, 'one call carries all of it: ' + JSON.stringify(await line()))
+
+})
+
+section('trouble', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await start(page)
+await push(page, { t: 'error', code: 'daily_cap', message: 'You reached your daily minute cap (60 minutes).' }, { t: 'closed', reason: 'daily_cap' })
+await button(page, 'Change the limit').waitFor()
+await page.screenshot({ path: `${out}/trouble-limit.png` })
+await button(page, 'Change the limit').click()
+await page.getByLabel('Daily limit').waitFor()
+check(await page.getByRole('navigation', { name: 'Settings' }).locator('[aria-current]').innerText() === 'Limits and cost', 'it leads to that section')
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await start(page)
+await push(page, { t: 'error', code: 'aws_signin', message: 'The SSO session has expired' }, { t: 'closed', reason: 'provider_closed' })
+await page.getByText('Your AWS sign-in expired').waitFor()
+await page.getByText('aws sso login', { exact: false }).waitFor()
+await page.screenshot({ path: `${out}/trouble-signin.png` })
+await accessible(page, 'trouble')
+await button(page, 'Try again').click(); await listening(page)
+await push(page, { t: 'closed', reason: 'idle' })
+await page.getByText('The call ended: 3 quiet minutes').waitFor()
+
+})
+
+for (const [width, height, columns] of [[1920, 1160, 3], [1440, 900, 2], [1100, 760, 2], [820, 1100, 2], [600, 900, 1], [390, 844, 1]]) { section(`width ${width}`, async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+
+  page = await open({ theme: 'dark', width, height })
+  await page.getByText('Database move').first().waitFor()
+  await page.screenshot({ path: `${out}/wide-${width}-idle.png` })
+  const layout = () => page.evaluate(() => { const b = document.querySelector('.kv-body'); return { columns: getComputedStyle(b).display === 'grid' ? getComputedStyle(b).gridTemplateColumns.split(' ').length : 1,
+    over: document.documentElement.scrollWidth > innerWidth, gap: innerWidth - Math.max(...[...b.children].map((e) => e.getBoundingClientRect().right)),
+    cut: [...document.querySelectorAll('.kv-acts,.kv-answer')].some((e) => e.closest('li') && e.getBoundingClientRect().right > e.closest('li').getBoundingClientRect().right + 1) } })
+  let got = await layout()
+  check(got.columns === columns && !got.over && !got.cut && got.gap >= 0 && got.gap <= 32, `layout at ${width}: ` + JSON.stringify(got))
+  await start(page)
+  await push(page, ...[...Array(24)].flatMap((_, i) => said(i % 2 ? 'assistant' : 'user', `Line ${i} of a long call that goes on for a while.`)), { t: 'announce', kind: 'question', task: 't3' })
+  await page.waitForTimeout(400)
+  got = await layout()
+  check(!got.over && await inView(button(page, 'End call')), `the call keys stay on screen at ${width}: ` + JSON.stringify(got))
+  await page.screenshot({ path: `${out}/wide-${width}-call.png` })
+  await accessible(page, `call at ${width}`)
+  if (columns > 1) return
+  await button(page, 'The release branch').waitFor()
+  await page.getByRole('tab', { name: 'Needs you 7' }).click()
+  await needsYou.getByText('Database move').waitFor()
+  check(await inView(button(page, 'End call')), 'the keys stay on the other tab')
+  await page.screenshot({ path: `${out}/phone-${width}-needs.png` })
+  await accessible(page, `Needs you at ${width}`)
+}) }
+
+section('folding', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+// Needs you keeps to its own height, folds as a whole and card by card, and stays that way.
+page = await open({ theme: 'dark', width: 1920, height: 900 })
+await needsYou.getByText('Database move').waitFor()
+const listBox = () => needsYou.locator('.kv-scroll').evaluate((e) => ({ h: e.clientHeight, all: e.scrollHeight }))
+const card = needsYou.getByRole('button', { name: /^Clean up old branches/ })
+let tall = await listBox()
+check(tall.h <= 470 && tall.all > tall.h, 'Needs you scrolls in its own space: ' + JSON.stringify(tall))
+await needsYou.getByText(/\d more below/).waitFor()
+await card.click()
+check(await card.getAttribute('aria-expanded') === 'false' && await button(needsYou, 'Open to approve: Clean up old branches').count() === 0, 'a card folds to its title')
+await page.reload(); await card.waitFor()
+check(await card.getAttribute('aria-expanded') === 'false', 'a folded card stays folded')
+await button(needsYou, 'Collapse all').click()
+tall = await listBox()
+check(tall.all <= tall.h && tall.h < 340, 'folded cards need little room: ' + JSON.stringify(tall))
+await page.screenshot({ path: `${out}/needs-folded.png` })
+await accessible(page, 'folded cards')
+await button(needsYou, 'Expand all').click()
+await button(needsYou, 'Needs you 7').click()
+check(await needsYou.getByRole('listitem').count() === 0, 'the section folds')
+await page.reload(); await button(page, 'Start call').waitFor(); await needsYou.waitFor()
+check(await needsYou.getByRole('listitem').count() === 0, 'a folded section stays folded')
+
+})
+
+section('float', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await page.evaluate(() => window.__leave()); await page.waitForTimeout(150)
+check(await float.count() === 0, 'no control without a call')
+await page.evaluate(() => window.__show())
+await button(page, 'What can you do?').click()
+await page.evaluate(() => window.__leave()) // leaving while it still connects
+await float.waitFor(); await page.waitForTimeout(400)
+check(await asked() === 1, 'the question is asked although the page closed')
+check((await sent(page, 'stop')).length === 0 && await page.evaluate(() => window.__ws.readyState === 1), 'leaving does not end the call')
+await push(page, ...said('assistant', 'An older line.'), ...said('user', 'How is the shop deploy going?'),
+  { t: 'transcript', role: 'assistant', text: 'It is still going out to the second region. The worker watches it and I will tell you when it lands, which is usually within twenty minutes of this point.' })
+await float.getByText('How is the shop deploy going?').waitFor()
+check(await float.getByText('An older line.').count() === 0, 'only the last two lines')
+check(/…/.test(await float.locator('.it').innerText()) && /this point\.$/.test(await float.locator('.it').innerText()), 'a long line shows its end')
+await button(float, '7 things need you').waitFor()
+await page.screenshot({ path: `${out}/float-dark.png` })
+await accessible(page, 'float dark')
+await button(float, 'Mute').click(); await page.waitForTimeout(300)
+check(await page.evaluate(() => window.__lastFrame === false), 'the control mutes')
+await float.getByText(/you are muted/).waitFor()
+await button(float, 'Pause').click()
+await float.getByText('Paused').waitFor()
+await button(float, 'Resume').click(); await page.waitForTimeout(300)
+check(JSON.stringify((await sent(page, 'pause')).map((m) => m.on)) === '[true,false]' && await page.evaluate(() => window.__lastFrame === false), 'pause and resume reach the backend, and mute outlives them')
+await button(float, 'Unmute').click()
+await page.waitForFunction(() => window.__lastFrame === true) // the microphone of the test beeps, and is silent in between
+await push(page, { t: 'announce', kind: 'question', task: 't3' })
+await button(float, 'The release branch').waitFor()
+await page.screenshot({ path: `${out}/float-question.png` })
+await accessible(page, 'float with a question')
+await button(float, 'The release branch').click(); await page.waitForTimeout(100)
+check(await last() === '{"task":"t3","text":"The release branch","updated":3}', 'the control answers what the voice asks')
+await button(float, 'The release branch').waitFor({ state: 'detached' })
+const at = () => float.boundingBox()
+const was = await at()
+await page.mouse.move(was.x + 120, was.y + 24); await page.mouse.down(); await page.mouse.move(400, 300, { steps: 5 }); await page.mouse.up()
+let is = await at()
+check(Math.abs(is.x - 280) < 2 && Math.abs(is.y - 276) < 2, 'it can be dragged: ' + JSON.stringify(is))
+await page.mouse.move(is.x + 120, is.y + 24); await page.mouse.down(); await page.mouse.move(-500, 5000, { steps: 5 }); await page.mouse.up()
+is = await at()
+check(is.x >= 0 && is.y + is.height <= 800, 'it stays on the screen')
+await button(float, 'Move with the arrow keys').press('ArrowRight')
+check((await at()).x === is.x + 24, 'the keyboard moves it')
+await page.setViewportSize({ width: 700, height: 500 }); await page.waitForTimeout(150)
+is = await at()
+check(is.y + is.height <= 500 && is.x + is.width <= 700, 'a smaller window keeps it in view')
+await button(float, 'Open the call').click()
+check(await page.evaluate(() => window.__went.at(-1) === '/apps/kiro-voice'), 'Open leads to the call')
+await page.setViewportSize({ width: 1280, height: 800 })
+await page.evaluate(() => window.__show())
+await box.waitFor()
+check(await float.count() === 0, 'the page has its own controls')
+await button(page, 'Pause').click()
+await page.getByText('Paused', { exact: true }).waitFor()
+await box.fill('go on'); await box.press('Enter')
+await button(page, 'Pause').waitFor()
+await box.fill('half a thou')
+await button(page, 'Settings').click()
+await float.waitFor()
+await button(page, 'Back to the call').click()
+check(await box.inputValue() === 'half a thou', 'half-written text outlives a visit to Settings')
+await page.evaluate(() => window.__leave())
+await float.waitFor()
+await push(page, { t: 'error', code: 'dropped', message: 'The connection was lost' }, { t: 'closed', reason: 'provider_closed' })
+await button(float, 'Open Kiro Voice').waitFor()
+await page.screenshot({ path: `${out}/float-dropped.png` })
+await accessible(page, 'float after a dropped call')
+await button(float, 'Dismiss').click(); await float.waitFor({ state: 'detached' })
+await page.evaluate(() => window.__show()); await start(page)
+await page.evaluate(() => window.__leave())
+await button(float, 'End call').click(); await float.waitFor({ state: 'detached' })
+check(await page.evaluate(() => window.__sent.at(-1).t === 'stop'), 'the control ends the call')
+})
+
+section('light', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'light', width: 1280, height: 800 })
+await start(page)
+await page.screenshot({ path: `${out}/call-light.png` })
+await accessible(page, 'light call')
+await page.evaluate(() => window.__leave())
+await push(page, { t: 'transcript', role: 'user', text: 'What is still running?' })
+await float.waitFor(); await page.waitForTimeout(200)
+await page.screenshot({ path: `${out}/float-light.png` })
+await accessible(page, 'float light')
+
+})
+
+section('set-up', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800, ready: false, first: 'Set up your first call' })
+check(await button(page, 'Start call').count() === 0, 'no call before set-up')
+await page.screenshot({ path: `${out}/setup-pay.png` })
+await accessible(page, 'set-up')
+await page.getByLabel('AWS profile').selectOption('work')
+await page.getByText('ending 9012').waitFor()
+await page.evaluate(() => { window.__callFixture.awsFails = 'aws_signin' })
+await button(page, 'Use this account').click()
+await page.getByText('aws sso login --profile work').waitFor()
+await page.screenshot({ path: `${out}/setup-signin.png` })
+await page.evaluate(() => { window.__callFixture.awsFails = '' })
+await button(page, 'Check again').click()
+await page.getByText('Account ending 9012 pays for calls').waitFor()
+await button(page, 'Check microphone').click()
+await page.getByText('We can hear you.').waitFor()
+await page.screenshot({ path: `${out}/setup-sound.png` })
+await button(page, 'Next').click()
+await page.getByText('Ready when you are').waitFor()
+await page.screenshot({ path: `${out}/setup-ready.png` })
+await accessible(page, 'set-up done')
+await button(page, 'Open the chat').click()
+await page.waitForFunction(() => (window.__launch || []).length === 2)
+const launch = await page.evaluate(() => window.__launch)
+check(launch[0].create.slotKey === 'kiro-voice-setup-main' && launch[0].create.title, 'the briefing chat is created with a title')
+check(launch[1].open.autoSend === false && launch[1].open.message.includes('write a short briefing'), 'the request waits for Send')
+await start(page); await button(page, 'End call').click()
+await needsYou.waitFor()
+})
+
+section('set-up phone', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'light', width: 390, height: 844, ready: false, first: 'Set up your first call' })
+await button(page, 'Change: Amazon Nova 2.5 Sonic runs the voice').click()
+await page.screenshot({ path: `${out}/setup-phone.png`, fullPage: true })
+await accessible(page, 'set-up on a phone')
+await page.getByRole('button', { name: /^Gemini 4 Live/ }).click()
+await page.getByRole('textbox', { name: 'Google API key' }).waitFor()
+await accessible(page, 'set-up with a key')
+
+})
+
+for (const [theme, width, height] of [['dark', 1280, 800], ['light', 1280, 800], ['dark', 390, 844]]) { section(`settings ${theme} ${width}`, async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+
+  page = await open({ theme, width, height })
+  await page.evaluate(() => { Object.assign(window.__backend.state.config, { awsProfile: 'personal', awsAccount: '123456784407' }) })
+  await button(page, 'Settings').click()
+  await page.getByText('Account ending 4407, profile personal, region us-east-1').waitFor()
+  await page.screenshot({ path: `${out}/settings-${theme}-${width}.png` })
+  const menu = page.getByRole('navigation', { name: 'Settings' })
+  const top = async () => (await menu.boundingBox()).y
+  const y = await top()
+  const here = () => menu.locator('[aria-current]').innerText()
+  await page.mouse.move(width - 150, 500); await page.mouse.wheel(0, 700); await page.waitForTimeout(250)
+  check(await top() === y && await page.locator('.kv-set-col').evaluate((e) => e.scrollTop > 300), `the menu stays while the page scrolls (${width})`)
+  check(await here() !== 'Voice service', 'the menu follows the page: ' + await here())
+  await button(menu, 'Language').click(); await page.waitForTimeout(700)
+  await page.getByText('Amazon Nova 2.5 Sonic is made for English').waitFor()
+  await page.getByRole('radio', { name: 'The language I speak' }).click()
+  await page.getByRole('radio', { name: 'Always English (United States)' }).click()
+  await page.waitForFunction(() => window.__backend.calls.some((c) => c.method === 'PUT' && c.body && c.body.followSpokenLanguage === false))
+  await page.screenshot({ path: `${out}/settings-language-${theme}-${width}.png` })
+  await button(menu, 'Help and credits').click(); await page.waitForTimeout(700)
+  check(await here() === 'Help and credits', 'the menu marks what was picked: ' + await here())
+  await button(page, 'Check for problems').click()
+  await page.getByText('Your AWS account can use Nova').waitFor()
+  await page.screenshot({ path: `${out}/settings-help-${theme}-${width}.png` })
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll in Settings')
+  await accessible(page, `Settings ${theme} ${width}`)
+}) }
+
+section('briefing', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800 })
+await page.evaluate(() => { window.__callFixture.briefing = { text: 'Projects:\nKiro Voice, <b>nearly</b> done.', at: 1766500000 } })
+await button(page, 'Settings').click()
+await button(page, 'Read it').click()
+await page.getByText('<b>nearly</b> done').waitFor()
+await page.screenshot({ path: `${out}/settings-briefing.png` })
+await page.evaluate(() => { window.__launchFails = true })
+await button(page, 'Renew').click()
+await page.getByRole('alert').filter({ hasText: 'could not be opened' }).waitFor()
+await page.evaluate(() => { window.__launchFails = false })
+await button(page, 'Renew').click()
+await page.waitForFunction(() => window.__launch.length === 2)
+check(await page.evaluate(() => !window.__launch[0].create.title), 'a renewed briefing keeps the chat name')
+await button(page, 'Forget').click()
+await button(page, 'Open the chat').waitFor()
+
+})
+
+for (const theme of ['dark', 'light']) { section(`panel ${theme}`, async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+
+  page = await open({ theme, width: 1280, height: 800, panel: 'dashboard:chat-3', first: 'Talk to Billing tests' })
+  await button(page, 'Start talking').click()
+  await listening(page)
+  check((await sent(page, 'start'))[0].focusSessionKey === 'dashboard:chat-3' || (await sent(page, 'start'))[0].sessionKey === 'dashboard:chat-3', 'Talk starts on that session')
+  await push(page, ...said('user', 'Run the slow tests again, with two tries.'), { t: 'pending', pendingId: 'y', nonce: 'n', title: 'Billing tests', text: 'Run the slow tests again, with two tries.', keyTail: 'chat-3', ttl: 60 })
+  await page.getByRole('alertdialog', { name: /^Send this to Billing tests\?/ }).waitFor(); await page.waitForTimeout(1700)
+  await page.screenshot({ path: `${out}/panel-${theme}.png` })
+  await accessible(page, 'panel ' + theme)
+  await button(page, 'End call').click()
+  await button(page, 'Start talking').waitFor()
+}) }
+
+section('panel not set up', async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+page = await open({ theme: 'dark', width: 1280, height: 800, ready: false, panel: 'dashboard:chat-3', first: 'Kiro Voice is not set up yet' })
+await button(page, 'Set it up').click()
+check(await page.evaluate(() => window.__went.at(-1) === '/apps/kiro-voice'), 'the panel leads to set-up')
+
+})
+
+for (const [width, height] of [[1280, 800], [2000, 1218]]) { section(`continue ${width}`, async () => {
+  let page
+  const { part, needsYou, side, box, float, last, asked } = finders(() => page)
+
+  page = await open({ theme: 'dark', width, height })
+  const PAST = { at: now - 120, seconds: 700, lines: [['owner', 'How is the deploy going?'], ['voice', 'It is out in the first region.'], ['break', ''], ['owner', 'Tell me when it is done.']] }
+  const keep = (past) => page.evaluate((past) => { window.__callFixture.board = { ...window.__callFixture.board, past } }, past)
+  await keep(PAST)
+  await page.evaluate(() => { window.__leave(); window.__show() })
+  await page.getByText('Tell me when it is done.').waitFor()
+  await page.getByText('Last call: 12 minutes.').waitFor()
+  const reaches = async (what) => { const gap = await part('Call').evaluate((e) => innerHeight - e.getBoundingClientRect().bottom); check(gap >= 8 && gap <= 24, `the call reaches the bottom (${what}, ${width}): ${gap}`) }
+  await reaches('idle')
+  await page.screenshot({ path: `${out}/continue-${width}.png` })
+  await accessible(page, 'continue')
+  await button(page, 'Continue call').click(); await listening(page)
+  await push(page, board({ tasks: [], bots: [], past: PAST }), { t: 'transcript', role: 'user', text: 'Is it done now?' })
+  await page.getByText('Is it done now?').waitFor()
+  check(await page.getByText('How is the deploy going?').count() === 1 && await page.getByText('This call', { exact: true }).count() === 1, 'the new call goes on under the old one')
+  await reaches('call')
+  await page.screenshot({ path: `${out}/continued-${width}.png` })
+  await page.mouse.move(width - 300, 500); await page.mouse.wheel(0, 300); await page.waitForTimeout(250)
+  await reaches('scrolled')
+  await keep({ ...PAST, at: PAST.at + 100, lines: [...PAST.lines, ['break', ''], ['owner', 'Is it done now?']] })
+  await button(page, 'End call').click()
+  await button(page, 'Continue call').waitFor(); await page.waitForTimeout(300)
+  check(await page.getByText('Is it done now?').count() === 1, 'the ended call stays, once')
+  await side.getByRole('tab', { name: 'History' }).click()
+  await side.getByText('Since your last call').waitFor()
+  await button(page, 'Clear conversation').click()
+  await button(page, 'Start call').waitFor()
+  check(await page.getByText('Is it done now?').count() === 0, 'cleared')
+}) }
+
+// The icon and the banners: STORE_FONT=<Space Grotesk .woff2> node call.shot.mjs <repo>/assets store. Only on request.
+if (process.argv[3] === 'store') {
+  const art = async (file, w, h, theme) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } }); opened.getStore().push(ctx)
+    const page = await ctx.newPage()
+    page.on('pageerror', (e) => problems.push(e.message))
+    await page.goto(`${ORIGIN}/harness/art.html?theme=${theme}&w=${w}&h=${h}`)
+    if (process.env.STORE_FONT) { await page.addStyleTag({ content: `@font-face{font-family:'Space Grotesk';font-weight:300 700;src:url(data:font/woff2;base64,${fs.readFileSync(process.env.STORE_FONT, 'base64')})}` }); await page.evaluate(() => Promise.all([500, 700].map((x) => document.fonts.load(x + " 40px 'Space Grotesk'")))) }
+    await page.screenshot({ path: `${out}/${file}.png` })
+  }
+  section('store art', () => Promise.all([art('icon', 512, 512, 'icon'), art('hero', 1200, 675, 'dark'), art('hero-detail', 1200, 288, 'dark')]))
+}
+
+const wanted = sections.filter((x) => x.name.includes(process.argv[3] || ''))
+await Promise.all([...Array(7)].map(async () => { for (let x; (x = wanted.shift());) await opened.run([], () => x.run().finally(() => Promise.all(opened.getStore().map((ctx) => ctx.close())))).catch((e) => problems.push(`STOPPED ${x.name}: ${e.message.split('\n').slice(0, 3).join(' ')} ${(e.stack.match(/call\.shot\.mjs:\d+/g) || []).join(' ')}`)) }))
+await browser.close()
+server.close()
+if (problems.length) { console.error([...new Set(problems)].join('\n')); process.exit(1) }
+console.log('call page ok')
