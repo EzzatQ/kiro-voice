@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- A new logo: the purple call card with its eyes and waves.
+
 ### Fixed
 
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.

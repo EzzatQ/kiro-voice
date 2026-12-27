@@ -659,13 +659,14 @@ for (const [width, height] of [[1280, 800], [2000, 1218]]) { section(`continue $
   check(await page.getByText('Is it done now?').count() === 0, 'cleared')
 }) }
 
-// The icon and the banners: STORE_FONT=<Space Grotesk .woff2> node call.shot.mjs <repo>/assets store. Only on request.
+// The icon (from assets/icon.svg) and the banners: STORE_FONT=<Space Grotesk .woff2> node call.shot.mjs <repo>/assets store. Only on request.
 if (process.argv[3] === 'store') {
   const art = async (file, w, h, theme, deviceScaleFactor = 1) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor }); opened.getStore().push(ctx)
     const page = await ctx.newPage()
     page.on('pageerror', (e) => problems.push(e.message))
-    await page.goto(`${ORIGIN}/harness/art.html?theme=${theme}&w=${w}&h=${h}`)
+    if (theme === 'icon') await page.setContent(`<style>body{margin:0}svg{display:block}</style>${fs.readFileSync(path.resolve(here, '../../assets/icon.svg'), 'utf8')}`)
+    else await page.goto(`${ORIGIN}/harness/art.html?theme=${theme}&w=${w}&h=${h}`)
     if (process.env.STORE_FONT) { await page.addStyleTag({ content: `@font-face{font-family:'Space Grotesk';font-weight:300 700;src:url(data:font/woff2;base64,${fs.readFileSync(process.env.STORE_FONT, 'base64')})}` }); await page.evaluate(() => Promise.all([500, 700].map((x) => document.fonts.load(x + " 40px 'Space Grotesk'")))) }
     await page.screenshot({ path: `${out}/${file}.png` })
   }
