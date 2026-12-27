@@ -1,10 +1,10 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.6'
-import { Band, CAPTIONS_KEY, Icon, Timer, CSS as PARTS, inCall, read, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0-20261227.6'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0-20261227.6'
-import { trouble } from './trouble.mjs?v=0.1.0-20261227.6'
+import * as store from './store.mjs?v=0.1.0-20261227.8'
+import { Band, CAPTIONS_KEY, CSS as PARTS, Icon, Timer, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0-20261227.8'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0-20261227.8'
+import { trouble } from './trouble.mjs?v=0.1.0-20261227.8'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -91,7 +91,7 @@ function Frame({ children }) {
     const p = here()
     write(LS_AT, JSON.stringify(place({ x: p.x + d[0], y: p.y + d[1] })))
   }
-  return h('section', { ref: box, className: 'kv kvf', 'aria-label': 'Kiro Voice call', style: at ? { left: at.x, top: at.y, right: 'auto', bottom: 'auto' } : undefined,
+  return h('section', { ref: box, className: 'kv kvf', onFocus: showFocused, 'aria-label': 'Kiro Voice call', style: at ? { left: at.x, top: at.y, right: 'auto', bottom: 'auto' } : undefined,
     onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up }, h('style', null, PARTS + BOARD + CSS), children,
   h('button', { type: 'button', className: 'kvf-grip', 'aria-label': 'Move with the arrow keys', onKeyDown: arrows }, h(Icon, { name: 'move' })))
 }

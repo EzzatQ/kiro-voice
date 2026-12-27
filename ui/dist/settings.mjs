@@ -1,18 +1,18 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.6'
-import { apiBase } from './link.mjs?v=0.1.0-20261227.6'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0-20261227.6'
-import { BUILD, VERSION } from './build.mjs?v=0.1.0-20261227.6'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0-20261227.6'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0-20261227.6'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0-20261227.6'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0-20261227.6'
-import { SoundCheck } from './sound.mjs?v=0.1.0-20261227.6'
-import { useBriefing } from './briefing.mjs?v=0.1.0-20261227.6'
-import { ago } from './board.mjs?v=0.1.0-20261227.6'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0-20261227.6'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0-20261227.6'
+import * as store from './store.mjs?v=0.1.0-20261227.8'
+import { apiBase } from './link.mjs?v=0.1.0-20261227.8'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0-20261227.8'
+import { BUILD, VERSION } from './build.mjs?v=0.1.0-20261227.8'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0-20261227.8'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0-20261227.8'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0-20261227.8'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0-20261227.8'
+import { SoundCheck } from './sound.mjs?v=0.1.0-20261227.8'
+import { useBriefing } from './briefing.mjs?v=0.1.0-20261227.8'
+import { ago } from './board.mjs?v=0.1.0-20261227.8'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0-20261227.8'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0-20261227.8'
 
 export { KeyField }
 const h = React.createElement
@@ -207,7 +207,7 @@ function useSections(at) {
   useEffect(() => { // the narrow menu is one row: keep the marked one in it
     const row = nav.current
     const mark = row && row.querySelector('[aria-current]')
-    if (!mark || row.scrollWidth <= row.clientWidth) return
+    if (!mark || row.scrollWidth <= row.clientWidth || row.querySelector(':focus-visible')) return // not away from under the keyboard
     const [a, b] = [mark.getBoundingClientRect(), row.getBoundingClientRect()]
     if (a.left < b.left || a.right > b.right) row.scrollTo({ left: row.scrollLeft + a.left - b.left - 16, behavior: stillMotion() ? 'auto' : 'smooth' })
   }, [current])

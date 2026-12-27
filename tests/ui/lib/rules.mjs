@@ -53,7 +53,10 @@ export const keyboard = (page, at) => test.step(`Tab: ${at}`, async () => {
   const visits = []
   for (let i = 0; i < MOST; i++) {
     await page.keyboard.press('Tab')
-    const now = await page.evaluate(() => window.__see.focused())
+    const now = await page.evaluate(async () => {
+      for (let frame = 0; frame < 3; frame++) await new Promise(requestAnimationFrame) // the page settles after a scroll
+      return window.__see.focused()
+    })
     if (!now) break
     visits.push(now)
   }

@@ -1,13 +1,13 @@
 // The tab beside a session. It never starts a call by itself.
 import React, { useEffect } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.6'
-import { clientLog, setApi } from './report.mjs?v=0.1.0-20261227.6'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0-20261227.6'
-import { CSS as PARTS } from './parts.mjs?v=0.1.0-20261227.6'
-import { CSS as BOARD } from './board.mjs?v=0.1.0-20261227.6'
-import { CSS as CALL } from './call.mjs?v=0.1.0-20261227.6'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0-20261227.6'
-import { CSS as PANEL, VoiceControls } from './session-panel.mjs?v=0.1.0-20261227.6'
+import * as store from './store.mjs?v=0.1.0-20261227.8'
+import { clientLog, setApi } from './report.mjs?v=0.1.0-20261227.8'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0-20261227.8'
+import { CSS as PARTS, showFocused } from './parts.mjs?v=0.1.0-20261227.8'
+import { CSS as BOARD } from './board.mjs?v=0.1.0-20261227.8'
+import { CSS as CALL } from './call.mjs?v=0.1.0-20261227.8'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0-20261227.8'
+import { CSS as PANEL, VoiceControls } from './session-panel.mjs?v=0.1.0-20261227.8'
 
 const h = React.createElement
 const STYLE = PARTS + BOARD + CALL + TROUBLE + PANEL + `
@@ -22,6 +22,6 @@ export default function Panel() {
   const sessionKey = (info.session && info.session.sessionKey) || ''
   useEffect(() => { setApi(api); clientLog({ module: 'panel', event: 'load', storeBuild: store.BUILD }) }, [api])
   useEffect(() => { store.setQueryClient(client, error) }, [client])
-  return h('div', { className: 'kv kv-tab' }, h('style', null, STYLE),
+  return h('div', { className: 'kv kv-tab', onFocus: showFocused }, h('style', null, STYLE),
     sessionKey ? h(VoiceControls, { key: sessionKey, api, sessionKey, navigate }) : h('p', { className: 'kv-panel-say' }, 'Open a session to talk to it.'))
 }

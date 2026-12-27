@@ -1,18 +1,18 @@
 // The page of Kiro Voice: the call, the first set-up, and Settings.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.6'
-import { clientLog, setApi } from './report.mjs?v=0.1.0-20261227.6'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0-20261227.6'
-import { CSS as PARTS, errText, inCall } from './parts.mjs?v=0.1.0-20261227.6'
-import { CSS as BOARD } from './board.mjs?v=0.1.0-20261227.6'
-import { CSS as CALL, Call } from './call.mjs?v=0.1.0-20261227.6'
-import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0-20261227.6'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0-20261227.6'
-import { CSS as PAY } from './pay.mjs?v=0.1.0-20261227.6'
-import { CSS as SOUND } from './sound.mjs?v=0.1.0-20261227.6'
-import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0-20261227.6'
-import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0-20261227.6'
-import { setHome } from './float.mjs?v=0.1.0-20261227.6'
+import * as store from './store.mjs?v=0.1.0-20261227.8'
+import { clientLog, setApi } from './report.mjs?v=0.1.0-20261227.8'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0-20261227.8'
+import { CSS as PARTS, errText, inCall, showFocused } from './parts.mjs?v=0.1.0-20261227.8'
+import { CSS as BOARD } from './board.mjs?v=0.1.0-20261227.8'
+import { CSS as CALL, Call } from './call.mjs?v=0.1.0-20261227.8'
+import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0-20261227.8'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0-20261227.8'
+import { CSS as PAY } from './pay.mjs?v=0.1.0-20261227.8'
+import { CSS as SOUND } from './sound.mjs?v=0.1.0-20261227.8'
+import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0-20261227.8'
+import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0-20261227.8'
+import { setHome } from './float.mjs?v=0.1.0-20261227.8'
 
 const h = React.createElement
 export const initialTab = (search) => (new URLSearchParams(search).get('tab') === 'settings' ? 'settings' : 'call')
@@ -67,7 +67,7 @@ export default function Page() {
     if (first && !active) return h(Setup, { api, settings, reload })
     return h(Call, { api, settings, navigate, openSettings: (section) => go('settings', section) })
   }
-  return h('div', { className: 'kv kv-page' }, h('style', null, STYLE),
+  return h('div', { className: 'kv kv-page', onFocus: showFocused }, h('style', null, STYLE),
     h('header', { className: 'kv-head' + (atHome && active ? ' live' : '') }, h('h1', null, tab === 'settings' ? 'Settings' : 'Kiro Voice'),
       h('button', { type: 'button', className: 'kv-b', onClick: () => go(tab === 'settings' ? 'call' : 'settings') }, tab !== 'settings' ? 'Settings' : active ? 'Back to the call' : 'Back')),
     settings && err && h('p', { className: 'kv-page-say kv-err', role: 'alert' }, `Kiro Voice does not answer. ${err}`, ' ', h('button', { type: 'button', className: 'kv-b', onClick: load }, 'Try again')),

@@ -68,3 +68,17 @@ everyLook((theme, size, look) => {
     await allRules(page, problems, 'ready')
   })
 })
+
+test('Tab brings a control that is half out of its box into view', async ({ page, open }) => {
+  await open({ tab: 'settings', keys: 'saved' }, { size: { width: 360, height: 844 }, call: CALL })
+  const menu = page.getByRole('navigation', { name: 'Settings' })
+  const buttons = await menu.getByRole('button').all()
+  await buttons[0].focus()
+  for (const [i, button] of buttons.entries()) {
+    if (i) await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
+    const [b, row] = [await button.boundingBox(), await menu.boundingBox()]
+    expect.soft(b.x, `${await button.textContent()}: left`).toBeGreaterThan(row.x)
+    expect.soft(b.x + b.width, `${await button.textContent()}: right`).toBeLessThan(row.x + row.width)
+  }
+})

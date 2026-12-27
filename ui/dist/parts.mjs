@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.6'
-import { listOutputs } from './devices.mjs?v=0.1.0-20261227.6'
+import * as store from './store.mjs?v=0.1.0-20261227.8'
+import { listOutputs } from './devices.mjs?v=0.1.0-20261227.8'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -13,6 +13,13 @@ export const write = (key, value) => { try { localStorage.setItem(key, value) } 
 export const errText = (e) => { try { const b = JSON.parse(e.body); if (b && b.error) return String(b.error) } catch (_) { /* not JSON */ } return String((e && e.message) || e) }
 export const errCode = (e) => { try { return String(JSON.parse(e.body).code || '') } catch (_) { return '' } }
 export const stillMotion = () => !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)
+// For onFocus of a page. A browser leaves a control that is half out of a scrolling box where it is when Tab reaches it.
+// Two frames later once more: the scrolling can change what stands around the control, such as "3 more below".
+export function showFocused({ target }) {
+  const show = () => { if (target.matches('button,a,input,select,textarea,summary') && target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
+  show()
+  requestAnimationFrame(() => requestAnimationFrame(show))
+}
 
 const ICONS = {
   mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
@@ -263,7 +270,7 @@ export const CSS = `
 .kv h2 i{margin-left:6px;font-style:normal;font-weight:400;color:var(--muted,inherit)}
 .kv button{font:inherit;color:inherit;cursor:pointer}
 .kv button:disabled{cursor:default}
-.kv :focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
+.kv :focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px;scroll-margin:12px}
 .kv small{font-size:12px;line-height:16px;color:var(--muted,inherit)}
 .kv-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .kv .kv-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:5px 12px;border:0;border-radius:8px;background:var(--bg-hover,rgba(128,128,128,.2));color:var(--text,inherit);font-size:13px;text-decoration:none;white-space:nowrap}
