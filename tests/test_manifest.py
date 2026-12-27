@@ -137,7 +137,7 @@ class Art(unittest.TestCase):
 
     def test_banners(self):
         self.assertEqual(png_size(ROOT / APP["heroImage"]), (1200, 675))
-        self.assertEqual(png_size(ROOT / APP["heroImageDetail"]), (1200, 288))
+        self.assertEqual(png_size(ROOT / APP["heroImageDetail"]), (3600, 864))
 
     def test_screenshots(self):
         self.assertLessEqual(len(APP["screenshots"]), 5)

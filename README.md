@@ -77,20 +77,32 @@ In both kinds of call, the voice can **never approve a tool call**. You do that 
 
 You need Kiro Crew 0.17.0 or newer on macOS or Linux, and a Chromium browser or the Kiro Crew desktop app.
 
-1. In the dashboard, open **Apps**, press **Manage app sources** (the stack-of-disks icon), then **+ Add Registry**.
-2. Paste this address under **Repo**, leave the rest empty, and press **Add Registry**:
+**Add the app**
+
+1. In the dashboard's sidebar, under **Apps**, open **Discover**.
+2. Press **Manage app sources** (the stack-of-disks icon beside the search box), then **+ Add Registry**.
+3. Paste this address under **Repo**, leave the rest empty, and press **Add Registry**:
 
    ```
    https://github.com/EzzatQ/kiro-voice
    ```
 
-3. **Kiro Voice** now shows up in the store. Open it and install it.
-4. Read what it asks for, **trust it** and turn it on. The app has a Python backend that runs on your Kiro Crew machine. Until you trust the app, Kiro Crew refuses it with `app_execution_denied`.
-5. Open **Kiro Voice** and follow the three steps: who runs the voice, who pays, and a sound check. Then press **Start call**. A headset works best.
+4. Find **Kiro Voice** in the store, open it and press **Install**.
+
+**Allow it**
+
+5. The app stays off until you allow it. Read **Permissions** on its page, then press **Enable and allow chat control** and confirm. Kiro Crew's question says that the app can also "approve or deny tool prompts" and switch a chat's approval mode, because one permission covers all of that. Kiro Voice needs it to send your words and answers; the voice has no way to approve a tool call.
+6. Further down on the same page, under **Bots this app can reach**, tick the Bots the voice may ask, and press **Save bot access**. Without a tick it reaches none of them. You can change this at any time.
+
+**Set up your first call**
+
+7. Open **Kiro Voice**. Amazon Nova runs the voice unless you press **Change** and pick another service.
+8. Choose who pays: pick an AWS profile from the machine that runs Kiro Crew, check the account it shows, and press **Use this account**. For another service, paste its API key.
+9. Do the sound check: allow the microphone and say something. A headset works best.
+10. Optional: under **Tell the voice about your earlier work**, press **Open the chat**. The request is already written; press **Send** there, and the voice knows what you have been working on.
+11. Press **Start call**.
 
 **Updates** come the same way: when there is a new version, Kiro Crew shows it in the store and you press **Update**.
-
-To let the voice ask your Bots, tick them on the app's page.
 
 <img alt="Set-up done: the voice service, who pays and the sound check, with examples of what to say" src="assets/setup.png" width="720">
 

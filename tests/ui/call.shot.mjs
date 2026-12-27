@@ -661,15 +661,15 @@ for (const [width, height] of [[1280, 800], [2000, 1218]]) { section(`continue $
 
 // The icon and the banners: STORE_FONT=<Space Grotesk .woff2> node call.shot.mjs <repo>/assets store. Only on request.
 if (process.argv[3] === 'store') {
-  const art = async (file, w, h, theme) => {
-    const ctx = await browser.newContext({ viewport: { width: w, height: h } }); opened.getStore().push(ctx)
+  const art = async (file, w, h, theme, deviceScaleFactor = 1) => {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor }); opened.getStore().push(ctx)
     const page = await ctx.newPage()
     page.on('pageerror', (e) => problems.push(e.message))
     await page.goto(`${ORIGIN}/harness/art.html?theme=${theme}&w=${w}&h=${h}`)
     if (process.env.STORE_FONT) { await page.addStyleTag({ content: `@font-face{font-family:'Space Grotesk';font-weight:300 700;src:url(data:font/woff2;base64,${fs.readFileSync(process.env.STORE_FONT, 'base64')})}` }); await page.evaluate(() => Promise.all([500, 700].map((x) => document.fonts.load(x + " 40px 'Space Grotesk'")))) }
     await page.screenshot({ path: `${out}/${file}.png` })
   }
-  section('store art', () => Promise.all([art('icon', 512, 512, 'icon'), art('hero', 1200, 675, 'dark'), art('hero-detail', 1200, 288, 'dark')]))
+  section('store art', () => Promise.all([art('icon', 512, 512, 'icon'), art('hero', 1200, 675, 'dark'), art('hero-detail', 1200, 288, 'dark', 3)]))
 }
 
 const wanted = sections.filter((x) => x.name.includes(process.argv[3] || ''))
