@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
+
 ## [0.1.0] - 2026-12-27
 
 First release: one call for all of Kiro Crew, with your existing sessions and Bots in it, and a conversation that goes on from call to call.

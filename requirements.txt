@@ -1,4 +1,5 @@
-# Installed by Kiro Crew for the backend process only (never into the gateway).
+# Kiro Crew gives the backend its own copy of these. An install from a registry also puts them
+# into Kiro Crew's own Python, so keep the lowest versions at what Kiro Crew already has.
 boto3>=1.34,<2
 aws-sdk-bedrock-runtime[awscrt]==0.15.0
-aiohttp>=3.14,<4
+aiohttp>=3.13.4,<4

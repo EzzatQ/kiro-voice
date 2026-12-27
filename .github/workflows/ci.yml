@@ -35,6 +35,10 @@ jobs:
           node-version: "22"
       - run: python -m pip install -r tests/requirements.txt
       - run: python -m unittest discover -s tests
+      - name: The same with the lowest aiohttp of requirements.txt
+        run: |
+          python -m pip install "$(sed -n 's/^aiohttp>=\([0-9.]*\),.*/aiohttp==\1/p' requirements.txt)"
+          python -m unittest discover -s tests
       - name: Syntax of every browser module
         run: find ui/dist -type f \( -name '*.mjs' -o -name '*.js' \) -print0 | xargs -0 -n 1 node --check
 

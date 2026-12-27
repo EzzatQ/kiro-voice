@@ -150,8 +150,10 @@ class Route:
 
 ROUTES: list[Route] = []
 _RULES = web.AppKey("rules", dict)
-_BODY = web.RequestKey("body", bytes)
-_CLAIM = web.RequestKey("claim", object)
+# web.RequestKey is new in aiohttp 3.14, which warns about plain names. Kiro Crew may bring 3.13, which has only those.
+_request_key: Callable[[str, type], Any] = getattr(web, "RequestKey", lambda name, _type: f"kiro_voice.{name}")
+_BODY = _request_key("body", bytes)
+_CLAIM = _request_key("claim", object)
 
 
 def route(method: str, path: str, check: Check, **limits: int) -> Callable[[Handler], Handler]:
