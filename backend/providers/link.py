@@ -97,6 +97,15 @@ class Link:
         """A new connection for the same conversation."""
         raise NotImplementedError
 
+    @property
+    def can_rest(self) -> bool:
+        """Would `renew` still know the conversation after `rest`?"""
+        return False
+
+    async def rest(self) -> None:
+        """Close the connection and keep the conversation; `renew` goes on with it. The stream waits meanwhile."""
+        raise NotImplementedError
+
     async def hear(self, pcm: bytes) -> None:
         """Microphone sound, PCM16 LE mono 16 kHz. Dropped while there is no connection."""
         raise NotImplementedError

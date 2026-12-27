@@ -13,6 +13,8 @@ MODEL = "models/gemini-4-live"
 URL = ("wss://generativelanguage.googleapis.com/ws/"
        "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
 SETUP_MESSAGES = 20
+# Every turn is billed for all that the model still remembers. Without these the memory grows to about 100,000 tokens.
+FORGET_AT, FORGET_DOWN_TO = 24_000, 12_000
 
 
 def _function(tool: dict[str, Any]) -> dict[str, Any]:
@@ -31,6 +33,10 @@ class GeminiLink(SocketLink):
     def __init__(self, setup: Setup, connect: Connector = websocket) -> None:
         super().__init__(setup, connect)
         self._handle = ""
+
+    @property
+    def can_rest(self) -> bool:
+        return bool(self._handle)
 
     def _url(self) -> str:
         return URL
@@ -55,7 +61,8 @@ class GeminiLink(SocketLink):
             "inputAudioTranscription": {"languageCodes": unique((self.language, *self.setup.also_spoken), 4)},
             "outputAudioTranscription": {},
             "sessionResumption": {"handle": self._handle} if self._handle else {},
-            "contextWindowCompression": {"slidingWindow": {}},
+            "contextWindowCompression": {"triggerTokens": str(FORGET_AT),
+                                         "slidingWindow": {"targetTokens": str(FORGET_DOWN_TO)}},
         }
         if self.setup.tools:
             setup["tools"] = [{"functionDeclarations": [_function(tool) for tool in self.setup.tools]}]

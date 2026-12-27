@@ -31,7 +31,7 @@ class Usage:
 
     def __init__(self, settings: Settings, provider: str, model: str, clock: Callable[[], float]) -> None:
         self._settings, self._provider, self._model, self._clock = settings, provider, model, clock
-        self._since = clock()
+        self._since: float | None = clock()     # None while no connection is open
         self._last: dict[str, Any] | None = None
         self._reports = 0
 
@@ -46,8 +46,19 @@ class Usage:
         if self._model:
             self._record(lambda meter, day: meter.session(day, self._model))
 
+    def rest(self) -> None:
+        self.minutes()
+        self.turn_over()
+        self._since = None
+
+    def go_on(self) -> None:
+        if self._since is None:
+            self._since = self._clock()
+
     def minutes(self) -> None:
         now = self._clock()
+        if self._since is None:
+            return
         amount, self._since = (now - self._since) / 60, now
         if self._model and amount > 0:
             self._record(lambda meter, day: meter.minutes(day, self._model, amount))

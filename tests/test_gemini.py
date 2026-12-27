@@ -33,7 +33,7 @@ class Gemini(unittest.IsolatedAsyncioTestCase):
             "inputAudioTranscription": {"languageCodes": ["en-US", "pl-PL", "de-DE", "fr-FR"]},
             "outputAudioTranscription": {},
             "sessionResumption": {},
-            "contextWindowCompression": {"slidingWindow": {}},
+            "contextWindowCompression": {"triggerTokens": "24000", "slidingWindow": {"targetTokens": "12000"}},
         }}])
         url, headers = self.dial.calls[0]
         self.assertTrue(url.endswith("v1beta.GenerativeService.BidiGenerateContent"))

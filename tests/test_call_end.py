@@ -1,3 +1,4 @@
+import asyncio
 import json
 import unittest
 
@@ -100,6 +101,100 @@ class Timer(CallCase):
         self.assertEqual(self.page.of("closed")[0]["reason"], "idle")
 
 
+class Pausing(CallCase):
+    async def states(self):
+        return [m["state"] for m in self.page.of("state")]
+
+    async def test_a_pause_costs_nothing(self):
+        await self.begin()
+        await self.say("pause", on=True)
+        await self.time.advance(20 * 60)
+        self.assertEqual(self.link.did.count(("rest",)), 1)
+        self.assertLess(self.settings.minutes_today(), 0.2)
+        await self.call.audio(SILENCE)
+        self.assertEqual(self.link.heard, [])
+        await self.say("pause", on=False)
+        self.assertEqual((self.link.did.count(("renew",)), await self.states()), (1, ["listening", "reconnecting", "listening"]))
+        await self.call.audio(LOUD)
+        self.assertEqual(self.link.heard, [LOUD])
+        await self.time.advance(60)
+        self.assertAlmostEqual(self.settings.minutes_today(), 1.1, delta=0.1)
+        self.assertTrue(self.call.active)
+
+    async def test_a_short_pause_keeps_the_connection(self):
+        await self.begin()
+        for _ in range(3):
+            await self.say("pause", on=True)
+            await self.time.advance(3)
+            await self.say("pause", on=False)
+            await self.time.advance(1)
+        await self.time.advance(20)
+        self.assertEqual([d for d in self.link.did if d[0] in ("rest", "renew")], [])
+
+    async def test_an_answer_and_a_tool_are_waited_for_but_not_for_ever(self):
+        await self.begin(desk=True)
+        self.desk.gate = asyncio.Event()
+        await self.happen(links.Sound(PCM), links.Call("c1", "start_task", {}))
+        await self.say("pause", on=True)
+        await self.time.advance(10)
+        await self.happen(links.TurnDone())
+        await self.time.advance(10)
+        self.assertNotIn(("rest",), self.link.did)
+        await self.time.advance(45)
+        self.assertIn(("rest",), self.link.did)
+        self.desk.gate.set()
+        await settle()
+        self.assertEqual(self.link.all("answer"), [])
+        await self.say("pause", on=False)
+        self.assertEqual(len(self.link.all("answer")), 1)
+
+    async def test_what_is_typed_right_after_a_pause_arrives(self):
+        await self.begin(desk=True)
+        await self.say("pause", on=True)
+        await self.time.advance(10)
+        self.prepare(self.link)
+        self.link.renewing = asyncio.Event()
+        await self.say("pause", on=False)
+        await self.say("text", text="hello")
+        self.assertEqual(self.link.all("typed"), [])
+        self.link.renewing.set()
+        await settle()
+        self.assertEqual(self.link.all("typed"), ["hello"])
+
+    async def test_a_vendor_that_would_forget_stays_connected(self):
+        self.prepare = lambda link: setattr(link, "can_rest", False)
+        await self.begin()
+        await self.say("pause", on=True)
+        await self.time.advance(120)
+        self.assertNotIn(("rest",), self.link.did)
+        self.assertAlmostEqual(self.settings.minutes_today(), 2, places=2)
+        self.link.can_rest = True       # Gemini names the conversation only after a while
+        await self.time.advance(2)
+        self.assertIn(("rest",), self.link.did)
+
+    async def test_hanging_up_during_a_pause(self):
+        await self.begin(desk=True)
+        await self.say("pause", on=True)
+        await self.time.advance(10)
+        await self.call.close()
+        self.assertEqual((self.link.closed, len(self.desk.left)), (1, 1))
+
+
+class SavedDuringTheCall(CallCase):
+    async def test_the_conversation_is_saved_while_the_call_runs(self):
+        await self.begin(desk=True)
+        await self.happen(links.Words("user", "find a flight", final=True))
+        await self.time.advance(10)
+        self.assertEqual(self.desk.kept, [([("owner", "find a flight")], 10.0)])
+
+    async def test_a_disk_that_is_full_does_not_stop_the_limits(self):
+        await self.begin(desk=True)
+        self.desk.keep = None
+        with self.assertLogs("kiro-voice", "WARNING"):
+            await self.time.advance(180)
+        self.assertFalse(self.call.active)
+
+
 class Stall(CallCase):
     async def quiet_vendor(self, speech: float, after: float):
         await self.speak(speech)
@@ -119,14 +214,26 @@ class Stall(CallCase):
         await self.begin()
         self.assertEqual(await self.quiet_vendor(5.5, 30), 0)
         await self.happen(links.Used({}))       # not a sign of life
-        self.assertEqual(await self.quiet_vendor(0.6, 0), 1)
+        self.assertEqual(await self.quiet_vendor(0.6, 8), 1)
 
     async def test_an_event_is_a_sign_of_life(self):
         await self.begin()
         await self.speak(7)
         await self.happen(links.Words("user", "hello"))
         self.assertEqual(await self.quiet_vendor(0, 20), 0)
-        self.assertEqual(await self.quiet_vendor(7, 0), 1)
+        self.assertEqual(await self.quiet_vendor(7, 8), 1)
+
+    async def test_a_long_sentence_is_not_a_dead_connection(self):
+        await self.begin()
+        for _ in range(8):
+            self.assertEqual(await self.quiet_vendor(10, 0), 0)
+        self.assertEqual(await self.quiet_vendor(0, 5), 0)
+        await self.happen(links.Words("user", "a long story", final=True))
+        self.assertEqual(await self.quiet_vendor(0, 30), 0)
+
+    async def test_noise_without_an_end_does_not_hide_a_dead_connection(self):
+        await self.begin()
+        self.assertEqual(await self.quiet_vendor(91, 0), 1)
 
     async def test_statistics_once_a_minute(self):
         await self.begin()

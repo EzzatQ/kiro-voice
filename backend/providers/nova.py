@@ -297,6 +297,16 @@ class NovaLink(Link):
         if old is not None:
             await self._finish(old)
 
+    @property
+    def can_rest(self) -> bool:
+        return True
+
+    async def rest(self) -> None:
+        conn, self._conn = self._conn, None
+        self._answering = self._renew_asked = False
+        if conn is not None:
+            await self._finish(conn)
+
     async def _finish(self, conn: _Conn) -> None:
         if conn.reader is not None and conn.reader is not asyncio.current_task():
             conn.reader.cancel()

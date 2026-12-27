@@ -10,6 +10,8 @@ log = logging.getLogger("kiro-voice")
 
 UNHEARD_SPEECH = 6.0
 NO_EVENT_FOR = 15.0
+ANSWER_WITHIN = 8.0          # after the owner stopped: vendors send nothing while a long sentence goes on
+SPEAKING_AT_MOST = 90.0      # a noisy room sounds like speech without an end
 RECOVER_EVERY = 60.0
 STATS_EVERY = 60.0
 FRAME_GAP = 3.0
@@ -21,6 +23,7 @@ class Traffic:
         self._clock = clock
         self.frames = self.dropped = self.events = self.turns = 0
         self._speech = 0.0
+        self._speech_at = -math.inf
         self._event_at = self._stats_at = clock()
         self._frame_at: float | None = None
         self._recovered_at = -math.inf
@@ -34,6 +37,7 @@ class Traffic:
 
     def speech(self, pcm: bytes) -> None:
         self._speech += len(pcm) / BYTES_PER_SECOND
+        self._speech_at = self._clock()
 
     def event(self) -> None:
         self.events += 1
@@ -41,7 +45,9 @@ class Traffic:
 
     def stalled(self) -> bool:
         now = self._clock()
-        return (self._speech >= UNHEARD_SPEECH and now - self._event_at >= NO_EVENT_FOR
+        waited = now - self._event_at
+        return (self._speech >= UNHEARD_SPEECH and waited >= NO_EVENT_FOR
+                and (now - self._speech_at >= ANSWER_WITHIN or waited >= SPEAKING_AT_MOST)
                 and now - self._recovered_at >= RECOVER_EVERY)
 
     def recovering(self) -> None:

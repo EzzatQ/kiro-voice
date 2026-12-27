@@ -71,6 +71,8 @@ class Page:
 
 
 class FakeLink(links.Link):
+    can_rest = True
+
     def __init__(self, setup: links.Setup) -> None:
         self.setup = setup
         self.did: list[tuple] = []
@@ -98,6 +100,9 @@ class FakeLink(links.Link):
         await self._do("renew")
         if self.renewing is not None:
             await self.renewing.wait()
+
+    async def rest(self) -> None:
+        await self._do("rest")
 
     async def hear(self, pcm: bytes) -> None:
         if "hear" in self.failing:
@@ -168,6 +173,7 @@ class FakeDesk:
         self.last_words = "left over"
         self.listener = self.changed = None
         self.left: list[tuple] = []
+        self.kept: list[tuple] = []
         self.told: list[tuple] = []
         self.executed: list[tuple] = []
         self.attachments: list[tuple] = []
@@ -199,6 +205,10 @@ class FakeDesk:
     def leave(self, listener, spoken, seconds) -> None:
         assert listener == self.listener
         self.left.append((spoken, seconds))
+
+    def keep(self, listener, spoken, seconds) -> None:
+        assert listener == self.listener
+        self.kept.append((spoken, seconds))
 
     async def execute(self, name: str, args: dict):
         self.executed.append((name, args))

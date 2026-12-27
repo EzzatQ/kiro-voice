@@ -54,7 +54,7 @@ class Shape(unittest.IsolatedAsyncioTestCase):
     async def test_defaults(self):
         link = Link()
         await link.quiet()
-        for call in (link.open, link.close, link.renew, lambda: link.hear(b""), lambda: link.note(""),
+        for call in (link.open, link.close, link.renew, link.rest, lambda: link.hear(b""), lambda: link.note(""),
                      lambda: link.answer("1", "a", ""), lambda: link.speak("pl")):
             with self.assertRaises(NotImplementedError):
                 await call()
@@ -180,6 +180,30 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         gate.set()
         await soon(asyncio.gather(renewing, waiting))
         self.assertEqual(second.sent, [{"hello": "en-US"}, {"kept": 1}])
+
+    async def test_rest_and_going_on(self):
+        first, second = FakeSocket(), FakeSocket({"say": "again"})
+        link = Plain(setup(), Dialer(first, second))
+        await link.open()
+        stream = link.stream()
+        waiting = asyncio.create_task(anext(stream))
+        await asyncio.sleep(0)
+        await soon(link.rest())
+        await asyncio.sleep(0.01)
+        self.assertTrue(first.closed)
+        self.assertFalse(waiting.done(), "the stream waits, it does not end")
+        await soon(link.renew())
+        self.assertEqual((await soon(waiting)).text, "again")
+
+    async def test_closing_while_it_rests_ends_the_stream(self):
+        link = Plain(setup(), Dialer(FakeSocket()))
+        await link.open()
+        await link.rest()
+        waiting = asyncio.create_task(anext(link.stream()))
+        await asyncio.sleep(0)
+        await link.close()
+        self.assertEqual(await soon(waiting), Ended())
+        await link.rest()
 
     async def test_failed_renew_raises_and_ends_the_stream(self):
         first = FakeSocket()

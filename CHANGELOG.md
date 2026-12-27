@@ -26,7 +26,7 @@ First release: one call for all of Kiro Crew, with your existing sessions and Bo
 - **The conversation goes on from call to call**: what was said stays on the page after a call and after a restart, and the next call picks up from there (within a day). The last 400 lines are kept on your host, enough for a long call; Clear conversation removes them.
 - The call page uses the whole window: three columns on a wide screen, two on a laptop, one on a narrow window or phone. What waits for you is shown as cards side by side, and the call stays in view.
 - **A floating call control** on every other dashboard page, in place of Kiro Crew's bar: move it where you like, mute, pause, open or end the call, and read the last two lines.
-- **Pause** holds a call: the microphone sends silence, the voice stops where it is and goes on from there, and news waits. A paused call ends after 30 minutes.
+- **Pause** holds a call: the microphone sends silence, the voice stops where it is and goes on from there, and news waits. With Nova, Gemini and Grok the voice connection closes a few seconds into a pause, so a pause costs nothing and does not count toward the daily limit. A paused call ends after 30 minutes.
 - **Needs you** scrolls in its own space and can be folded, and so can each card in it. The page remembers it; a card opens again when its session asks something new.
 - **Your sessions on the call page**: every session with its state (waits for you, working and at which step, interrupted), the ones that wait first, each with Talk and Open.
 - **Answer buttons**: when a task or session offers answers (`[OPTIONS: ...]`, a short list under a question, or a plain yes/no question), one press sends the answer. Tool approvals never get buttons.
@@ -55,6 +55,12 @@ First release: one call for all of Kiro Crew, with your existing sessions and Bo
 
 ### Fixed while it was built
 
+- A message to a Bot from the Kiro Voice page failed on most agent engines. It now goes into the chat you already have with that Bot. A Bot without a chat gets one clear answer: open its chat once.
+- The voice connection was replaced in the middle of a long sentence, and the words said meanwhile were lost. The app now waits until you have finished, and what you say while a new connection opens is sent afterwards.
+- The voice started a second session for a subject that already had one. It now goes on in the first, also after that one has answered, unless you ask for a separate session.
+- When something did not work, the voice only said so. It now gives the reason and what you can do, and says when it does not know the reason.
+- Long Gemini calls became more expensive with every turn, because all of the call was sent again each time. Gemini now keeps about the last 12,000 to 24,000 tokens.
+- What was said in a call was saved only when the call ended. It is now saved every 10 seconds.
 - Tasks are no longer marked failed while Kiro Crew restarts or updates. They are checked again when it is back, and tasks marked that way before are checked once after this update.
 - A task that had answered before is no longer marked "The session never answered" after Kiro Crew restarted.
 - The next call never knew how the last one ended, and Kiro Crew was not notified when a task needed you between calls: the app never noticed that a call was over.

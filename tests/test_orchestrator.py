@@ -129,7 +129,7 @@ class KiroCrewAwayTests(Base):
 
     async def test_a_task_an_outage_marked_failed_is_checked_again(self):
         for _ in range(3):
-            await self.start()
+            await self.start(separate=True)
         old, real, shared = (self.task(t) for t in ("t1", "t2", "t3"))
         for task in (old, shared):
             self.o._set(task, o.FAILED, self.AWAY.brief())
@@ -539,6 +539,132 @@ class BotTests(Base):
         again.start()
         self.assertEqual([t.status for t in again.untold()], ["failed"])
         await again.close()
+
+
+class BotWithAChatTests(Base):
+    """The Crew API is open, and the owner has a chat with the Bot: that chat is the way that works on every engine."""
+
+    KEY = "member-research.memory-member-research-1a2b"
+    REFUSAL = "This session was started by an app, so every tool call waits for your answer. Kiro Crew cannot hold that here: the engine"
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.chats = [{"key": self.KEY, "title": "Research", "bot": "Research", "bot_agent": "research", "running": False, "pending_approval": False,
+                       "needs_input": False, "queue_len": 0, "last_message": "", "last_role": "", "last_ts": 0, "total": 6, "last_assistant": "", "last_error": ""}]
+        self.closed = None
+
+        async def rows():
+            return [dict(r) for r in self.chats]
+
+        async def get_slot(key, limit=3):
+            if self.closed:
+                raise self.closed
+            return dict(next(r for r in self.chats if r["key"] == key))
+
+        async def send(key, text):
+            self.gw.sent.append((key, text))
+            return {"queued": False}
+        self.gw.list_slots, self.gw.get_slot, self.gw.send_chat = rows, get_slot, send
+
+    def refuse(self):
+        self.gw.answers.put_nowait({"status": "failed", "text": "", "conversation": "conv_1", "error": self.REFUSAL})
+
+    async def test_it_is_asked_in_its_chat(self):
+        await self.call()
+        self.assertEqual((await self.start("Prices", "Compare prices", bot="Research"))["status"], "started")
+        self.assertEqual(([k for k, _ in self.gw.sent], self.gw.asked), ([self.KEY], []))
+        self.chats[0].update(total=8, last_assistant="Shop B is cheaper.")
+        await self.o.poll()
+        self.assertEqual(self.news, [("t1", "done")])
+        self.assertEqual(self.o.tool_target("send_to_task", {"task_id": "t1"}, {}), "Research")
+
+    async def test_a_connected_bot_goes_on_in_one_task(self):
+        await self.call()
+        await self.o.execute("put_through", {"target": "Research"})
+        for n in range(2):
+            await self.o.execute("send_to_task", {"task_id": "Research", "text": f"question {n}"})
+        self.assertEqual((len(self.gw.sent), list(self.o.ledger.tasks), self.gw.asked), (2, ["t1"], []))
+        self.assertIn("already has the open task t1", (await self.start("More", "x", bot="Research"))["error"])
+
+    async def test_a_chat_that_is_closed_to_the_app_leaves_the_crew_api(self):
+        self.closed = CrewError("GET -> HTTP 403", 403, "forbidden")
+        await self.call()
+        await self.start("Prices", "Compare prices", bot="Research")
+        await asyncio.sleep(0)
+        self.assertEqual([b for b, *_ in self.gw.asked], ["research"])
+        self.closed = CrewError("GET -> HTTP 500", 500)
+        self.assertIn("error", await self.start("Shops", "Find shops", bot="Research"))
+        self.assertEqual(len(self.o.ledger.tasks), 1)
+
+    async def test_without_a_chat_the_owner_hears_what_to_do_and_then_it_works(self):
+        chats, self.chats = self.chats, []
+        await self.call()
+        await self.start("Prices", "Compare prices", bot="Research")
+        self.refuse()
+        await asyncio.sleep(0.01)
+        self.assertEqual(self.news, [("t1", "failed")])
+        told = self.o.event_text(self.task("t1"))
+        self.assertIn("Open a chat with Research in the dashboard once", told)
+        self.assertNotIn("engine", told)
+        self.chats = chats
+        await self.o.refresh_bots()
+        self.assertEqual((await self.o.execute("send_to_task", {"task_id": "t1", "text": "Try again"}))["status"], "sent")
+        self.assertEqual([k for k, _ in self.gw.sent], [self.KEY])
+        self.chats[0].update(total=8, last_assistant="Shop B is cheaper.")
+        await self.o.poll()
+        self.assertEqual(self.news[-1], ("t1", "done"))
+
+
+class SameSubjectTests(Base):
+    async def test_a_second_task_on_a_subject_is_not_started_by_itself(self):
+        await self.call()
+        await self.start("LG TV setup", "Connect to the television")
+        self.gw.finish(self.task("t1").target, "Connected.")
+        await self.o.poll()
+        for title, task in (("LG TV volume", "Turn it down"), ("Volume", "Turn down the volume of the LG TV")):
+            out = await self.start(title, task)
+            self.assertIn("t1 (LG TV setup)", out["error"])
+            self.assertIn("send_to_task", out["hint"])
+        self.assertEqual(len(self.gw.sessions), 1)
+        self.assertEqual((await self.start("LG TV volume", "Turn it down", separate=True))["status"], "started")
+
+    async def test_other_subjects_and_tasks_of_no_use_are_no_hindrance(self):
+        await self.call()
+        await self.start("Check login test", "Why does it fail?")
+        self.assertNotIn("error", await self.start("Check flight prices", "To Rome"))
+        await self.o.execute("stop_task", {"task_id": "t2"})
+        self.assertNotIn("error", await self.start("Flight prices", "To Rome again"))
+        self.now[0] += o.FOLLOW_SECONDS
+        self.assertNotIn("error", await self.start("Login page", "Make it blue"))
+
+
+class SavedDuringTheCallTests(Base):
+    def again(self):
+        return Orchestrator(self.gw, Settings(self.dir.name), clock=lambda: self.now[0])
+
+    async def test_a_crash_loses_only_the_last_seconds(self):
+        await self.call()
+        self.o.leave(self.listener, [("owner", "find a flight")], 5.0)
+        ended = self.now[0]
+        await self.call()
+        self.now[0] += 60
+        self.o.keep(self.listener, [("owner", "and a hotel")], 60.0)
+        self.assertEqual(self.o.view()["past"], {"at": ended, "seconds": 5.0, "lines": [["owner", "find a flight"]]},
+                         "the page shows the running call itself")
+        self.assertNotIn("and a hotel", self.o.instructions("en-US"))
+        after = [["owner", "find a flight"], ["break", ""], ["owner", "and a hotel"]]
+        self.assertEqual(self.again().view()["past"], {"at": ended + 60, "seconds": 60.0, "lines": after})
+        self.o.leave(self.listener, [("owner", "and a hotel"), ("voice", "On it")], 70.0)
+        self.assertEqual(self.again().ledger.recent, [*after, ["voice", "On it"]])
+
+    async def test_a_newer_call_takes_the_words_of_the_old_one_over(self):
+        await self.call()
+        old = self.listener
+        self.o.keep(old, [("owner", "find a flight")], 5.0)
+        await self.call()
+        self.o.keep(old, [("owner", "too late")], 6.0)
+        self.o.leave(old, [("owner", "too late")], 6.0)
+        self.assertEqual(self.again().ledger.recent, [["owner", "find a flight"]])
 
 
 class BotChatTests(Base):

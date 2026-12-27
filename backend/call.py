@@ -40,6 +40,8 @@ MAX_CONNECT = 300
 ERROR_SHOWN = 120.0
 PLAYED_WITHIN = 5.0
 PAUSED_IDLE_MINUTES = 30
+REST_AFTER, REST_ANYWAY = 5.0, 60.0     # seconds of a pause until the connection closes: once all is quiet, and at the latest
+HELD_SOUND = 320_000                    # 10 s of the owner's words while a new connection opens
 END_WITHIN = 2.0
 ECHO_EVERY = 10
 EVENT = "[SESSION EVENT]"
@@ -107,7 +109,9 @@ class Call:
         self._tasks: set[asyncio.Task[Any]] = set()        # end with the call
         self._finishing: set[asyncio.Task[Any]] = set()    # may outlive it
         self._tool_jobs: dict[str, asyncio.Task[Any]] = {}
-        self._renewing = False
+        self._renewing = self._resting = False
+        self._pauses = 0
+        self._held_sound = bytearray()
         self._ready = asyncio.Event()
         self._ready.set()
         self._held: list[tuple[str, bool]] = []
@@ -127,7 +131,7 @@ class Call:
         self._reminders: Reminders | None = None
 
     def _new_queue(self) -> NewsQueue:
-        return NewsQueue(self._floor, give=self._give, blocked=lambda: self._renewing, spawn=self._spawn,
+        return NewsQueue(self._floor, give=self._give, blocked=lambda: self._between, spawn=self._spawn,
                          clock=self._clock, sleep=self._sleep)
 
     @property
@@ -137,6 +141,11 @@ class Call:
     @property
     def _live(self) -> bool:
         return self._phase == "live"
+
+    @property
+    def _between(self) -> bool:
+        """No connection right now: what the voice should hear has to wait."""
+        return self._renewing or self._resting
 
     # Tasks
 
@@ -222,8 +231,15 @@ class Call:
         await self._refresh()
 
     async def _on_pause(self, obj: dict) -> None:
-        self._floor.paused = obj.get("on") is True
+        paused = obj.get("on") is True
+        if paused and not self._floor.paused:
+            self._pauses += 1
+            self._spawn(self._rest_later(self._pauses))
+        self._floor.paused = paused
         self._floor.touch()
+        if self._resting and not paused:
+            self._resting = False
+            self._start_renewal("the pause is over")
 
     async def _on_away(self, obj: dict) -> None:
         self._away = obj.get("on") is True
@@ -432,7 +448,11 @@ class Call:
             self._watch_hearing()
         await self._refresh()
         if self._link is not None:
-            await self._to_link(self._link.hear(pcm))
+            if self._renewing:
+                self._held_sound += pcm
+                del self._held_sound[:-HELD_SOUND]
+            elif not self._resting:
+                await self._to_link(self._link.hear(pcm))
             return
         self._echo_bytes += len(pcm)
         if traffic.frames % ECHO_EVERY == 0:
@@ -596,7 +616,7 @@ class Call:
 
     async def _quiet_later(self, played: int) -> None:
         await self._sleep(PLAYED_WITHIN)
-        if self._played == played and not self._renewing and self._live and self._link is not None:
+        if self._played == played and not self._between and self._live and self._link is not None:
             await self._to_link(self._link.quiet())
 
     async def _change_language(self, tag: str) -> str:
@@ -630,7 +650,7 @@ class Call:
     async def _note(self, text: str, *, typed: bool = False) -> None:
         if not self._live or self._link is None:
             return
-        if self._renewing:
+        if self._between:
             self._held.append((text, typed))
             return
         if self._reminders is not None and not typed:
@@ -640,7 +660,7 @@ class Call:
 
     async def _quiet(self) -> None:
         """Lets the vendor speak about what was added, when the page plays nothing."""
-        if self._link is not None and self._live and not self._floor.audible and not self._renewing:
+        if self._link is not None and self._live and not self._floor.audible and not self._between:
             await self._to_link(self._link.quiet())
 
     async def _tell_voice(self, text: str) -> None:
@@ -768,8 +788,27 @@ class Call:
 
     # Trouble
 
+    async def _rest_later(self, pause: int) -> None:
+        """A paused call keeps no connection: it would cost money and use up the day's minutes."""
+        since = self._clock()
+        while self._live and self._floor.paused and pause == self._pauses:
+            await self._sleep(1.0)
+            waited = self._clock() - since
+            busy = self._floor.answering or self._tool_jobs
+            if self._link is None or not self._floor.paused or pause != self._pauses:
+                return
+            if waited < REST_AFTER or self._renewing or (busy and waited < REST_ANYWAY) or not self._link.can_rest:
+                continue
+            self._resting = True
+            self._ready.clear()
+            self._floor.answering = False
+            self._usage.rest()
+            log.info("call: paused, the voice connection is closed until it goes on")
+            await self._guarded(self._link.rest())
+            return
+
     def _start_renewal(self, reason: str) -> None:
-        if self._renewing or not self._live or self._link is None:
+        if self._between or not self._live or self._link is None:
             return
         self._renewing = True
         self._ready.clear()
@@ -781,6 +820,12 @@ class Call:
         await self._send({"t": "state", "state": "reconnecting", "provider": self._provider})
         if not await self._to_link(link.renew()) or not self._live:
             return
+        self._usage.go_on()
+        while self._held_sound:     # more can come in while this is sent, and it must stay in order
+            piece = bytes(self._held_sound[:MAX_FRAME])
+            del self._held_sound[:MAX_FRAME]
+            if not await self._to_link(link.hear(piece)):
+                return
         self._renewing = self._floor.answering = False
         self._ready.set()
         await self._send({"t": "state", "state": "listening", "provider": self._provider})
@@ -813,6 +858,7 @@ class Call:
         config = self._settings.get_config()
         used, cap = self._settings.minutes_today(), config["dailyCapMinutes"]
         await self._send({"t": "meter", "minutesToday": round(used, 2), "capMinutes": cap})
+        self._save_talk()
         idle_minutes = config["idleMinutes"]
         if self._floor.paused:
             idle_minutes = max(PAUSED_IDLE_MINUTES, idle_minutes)
@@ -827,6 +873,14 @@ class Call:
             if self._traffic.stalled():
                 self._start_renewal("the owner speaks and nothing comes back")
             await self._refresh()
+
+    def _save_talk(self) -> None:
+        if not self._attached:
+            return
+        try:
+            self._desk.keep(self._desk_news, self._lines.spoken(), self._clock() - self._began_at)
+        except Exception as exc:  # a full disk must not end the call, nor its limits
+            log.warning("call: the conversation was not saved (%s)", type(exc).__name__)
 
     # Stop
 

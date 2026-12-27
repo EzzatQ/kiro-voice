@@ -103,7 +103,7 @@ To let the voice ask your Bots, tick them on the app's page.
 | xAI Grok Voice | An xAI API key | Automated tests only, no live call yet |
 | OpenAI Realtime | An OpenAI API key | Automated tests only, no live call yet |
 
-**Calls cost money**, paid to the service you choose. The app stops at 60 minutes a day until you change that in Settings. On Gemini's free tier, Google may use what you say to improve its products.
+**Calls cost money**, paid to the service you choose. The app stops at 60 minutes a day until you change that in Settings. Pausing a call stops the cost, except with OpenAI, where the connection stays open. On Gemini's free tier, Google may use what you say to improve its products.
 
 ### Kiro Crew on another machine
 

@@ -185,6 +185,15 @@ class SocketLink(Link):
             finally:
                 self._settled.set()
 
+    async def rest(self) -> None:
+        async with self._renewing:
+            if self._closed:
+                return
+            self._settled.clear()
+            old, self._socket = self._socket, None
+        if old is not None:         # not under the lock: going on again must not wait for the goodbye
+            await _shut(old)
+
     # Sending
 
     @staticmethod

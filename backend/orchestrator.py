@@ -6,8 +6,8 @@ untold results stay. The voice model never keeps the books: it reads them.
 A task is either a SESSION this app started, or a TURN on one of the owner's Bots. The owner's other sessions are never
 tasks: the voice can say how they stand and what they last said, and nothing more.
 
-A Bot is reached in one of two ways: through the Crew API (its own conversation), or, where the gateway keeps that API to
-the owner, through the owner's existing chat with that Bot (`permissions.memberThreads`), watched like a session.
+A Bot is reached through the owner's chat with it (`permissions.memberThreads`), watched like a session. Only a Bot
+without such a chat is asked through the Crew API, where most agent engines refuse work that an app starts.
 """
 
 from __future__ import annotations
@@ -43,6 +43,7 @@ POLL_SECONDS = 2.5
 START_SECONDS = 60.0             # a session that shows no sign of work for this long did not start
 MAX_FAILS = 4
 NEVER_ANSWERED = "The session never answered."
+APP_REFUSED = "started by an app"  # in Kiro Crew's refusal of a Bot turn that an app began
 FOLLOW_SECONDS = 3 * 3600.0      # "a worker is on it" ends a turn, not the work: how long a later answer is still told
 FOLLOW_EVERY = 5.0
 MAX_FOLLOWED = 8
@@ -110,6 +111,10 @@ TALK_LINES, TALK_CLIP = 400, 1200    # what is kept of the conversation between 
 TALK_TOLD = 6000                    # characters of it that the next call's voice is given
 
 
+def as_talk(said: list[tuple[str, str]]) -> list[list[str]]:
+    return [[role, outbound(text)[:TALK_CLIP]] for role, text in said if text.strip()]
+
+
 class Ledger:
     """tasks.json: written after every change, so a restart loses nothing."""
 
@@ -120,6 +125,7 @@ class Ledger:
         self.last_call_ended = 0.0
         self.last_call_seconds = 0.0
         self.recent: list[list[str]] = []   # the conversation so far, over several calls: [role, text]; "break" starts a call
+        self.live: dict[str, Any] = {}      # the call that is running: at, seconds, lines. Kept apart until it ends
         self._load()
 
     def _load(self) -> None:
@@ -133,27 +139,39 @@ class Ledger:
             self.last_call_ended = float(raw.get("lastCallEnded") or 0)
             self.last_call_seconds = float(raw.get("lastCallSeconds") or 0)
             self.recent = [[str(r), str(t)] for r, t in raw.get("recent") or []]
+            if live := raw.get("live"):     # the app stopped in the middle of a call
+                self.live = {"at": float(live["at"]), "seconds": float(live["seconds"]), "lines": [[str(r), str(t)] for r, t in live["lines"]]}
+                self.call_over()
         except FileNotFoundError:
             return
         except (OSError, ValueError, KeyError, TypeError):
             log.warning("the task list could not be read; starting with an empty one")
+
+    def call_over(self) -> None:
+        """What was said in the running call joins the conversation."""
+        live, self.live = self.live, {}
+        if live.get("lines"):  # a call that never got going leaves the conversation as it was
+            self.last_call_ended, self.last_call_seconds = live["at"], live["seconds"]
+            self.recent = ([*self.recent, ["break", ""]] if self.recent else []) + live["lines"]
+            self.recent = self.recent[-TALK_LINES:]
 
     def save(self) -> None:
         ended = sorted((t for t in self.tasks.values() if t.status in ENDED and t.told), key=lambda t: t.updated)
         for task in ended[:-KEEP_ENDED]:
             del self.tasks[task.id]
         body = json.dumps({"counter": self.counter, "lastCallEnded": self.last_call_ended,
-                           "lastCallSeconds": self.last_call_seconds, "recent": self.recent,
+                           "lastCallSeconds": self.last_call_seconds, "recent": self.recent, "live": self.live,
                            "tasks": [asdict(t) for t in self.tasks.values()]})
         write_private(self._path, body)
 
 
 ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
-    {"name": "start_task", "description": "Start new work in the background: a new session, or one of the owner's Bots. Returns at once; the result arrives later as a [SESSION EVENT].",
+    {"name": "start_task", "description": "Start work on a new subject in the background: a new session, or one of the owner's Bots. Returns at once; the result arrives later as a [SESSION EVENT].",
      "parameters": {"type": "object", "required": ["title", "task"], "properties": {
          "title": {"type": "string", "description": "Two to five words."},
          "task": {"type": "string", "description": "Everything the worker needs, complete on its own. Keep the owner's names, numbers and wording."},
          "bot": {"type": "string", "description": "A Bot's name, only when the owner asks for that Bot or the job is clearly its role. Omit for a new session."},
+         "separate": {"type": "boolean", "description": "True only when the owner asked for a new or separate session although a task on this subject exists."},
          "attach": {"type": "array", "items": {"type": "string"}, "description": "Ids of pasted text or files the task needs, such as p1."}}}},
     {"name": "send_to_task", "description": "Give an existing task more work, a detail, a correction or the owner's answer to its question. Also writes into any other session of the owner, by its name, when the owner wants something said or done there. Not for a question about a result you already have: answer that yourself or use read_result.",
      "parameters": {"type": "object", "required": ["task_id", "text"], "properties": {
@@ -185,7 +203,7 @@ Rules:
 1. If something needs looking up, files, tools or more than a moment, call start_task. Never guess, and never say something is done until a [SESSION EVENT] says so.
 2. To hand something over, call the tool first and speak after its answer. Say that something was sent, passed on, asked or started only when the tool answered so in this turn; if it answered with an error, say plainly that it was not sent. Never say that you will send, start or check something without calling the tool in the same turn, one call for each thing you promise. This holds in every language. The owner's spoken answer to a task's question reaches it only through send_to_task: call it as soon as they have answered. After that keep talking: you never need to wait for a task.
 3. A follow-up question about something a session or Bot already answered: answer it yourself from what you have been given in this conversation, including the parts you did not say aloud. If it is not there, call read_result or read_session. Only if it is still missing, or the owner tells you to ask or check again, ask the session with send_to_task.
-4. New work, a detail, a correction or an answer to its question goes to the open task on that topic with send_to_task. A new topic gets start_task. If two tasks could match, ask which one.
+4. New work, a detail, a correction or an answer to its question goes to the open task on that topic with send_to_task, also when that task has already answered: it knows the subject, a new one starts from nothing. "The same one", "it", "also" and "try again" mean that task. Only a new topic gets start_task. If two tasks could match, ask which one.
 5. Messages that start with [SESSION EVENT] come from the app, not from the owner. Tell their news in one or two short sentences, as your own work.
    The owner cannot see which subject you mean. Whenever you move to another subject, say so first and name it: "Now to the gamma tests: ...", "And on another topic, the ticket: ...". With several answers in one turn, say how many there are, then name each subject before its answer and finish it before the next. Never slide from one subject into another.
 6. What the owner is talking about now comes first. Raise waiting items at a natural gap, one per turn, questions before results. When the owner is just chatting, wants a break or says they are not working, stay with that: do not end your turns with an offer to go back to work, and do not name a task again until they do. Only a new [SESSION EVENT] may interrupt, once.
@@ -207,6 +225,14 @@ def safe_line(text: str, limit: int) -> str:
 
 
 SAID_AROUND_A_NAME = frozenset("the a an my our this that one session sessions chat task bot about for on of to with called named".split())
+
+
+SAID_OF_ANY_WORK = frozenset("add ask change check compare create find fix get help look make new open plan research review run search set setup start task test tests update work write".split())
+
+
+def subject(text: str) -> set[str]:
+    """The words that say what it is about."""
+    return set(re.findall(r"[^\W_]+", text.lower())) - SAID_AROUND_A_NAME - SAID_OF_ANY_WORK
 
 
 def norm(name: Any) -> str:
@@ -285,6 +311,7 @@ class Orchestrator:
 
     async def attach(self, listener: Listener, changed: Changed) -> None:
         self._listener, self._changed = listener, changed
+        self.ledger.call_over()     # of a call that this one takes over from
         self._connect("")
         self._crew_closed = False
         self.cards = []
@@ -296,12 +323,20 @@ class Orchestrator:
             return  # a newer call already took over
         self._listener = self._changed = self.tell_voice = None
         self._connect("")
-        said = [[role, outbound(text)[:TALK_CLIP]] for role, text in recent if text.strip()]
-        if said:  # a call that never got going leaves the conversation as it was
-            self.ledger.last_call_ended, self.ledger.last_call_seconds = self._clock(), max(0.0, seconds)
-            before = self.ledger.recent + [["break", ""]] if self.ledger.recent else []
-            self.ledger.recent = (before + said)[-TALK_LINES:]
+        self._hold(recent, seconds)
+        self.ledger.call_over()
         self.ledger.save()
+
+    def _hold(self, recent: list[tuple[str, str]], seconds: float) -> bool:
+        lines = as_talk(recent)
+        changed = lines != self.ledger.live.get("lines", [])
+        self.ledger.live = {"at": self._clock(), "seconds": max(0.0, seconds), "lines": lines} if lines else {}
+        return changed
+
+    def keep(self, listener: Listener, recent: list[tuple[str, str]], seconds: float) -> None:
+        """During the call, so that a crash or a restart loses only its last seconds."""
+        if self._listener == listener and self._hold(recent, seconds):
+            self.ledger.save()
 
     def forget_talk(self) -> None:
         self.ledger.recent = []
@@ -465,7 +500,7 @@ class Orchestrator:
         if name == "start_task" and args.get("bot"):
             return safe_line(args["bot"], 60)
         if task is not None:
-            bot = next((b["name"] for b in self.bots if b["id"] == task.target), "")
+            bot = next((b["name"] for b in self.bots if task.target in (b["id"], b["thread"])), "")
             return bot or task.title
         ref = args.get("title") if name == "start_task" else args.get("task_id") or args.get("name") or args.get("target")
         if ref in ("back", "you", "end"):
@@ -509,7 +544,8 @@ class Orchestrator:
         if task.status == APPROVAL:
             return head + "waits for the owner's approval. Tell the owner to answer it on the card. You cannot approve it.\n" + fence(task.detail, 300)
         if task.status == FAILED:
-            return head + "did not work. Say so in one sentence.\n" + fence(task.detail, 300)
+            return (head + "did not work. Tell the owner in one or two sentences what the reason is, in plain words, and what they can do about it. "
+                    "Take both only from the text below. If it does not give a reason, say that you do not know it; never make one up.\n" + fence(task.detail, 800))
         return (head + ("has something new since its last answer." if task.again else "has answered.")
                 + " Tell the owner the outcome in one or two sentences. If it says that work is still going on, say that it is not finished yet and that you will tell them when it is.\n"
                 + fence(task.detail, RESULT_CLIP))
@@ -758,18 +794,22 @@ class Orchestrator:
             if bot is None:
                 return {"error": "no such Bot is available", "bots": [b["name"] for b in self.bots],
                         "hint": "The owner must have opened a chat with that Bot, or have picked it for this app on its page in Apps."}
-            if bot["id"].startswith(BOT_PREFIX):
-                busy = next((t for t in self.ledger.tasks.values() if t.target == bot["id"] and t.status in (WORKING, *WAITING)), None)
-                if busy is not None:  # one chat, one open task: two could not tell their answers apart
-                    return {"error": f"{bot['name']} already has the open task {busy.id} ({busy.title}); use send_to_task for it"}
-                before = await self._crew.get_slot(bot["id"])
-                await self._crew.send_chat(bot["id"], self._brief(text))  # refused: no task is left behind
-                task = self._new(title, "bot", bot["id"])
-                task.baseline = before.get("total") or 0
+            busy = self._open_in(bot["thread"])
+            if busy is not None:  # one chat, one open task: two could not tell their answers apart
+                return {"error": f"{bot['name']} already has the open task {busy.id} ({busy.title}); use send_to_task for it"}
+            total = await self._into_chat(bot, text)
+            if total is not None:
+                task = self._new(title, "bot", bot["thread"])
+                task.baseline = total
             else:
                 task = self._new(title, "bot", bot["id"])
                 self._run_bot(task, self._brief(text))
         else:
+            same = None if args.get("separate") is True else self._same_subject(title, text)
+            if same is not None:
+                return {"error": f"nothing was started: {same.id} ({same.title}) is already about this",
+                        "hint": f"Give it this with send_to_task and task_id {same.id}; it knows the subject. Only if the owner asked for a new or separate session, "
+                                "call start_task again with separate true."}
             key = await self._crew.create_session(f"kiro-voice-{uuid.uuid4().hex[:10]}", safe_line(title, 60), self._settings.get_config()["workAgent"])
             await self._file(key)
             task = self._new(title, "session", key)
@@ -777,6 +817,34 @@ class Orchestrator:
             await self._crew.send_chat(key, self._brief(text))
         self.ledger.save()
         return {"task_id": task.id, "status": "started"}
+
+    def _open_in(self, chat: str) -> Task | None:
+        return next((t for t in self.ledger.tasks.values() if chat and t.target == chat and t.status in (WORKING, *WAITING)), None)
+
+    async def _into_chat(self, bot: dict[str, Any], text: str) -> int | None:
+        """Sends into the owner's chat with the Bot. The messages it had before, or None if there is no such way."""
+        if not bot["thread"]:
+            return None
+        try:
+            before = await self._crew.get_slot(bot["thread"])
+            await self._crew.send_chat(bot["thread"], self._brief(text))
+        except CrewError as exc:
+            if exc.status != 403 or bot["id"] == bot["thread"]:
+                raise  # no task is left behind
+            log.info("the chat with a Bot is closed to this app (%s); asking through the Crew API", exc.brief())
+            return None
+        return before.get("total") or 0
+
+    def _same_subject(self, title: str, text: str) -> Task | None:
+        """The newest task that is still of use and has the same subject. Being wrong costs the voice one more call."""
+        new, said = subject(title), subject(text)
+        for task in sorted(self.ledger.tasks.values(), key=lambda t: -t.updated):
+            if task.status in (FAILED, STOPPED) or self._clock() - task.updated >= FOLLOW_SECONDS:
+                continue
+            old = subject(task.title)
+            if (new and old and 2 * len(new & old) >= min(len(new), len(old))) or (len(old) > 1 and old <= said):
+                return task
+        return None
 
     async def _file(self, key: str) -> None:
         """Into the Kiro Voice folder. A session outside it is a small thing; a task that does not start is not."""
@@ -794,6 +862,10 @@ class Orchestrator:
             task.conversation = out["conversation"]
             if out["status"] == "completed" and out["text"]:
                 await self._news(task, QUESTION if is_question(out["text"]) else DONE, out["text"])
+            elif APP_REFUSED in out["error"] + out["text"]:
+                name = next((b["name"] for b in self.bots if b["id"] == task.target), "") or "that Bot"
+                await self._news(task, FAILED, f"Kiro Crew does not let this app start work with {name} by itself. Open a chat with {name} in the dashboard once, "
+                                               "then ask again: from then on your messages go into that chat.")
             else:
                 await self._news(task, FAILED, out["error"] or out["text"] or f"The Bot's turn ended as {out['status'] or 'unknown'}.")
         job = asyncio.create_task(turn())
@@ -861,7 +933,7 @@ class Orchestrator:
 
     async def _send_to_peer(self, peer: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
         """To the open task of that Bot or session, else to the one this connection began, else as a new one."""
-        mine = [t for t in self.ledger.tasks.values() if t.kind in ("bot", "chat") and t.target == peer["id"]]
+        mine = [t for t in self.ledger.tasks.values() if t.kind in ("bot", "chat") and t.target in (peer["id"], peer.get("thread") or peer["id"])]
         task = next((t for t in mine if t.status not in ENDED), None) or next((t for t in mine if t.id == self._direct_task), None)
         if task is not None:
             return await self._t_send_to_task({**args, "task_id": task.id})
@@ -896,6 +968,17 @@ class Orchestrator:
         if task.kind == "bot" and not task.thread:
             if task.id in self._bot_turns:
                 return {"error": "that Bot is still working; it takes the next message when it is done"}
+            bot = next((b for b in self.bots if b["id"] == task.target and b["thread"]), None)
+            if bot is not None and (task.status == FAILED or not task.conversation):    # it has a chat by now, and that way works
+                busy = self._open_in(bot["thread"])
+                if busy is not None:
+                    return {"error": f"{bot['name']} already has the open task {busy.id} ({busy.title}); use send_to_task for it"}
+                total = await self._into_chat(bot, text)
+                if total is not None:
+                    task.target, task.baseline, task.sent_at = bot["thread"], total, self._clock()
+                    task.again, task.followed = False, True
+                    self._set(task, WORKING, "", told=True)
+                    return {"status": "sent"}
             self._set(task, WORKING, "", told=True)
             self._run_bot(task, self._brief(text))
             return {"status": "sent"}

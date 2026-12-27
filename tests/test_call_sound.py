@@ -125,6 +125,19 @@ class Events(CallCase):
         self.assertEqual(self.link.all("typed"), ["meanwhile"])
         self.assertEqual(len(self.link.all("answer")), 1)
 
+    async def test_words_said_while_a_new_connection_opens_arrive_in_order(self):
+        self.prepare = lambda link: setattr(link, "renewing", asyncio.Event())
+        await self.begin()
+        await self.happen(links.Leaving("5s"))
+        frames = [bytes([n, 1]) * 1600 for n in range(12)]
+        for frame in frames[:11]:
+            await self.call.audio(frame)
+        self.assertEqual(self.link.heard, [])
+        self.link.renewing.set()
+        await settle()
+        await self.call.audio(frames[11])
+        self.assertEqual(b"".join(self.link.heard), b"".join(frames))
+
     async def test_a_renewal_that_fails(self):
         await self.begin()
         self.link.failing["renew"] = OSError("network")

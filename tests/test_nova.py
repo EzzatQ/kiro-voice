@@ -145,6 +145,20 @@ class NovaTests(unittest.IsolatedAsyncioTestCase):
         await self.p.hear(b"\0\0")
         self.assertEqual(new.kinds()[-1], "audioInput")
 
+    async def test_rest_closes_the_connection_and_the_next_one_knows_the_thread(self):
+        await self.feed(*text("u", "USER", "find a flight"), *text("f", "ASSISTANT", "On it."))
+        for _ in range(2):
+            await self.next()
+        await self.p.rest()
+        self.assertTrue(self.p.can_rest)
+        self.assertEqual(self.streams[0].kinds()[-1], "sessionEnd")
+        self.clock.now = 1000.0
+        await asyncio.sleep(0.03)
+        await self.p.hear(b"\0\0")
+        self.assertEqual(len(self.streams), 1)
+        await self.p.renew()
+        self.assertEqual([t for r, _, t in self.streams[1].texts() if r != "SYSTEM"], ["find a flight", "On it."])
+
     async def test_renewal_happens_anyway_before_the_connection_dies(self):
         self.p._answering = True
         self.clock.now = RENEW_LATEST + 1
