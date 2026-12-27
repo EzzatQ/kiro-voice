@@ -775,7 +775,8 @@ class OneAtATime(CallCase):
         self.assertIn(("stop", "replaced"), first.log)
         while (message := await socket.receive(timeout=2)).type not in (web.WSMsgType.CLOSE, web.WSMsgType.CLOSED):
             pass
-        self.assertEqual(socket.close_code, 4001, message)
+        # The code from the server's own message: the client's close_code turns to 1006 when its answer finds the line gone.
+        self.assertEqual((message.type, message.data), (web.WSMsgType.CLOSE, 4001))
         self.assertEqual((await self.up(id, 1, START))[0], 204)
         await self.until(lambda: FakeCall.running == 1)
         await self.stream()
