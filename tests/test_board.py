@@ -23,6 +23,21 @@ class ChoiceTests(unittest.TestCase):
         self.assertEqual(b.question(text), "Which one first?")
         self.assertTrue(b.asks(text))
 
+    def test_sources_below_the_question_are_not_the_question(self):
+        ask, options = "I found it.\n\nWhich one first?", "\n\n[OPTIONS: Main | Release]"
+        link = "[Format](https://docs.example/a)"
+        for sources in (f"Sources: {link}, {link}.", f"**Sources:** {link}", f"**Sources**: {link}", f"Source: {link}", f"## Sources\n- {link}\n- {link}", f"Sources:\n\n- {link}\n\n- {link}",
+                        f"---\n\nReferences:\n1. {link}", f"Sources: {link}\n\n---"):
+            with self.subTest(sources=sources):
+                self.assertEqual(b.question(f"{ask}\n\n{sources}{options}"), "Which one first?")
+                self.assertEqual(b.choices(f"{ask}\n\n{sources}{options}"), ["Main", "Release"])
+
+    def test_what_only_looks_like_sources_stays(self):
+        for last in ("Sources: should I read them all?", "Sources disagree on this.", "Resources: two hosts.", "- one\n- two"):
+            with self.subTest(last=last):
+                self.assertEqual(b.question(f"I found it.\n\n{last}\n\n[OPTIONS: Yes | No]"), last)
+        self.assertEqual(b.question("Sources: a page\n\n[OPTIONS: Yes | No]"), "Sources: a page", "nothing else to show")
+
     def test_a_list_under_a_question_to_the_owner(self):
         text = "I looked at it.\n\nWhich should I use?\n1. **Postgres**\n2. SQLite: small, but one writer at a time and no network access at all"
         self.assertEqual(b.choices(text), ["Postgres", "SQLite"])

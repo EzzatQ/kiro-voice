@@ -25,6 +25,7 @@ log = logging.getLogger("kiro-voice")
 
 _OPTIONS = re.compile(r"\[OPTIONS:([^\[\]\n]{1,600})\][*_\s]*$")   # Kiro Crew's own way to offer answers
 _ITEM = re.compile(r"\s{0,8}(?:[-*•]|\(?(?:\d{1,2}|[A-Da-d])[.)])\s+(\S.*)$")
+_SOURCES = re.compile(r"[*_#\s]{0,8}(?:sources?|references?)[*_\s]{0,8}(?::|$)", re.I | re.M)
 _TO_OWNER = re.compile(r"\b(you|your|i|we|me|should|shall|prefer)\b", re.I)
 _YES_NO = re.compile(r"(should|shall|can|may|do you want|would you like|want me|is it ok|is that ok|ok to|okay to|ready)\b", re.I)
 
@@ -73,9 +74,26 @@ def choices(text: str) -> list[str]:
     return _split(text)[1]
 
 
+def _without_sources(body: str) -> str:
+    """The text before a closing list of sources, or all of it when there is nothing else."""
+    parts = [p for p in re.split(r"\n[ \t]*\n", body.strip()) if p.strip()]
+    end = len(parts)
+    while end and re.fullmatch(r"[-*_\s]+", parts[end - 1]):
+        end -= 1    # a dividing line
+    start = end - 1
+    while start > 0 and all(_ITEM.match(row) for row in parts[start].split("\n")):
+        start -= 1    # the list itself may stand below its heading
+    if start < 1 or not _SOURCES.match(parts[start]) or parts[end - 1].rstrip(" *_").endswith("?"):
+        return body
+    while start > 1 and re.fullmatch(r"[-*_\s]+", parts[start - 1]):
+        start -= 1
+    return "\n\n".join(parts[:start])
+
+
 def question(text: str) -> str:
-    """The part that asks, without the answers that become buttons."""
+    """The part that asks, without the answers that become buttons and without the sources below it."""
     body, offered = _split(text)
+    body = _without_sources(body)
     if not offered and _ITEM.match(body.split("\n")[-1]):
         return body[-600:]    # choices too long for buttons stay readable
     return body.split("\n\n")[-1].strip()[-600:]
