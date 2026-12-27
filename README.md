@@ -8,6 +8,20 @@
 
 *The pictures come from a real Kiro Crew dashboard. The sessions in them are invented.*
 
+## Contents
+
+- [On the go](#on-the-go)
+- [Two ways to talk](#two-ways-to-talk)
+- [The Kiro Voice page: one call for everything](#the-kiro-voice-page-one-call-for-everything)
+- [Talk: a call with one session](#talk-a-call-with-one-session)
+- [Install](#install)
+  - [Choose who runs the voice](#choose-who-runs-the-voice)
+  - [Kiro Crew on another machine](#kiro-crew-on-another-machine)
+- [Privacy](#privacy)
+- [Something not working?](#something-not-working)
+- [Develop](#develop)
+- [Licence](#licence)
+
 ## On the go
 
 Walk, cook or commute while your sessions work. Open your dashboard in the phone's browser, press **Start call** once, and put your headset on. From then on you only talk:
