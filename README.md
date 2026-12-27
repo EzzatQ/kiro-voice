@@ -4,7 +4,7 @@
 
 **Do your work on the go, hands-free.** Call [Kiro Crew](https://github.com/kirodotdev/KiroCrew) from your phone or your desk. One call starts sessions, asks your Bots, follows every task, and tells you when something is done or needs you.
 
-[<img alt="Watch the demo: one call hands out work, brings the news and goes on from the phone" src="assets/demo.png">](assets/demo.mp4)
+https://github.com/user-attachments/assets/eb0012c0-3d51-4d3b-9fb5-7f9de60eff0e
 
 *A scripted demo: the app's real pages, with invented sessions, shortened waits and a simplified dashboard around them. The voices are Amazon Nova Sonic, computer-made.*
 
