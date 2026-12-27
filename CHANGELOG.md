@@ -27,7 +27,7 @@ First release: one call for all of Kiro Crew, with your existing sessions and Bo
 - The call page uses the whole window: three columns on a wide screen, two on a laptop, one on a narrow window or phone. What waits for you is shown as cards side by side, and the call stays in view.
 - **A floating call control** on every other dashboard page, in place of Kiro Crew's bar: move it where you like, mute, pause, open or end the call, and read the last two lines.
 - **Pause** holds a call: the microphone sends silence, the voice stops where it is and goes on from there, and news waits. With Nova, Gemini and Grok the voice connection closes a few seconds into a pause, so a pause costs nothing and does not count toward the daily limit. A paused call ends after 30 minutes.
-- **Needs you** scrolls in its own space and can be folded, and so can each card in it. The page remembers it; a card opens again when its session asks something new.
+- **Needs you** takes the free height of the page, scrolls in its own space and can be folded, and so can each card in it. The page remembers it; a card opens again when its session asks something new.
 - **Your sessions on the call page**: every session with its state (waits for you, working and at which step, interrupted), the ones that wait first, each with Talk and Open.
 - **Answer buttons**: when a task or session offers answers (`[OPTIONS: ...]`, a short list under a question, or a plain yes/no question), one press sends the answer. Tool approvals never get buttons.
 - **Activity**: a short line for each step your sessions take while the page is open or a call runs. It stays between calls and after a restart.

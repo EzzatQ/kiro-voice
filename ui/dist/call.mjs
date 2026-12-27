@@ -1,12 +1,12 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.2'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0-20261227.2'
-import { apiBase } from './link.mjs?v=0.1.0-20261227.2'
-import { Band, CallBand, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0-20261227.2'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0-20261227.2'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0-20261227.2'
+import * as store from './store.mjs?v=0.1.0-20261227.4'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0-20261227.4'
+import { apiBase } from './link.mjs?v=0.1.0-20261227.4'
+import { Band, CallBand, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0-20261227.4'
+import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0-20261227.4'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0-20261227.4'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -234,6 +234,7 @@ export const CSS = `
 .kv-body.live .kv-log{max-height:none}
 .kv-work{display:flex;flex-direction:column;gap:28px;min-height:0;min-width:0;overflow-y:auto;padding:3px;margin:-3px;scrollbar-width:thin}
 .kv-work>*{flex:none}
+.kv-work>.kv-needs{flex:0 1 auto}
 .phone .kv-work{overflow:visible}
 .kv-body.live .kv-work{flex:1;margin:0;padding:8px 12px 12px;overflow-y:auto}
 .kv-phone-in{flex:1;min-height:0;display:flex;flex-direction:column}

@@ -1,6 +1,6 @@
 // When something goes wrong or a call ends by itself: what happened, in words the owner can use, and what to do next.
 import React, { useState } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.2'
+import * as store from './store.mjs?v=0.1.0-20261227.4'
 
 const h = React.createElement
 const KEEP = 'Your tasks keep running.'

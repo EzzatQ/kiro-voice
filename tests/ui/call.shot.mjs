@@ -377,13 +377,21 @@ for (const [width, height, columns] of [[1920, 1160, 3], [1440, 900, 2], [1100, 
 section('folding', async () => {
   let page
   const { part, needsYou, side, box, float, last, asked } = finders(() => page)
-// Needs you keeps to its own height, folds as a whole and card by card, and stays that way.
+// Needs you takes the free height down to the end of the page, folds as a whole and card by card, and stays that way.
 page = await open({ theme: 'dark', width: 1920, height: 900 })
 await needsYou.getByText('Database move').waitFor()
 const listBox = () => needsYou.locator('.kv-scroll').evaluate((e) => ({ h: e.clientHeight, all: e.scrollHeight }))
 const card = needsYou.getByRole('button', { name: /^Clean up old branches/ })
-let tall = await listBox()
-check(tall.h <= 470 && tall.all > tall.h, 'Needs you scrolls in its own space: ' + JSON.stringify(tall))
+const column = () => page.evaluate(() => { const end = (q) => document.querySelector(q).getBoundingClientRect().bottom, col = document.querySelector('.kv-work')
+  return { list: Math.round(end('.kv-work > :last-child')), pane: Math.round(end('.kv-pane')), scrolls: col.scrollHeight > col.clientHeight + 1 } })
+const sized = async (height) => { await page.setViewportSize({ width: 1920, height }); await page.waitForTimeout(250); return { ...await listBox(), ...await column() } }
+let tall = await sized(1400)
+check(tall.h > 500 && tall.all <= tall.h && !tall.scrolls, 'with room for all of it, Needs you shows every card: ' + JSON.stringify(tall))
+tall = await sized(560)
+check(tall.h >= 465 && tall.h <= 505 && tall.all > tall.h && tall.scrolls, 'on a low screen it keeps its least height and the column scrolls: ' + JSON.stringify(tall))
+tall = await sized(850)
+check(tall.all > tall.h && Math.abs(tall.list - tall.pane) <= 6 && !tall.scrolls, 'else it reaches down to the end of the page and scrolls in its own space: ' + JSON.stringify(tall))
+await page.screenshot({ path: `${out}/needs-full.png` })
 await needsYou.getByText(/\d more below/).waitFor()
 await card.click()
 check(await card.getAttribute('aria-expanded') === 'false' && await button(needsYou, 'Open to approve: Clean up old branches').count() === 0, 'a card folds to its title')

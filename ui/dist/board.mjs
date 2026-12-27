@@ -1,9 +1,9 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.2'
-import { apiBase } from './link.mjs?v=0.1.0-20261227.2'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0-20261227.2'
+import * as store from './store.mjs?v=0.1.0-20261227.4'
+import { apiBase } from './link.mjs?v=0.1.0-20261227.4'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0-20261227.4'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -129,14 +129,17 @@ function Item({ item, open, onFold, about, api, navigate, onSent }) {
       open && body))
 }
 
-// The list keeps to its own height; a line under it says how much is out of sight.
-function Scroll({ children, count }) {
+// The list takes the height that is free beside the call; a line under it says how much is out of sight.
+// `onRows` hears how high all its rows are together.
+function Scroll({ children, count, onRows }) {
   const ref = useRef(null)
   const [below, setBelow] = useState(0)
   const look = () => {
     const el = ref.current
     if (!el || !el.getBoundingClientRect) return
     const bottom = el.getBoundingClientRect().bottom
+    const rows = el.lastElementChild ? el.lastElementChild.getBoundingClientRect().bottom - el.firstElementChild.getBoundingClientRect().top : 0
+    onRows(Math.ceil(rows))
     setBelow([...el.children].filter((x) => x.getBoundingClientRect().bottom > bottom + 8).length)
   }
   useEffect(look)
@@ -151,18 +154,23 @@ function Scroll({ children, count }) {
     below > 0 && h('button', { type: 'button', tabIndex: -1, className: 'kv-more', onClick: () => ref.current.scrollBy({ top: ref.current.clientHeight - 80, behavior: stillMotion() ? 'auto' : 'smooth' }) }, `${below} more below`))
 }
 
+// However little room there is, this much of the list stays: 470px of rows and the line under them.
+const LEAST = 470
+const MORE_LINE = 33
+const HEADING = 42 // with its gap and the border of the list
 export function Needs({ v, items, api, navigate, onSent }) {
   const [shown, setShown] = useState(() => read(LS_NEEDS, '1') !== '0')
+  const [rows, setRows] = useState(0)
   const folds = useFolds()
   const none = !items.some(folds.isOpen)
   const left = items.filter((x) => !x.chose).length
   if (!items.length) return h('section', { 'aria-label': 'Needs you' }, h('div', { className: 'kv-sec' }, h('h2', { className: 'big' }, 'Needs you')), h('div', { className: 'kv-list kv-none' }, 'Nothing needs you.'))
-  return h('section', { 'aria-label': 'Needs you' },
+  return h('section', { className: 'kv-needs', style: { minHeight: shown ? HEADING + (rows > LEAST ? Math.min(rows, LEAST + MORE_LINE) : rows) : undefined }, 'aria-label': 'Needs you' },
     h('div', { className: 'kv-sec' },
       h('h2', { className: 'big' }, h('button', { type: 'button', className: 'kv-fold', 'aria-expanded': shown, onClick: () => { write(LS_NEEDS, shown ? '0' : '1'); setShown(!shown) } },
         h(Chevron), h('span', null, 'Needs you', h('i', null, ' ', left)))),
       shown && items.length > 1 && h('button', { type: 'button', className: 'kv-b text', onClick: () => folds.all(items, none) }, none ? 'Expand all' : 'Collapse all')),
-    shown && h(Scroll, { count: items.length }, items.map((x) => h(Item, { key: x.id, item: x, open: folds.isOpen(x), onFold: () => folds.toggle(x), about: !!v.about && v.about === x.task, api, navigate, onSent }))))
+    shown && h(Scroll, { count: items.length, onRows: setRows }, items.map((x) => h(Item, { key: x.id, item: x, open: folds.isOpen(x), onFold: () => folds.toggle(x), about: !!v.about && v.about === x.task, api, navigate, onSent }))))
 }
 
 // -- rows ---------------------------------------------------------------------------------------------------------
@@ -269,7 +277,11 @@ export const CSS = `
 .kv-list{overflow:hidden;background:var(--card,transparent);border:1px solid var(--border,#8886);border-radius:12px;container:kvl / inline-size}
 .kv-list.grow{overflow-y:auto;scrollbar-width:thin}
 .kv-none,.kv .kv-list .kv-none{padding:18px 16px;overflow-wrap:anywhere}
-.kv-scroll{max-height:470px;overflow-y:auto;scrollbar-width:thin}
+.kv-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
+.kv-needs,.kv-needs>.kv-list{display:flex;flex-direction:column}
+.kv-needs>.kv-list{flex:0 1 auto;min-height:0}
+.kv-needs .kv-sec,.kv-needs .kv-more{flex:none}
+.phone .kv-scroll{max-height:470px}
 .kv-it{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 12px;padding:12px 16px}
 .kv-it+.kv-it,.kv-row+.kv-row,.kv-ev+.kv-ev{border-top:1px solid var(--border,#8886)}
 .kv-it.live{background:var(--accent-subtle,transparent)}
