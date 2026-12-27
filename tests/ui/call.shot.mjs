@@ -14,7 +14,7 @@ const react = process.env.REACT_UMD
 const TYPES = { '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }
 const TASKS = [
   { id: 't4', title: 'Compare laser projectors', kind: 'bot', target: 'research', status: 'working', detail: 'Reading three shop pages', told: true, updated: 4 },
-  { id: 't3', title: 'Fix the login test', kind: 'session', target: 'kiro-voice-3', status: 'question', detail: 'The test fails on main and on the release branch. Which one should I fix first?', choices: ['main', 'The release branch'], told: false, updated: 3 },
+  { id: 't3', title: 'Fix the login test', kind: 'session', target: 'kiro-voice-3', status: 'question', detail: 'The test fails on main and on the [release branch](https://code.example/release_(2)). Which one should I fix first?', choices: ['main', 'The release branch'], told: false, updated: 3 },
   { id: 't2', title: 'Clean up old branches', kind: 'session', target: 'kiro-voice-2', status: 'approval', detail: 'It wants to delete 4 merged branches.', told: true, updated: 2 },
   { id: 't5', title: 'Invoice export bug', kind: 'session', target: 'kiro-voice-5', status: 'done', detail: ('The export rounds to whole cents now. ' + 'Every test of the export passes. ').repeat(5), told: false, updated: 5 },
   { id: 't1', title: 'Weekly report', kind: 'session', target: 'kiro-voice-1', status: 'done', detail: 'The report is saved as report.md with a short summary on top.', told: true, updated: 1 }]
@@ -167,6 +167,7 @@ section('needs you', async () => {
 page = await open({ theme: 'dark', width: 1280, height: 800 })
 await start(page)
 await needsYou.waitFor()
+await needsYou.getByText('fails on main and on the release branch. Which').waitFor()
 check(await needsYou.getByRole('listitem').count() === 7, 'tasks and sessions that wait are together')
 check(await needsYou.getByRole('listitem').locator('[aria-expanded=true]').count() === 3, 'the first three are open')
 await button(needsYou, 'Collapse all').click(); await button(needsYou, 'Expand all').click()

@@ -1,9 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.4'
-import { apiBase } from './link.mjs?v=0.1.0-20261227.4'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0-20261227.4'
+import * as store from './store.mjs?v=0.1.0-20261227.6'
+import { plain } from './plain.mjs?v=0.1.0-20261227.6'
+import { apiBase } from './link.mjs?v=0.1.0-20261227.6'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0-20261227.6'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -30,13 +31,13 @@ export function waiting(v) {
     const asks = t.status === 'question' || t.status === 'approval'
     if (!asks && (t.told || !RESULT[t.status])) continue
     items.push({ id: 't:' + t.id, task: t.id, to: { task: t.id }, stamp: t.updated, fold: `${t.id}@${t.updated}`, kind: t.status, title: t.title, by: bot(t),
-      text: t.detail, choices: t.status === 'question' ? t.choices || [] : [], at: t.updated, open: placeOfTask(t), canType: t.status === 'question' })
+      text: plain(t.detail), choices: t.status === 'question' ? t.choices || [] : [], at: t.updated, open: placeOfTask(t), canType: t.status === 'question' })
   }
   for (const s of v.sessions) {
     if (!['approval', 'question', 'choice'].includes(s.state)) continue
     // A question the session asks through its own form can only be answered there.
     items.push({ id: 's:' + s.key, to: { session: s.key }, stamp: s.at, fold: `${s.key}@${s.at}`, kind: s.state === 'approval' ? 'approval' : 'question', title: s.title, by: '',
-      text: s.said, choices: s.state === 'choice' ? s.choices : [], at: s.at, open: chatOf(s.key), canType: s.state === 'choice' && s.choices.length > 0 })
+      text: plain(s.said), choices: s.state === 'choice' ? s.choices : [], at: s.at, open: chatOf(s.key), canType: s.state === 'choice' && s.choices.length > 0 })
   }
   // An answer given a moment ago stays in its place, so the list does not jump under the pointer.
   for (const { text, item } of Object.values(v.answered)) {
@@ -191,7 +192,7 @@ export function Working({ v, navigate, talk }) {
   return h('section', { 'aria-label': 'Working' }, h('div', { className: 'kv-sec' }, h('h2', null, 'Working', h('i', null, ' ', tasks.length + sessions.length))),
     h('ul', { className: 'kv-list' },
       tasks.map((t) => h(Row, { key: t.id, kind: 'working', name: t.title, onOpen: open(placeOfTask(t)),
-        line: [t.kind === 'bot' ? `${bot(t)} is working` : '', t.detail].filter(Boolean).join(': ') || 'Working', talk: t.kind === 'bot' ? null : talk(t.target) })),
+        line: [t.kind === 'bot' ? `${bot(t)} is working` : '', plain(t.detail)].filter(Boolean).join(': ') || 'Working', talk: t.kind === 'bot' ? null : talk(t.target) })),
       sessions.map((s) => h(Row, { key: s.key, kind: 'working', name: s.title, line: stepOf(s), onOpen: open(chatOf(s.key)), talk: talk(s.key) }))))
 }
 
@@ -200,7 +201,7 @@ const ROWS = 8
 const BOTS_FIRST = 4
 const TYPE_MS = 250
 const STATE = { approval: 'Needs approval', question: 'Has a question', choice: 'Has a question', interrupted: 'Interrupted' }
-const lineOf = (s) => (s.state === 'working' ? stepOf(s) : [STATE[s.state] || since(s.at), s.said && (s.mine ? 'You: ' : '') + s.said].filter(Boolean).join(': '))
+const lineOf = (s) => (s.state === 'working' ? stepOf(s) : [STATE[s.state] || since(s.at), s.said && (s.mine ? 'You: ' : '') + plain(s.said)].filter(Boolean).join(': '))
 
 function Find({ v, api, navigate, talk }) {
   const [text, setText] = useState('')
@@ -236,9 +237,9 @@ function Find({ v, api, navigate, talk }) {
 const day = (d) => d.toDateString()
 const hour = (at) => { const d = new Date(at * 1000); return day(d) === day(new Date()) ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) }
 export function happened(v) {
-  const events = v.events.map((e) => ({ id: 'e' + e.id, at: e.at, name: e.name, line: e.what + (e.text ? ': ' + e.text : ''), open: chatOf(e.key), key: e.key }))
+  const events = v.events.map((e) => ({ id: 'e' + e.id, at: e.at, name: e.name, line: e.what + (e.text ? ': ' + plain(e.text) : ''), open: chatOf(e.key), key: e.key }))
   const told = v.tasks.filter((t) => t.told && RESULT[t.status] && !events.some((e) => e.key === t.target))
-    .map((t) => ({ id: t.id, at: t.updated, name: t.title, line: RESULT[t.status][1] + (t.detail ? ': ' + t.detail.replace(/\s+/g, ' ').slice(0, 160) : ''), open: placeOfTask(t) }))
+    .map((t) => ({ id: t.id, at: t.updated, name: t.title, line: RESULT[t.status][1] + (t.detail ? ': ' + plain(t.detail).replace(/\s+/g, ' ').slice(0, 160) : ''), open: placeOfTask(t) }))
   return [...events, ...told].sort((a, b) => b.at - a.at)
 }
 function History({ v, navigate }) {

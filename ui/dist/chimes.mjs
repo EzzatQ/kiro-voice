@@ -1,6 +1,6 @@
 // Two quiet notes that say a call began (up) or ended (down). Each tone has its own short-lived context, because the
 // call's own is already closed when the last one sounds.
-import { useOutput } from './devices.mjs?v=0.1.0-20261227.4'
+import { useOutput } from './devices.mjs?v=0.1.0-20261227.6'
 
 export const CHIME_MS = 300
 const NOTES = { start: [660, 880], end: [660, 440] }

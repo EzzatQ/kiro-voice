@@ -1,7 +1,7 @@
 // Which build this is. The release tool rewrites the three lines below.
 export const VERSION = '0.1.0'
-export const BUILD = '0.1.0-20261227.4'
-export const UI_HASH = 'a42d93574b4c3e9f'
+export const BUILD = '0.1.0-20261227.6'
+export const UI_HASH = '1e6e1a1427e449b9'
 
 // The same for every copy of this module in the page: the dashboard may load the chip and the page apart.
 export const PAGE_ID = globalThis.__kiroVoicePageId ||= Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => 'abcdefghijklmnopqrstuvwxyz234567'[n % 32]).join('')

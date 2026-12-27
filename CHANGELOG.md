@@ -32,6 +32,7 @@ First release: one call for all of Kiro Crew, with your existing sessions and Bo
 - **Answer buttons**: when a task or session offers answers (`[OPTIONS: ...]`, a short list under a question, or a plain yes/no question), one press sends the answer. Tool approvals never get buttons.
 - **Activity**: a short line for each step your sessions take while the page is open or a call runs. It stays between calls and after a restart.
 - **On your screen**: the voice can show a command, code, a link, a list or a task's whole result on the page instead of reading it out.
+- A link in a session's text is shown by its name instead of its Markdown code.
 - Finished tasks show their whole answer, and a question shows the question instead of the start of the message.
 - **New call page**: a ghost whose hem moves with the sound, the whole conversation as text, the length of the call and today's minutes, call keys with icons, and questions you can start a call with. Tasks are grouped into Needs you, Working and Finished; finished ones are one line until you open them.
 - **Your existing sessions**: say "put me through to" one, or tell the voice what to write into it, also when Kiro Voice did not start it. Its answers are told. The voice cannot stop such a session or approve anything in it.
