@@ -176,7 +176,10 @@ The UI is plain JavaScript modules in `ui/dist`; there is no build. The backend 
 pip install -r tests/requirements.txt
 python -m unittest discover -s tests
 cd tests/ui && npm ci && npx playwright install chromium && npx playwright test
+cd ../.. && python tools/evals.py
 ```
+
+The last line runs the [evaluation set](evals/README.md): the behaviours that must keep working, each with its tests. A fix or feature comes with an entry there.
 
 After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try your copy, run `kirocrew app install <folder>`. [RELEASING.md](RELEASING.md) explains releases and how the pictures are made.
 

@@ -7,6 +7,7 @@
 - A new logo: the purple call card with its eyes and waves.
 - The README has a short demo video and a table of contents.
 - **"Tell me more" gives you more.** The first telling of an answer stays short. When you ask for more, the voice goes on with what it has not said yet, part by part, up to the end of a long answer. You can also ask about one point or for the whole text. This works in a call from the Kiro Voice page and in Talk on a session. The app now keeps up to 40,000 characters of an answer, not 8,000.
+- An evaluation set, in `evals`: what must keep working, each with its tests. It runs in CI. `tools/voice_evals.py` also tries the voice's behaviour with a real voice model, by hand.
 
 ### Fixed
 
