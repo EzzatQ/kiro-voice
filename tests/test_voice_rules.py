@@ -15,6 +15,9 @@ class CallPageRules(unittest.TestCase):
     def test_the_tool_comes_before_the_words(self):
         self.has("call the tool first and speak after its answer", "only when the tool answered so in this turn", "This holds in every language")
 
+    def test_a_remark_is_no_work(self):
+        self.has("Something the owner only tells you is no work", "Answer it yourself and call no tool", "never that it was saved or noted down")
+
     def test_follow_ups_are_answered_from_what_is_known(self):
         self.has("answer it yourself from what you have been given in this conversation", "If it is not there, call read_result or read_session",
                  "Only if it is still missing, or the owner tells you to ask or check again, ask the session")
@@ -28,11 +31,14 @@ class CallPageRules(unittest.TestCase):
     def test_a_complaint_is_repeated_and_songs_are_not_made_up(self):
         self.has("say in one sentence what you understood", "never present made-up lines as a real song")
 
+    def test_a_story_is_told_when_asked(self):
+        self.has("a story, a joke or a verse that you make up is fine")
+
     def test_every_session_is_in_reach(self):
         self.has("You can see all of the owner's sessions and Bots", "also when you did not start it", "Never say you cannot see them without trying")
 
     def test_what_is_better_read_goes_on_the_screen(self):
-        self.has("For a command, code, a link, a list", "call show_card")
+        self.has("For a command, code, a link, a list", "call show_card first", "only after show_card answered so in this turn")
 
     def test_it_cannot_approve(self):
         self.has("You cannot approve anything", "the owner must tap the card")
@@ -51,6 +57,22 @@ class TalkRules(unittest.TestCase):
     def test_the_pieces_of_a_request_are_joined(self):
         for part in ("Send the whole request", "join the pieces", "If the request is cut off or unclear, send nothing and ask one short question"):
             self.assertIn(part, self.text)
+
+
+class SaysWhatIsTrue(Base):
+    async def test_an_approval_comes_with_what_it_is_for(self):
+        await self.call()
+        await self.start()
+        task = self.task("t1")
+        task.status, task.detail = "approval", "I want to delete the folder old drafts."
+        text = self.o.event_text(task)
+        self.assertIn("Say in a few words what it wants to do", text)
+        self.assertIn("delete the folder old drafts", text)
+
+    async def test_a_message_that_reached_nobody_is_marked_as_not_sent(self):
+        await self.call()
+        for tool, args in (("send_to_task", {"task_id": "nowhere", "text": "The cat is called Biscuit."}), ("start_task", {})):
+            self.assertIn("Nothing was sent, started or saved", (await self.o.execute(tool, args))["note"])
 
 
 class LongAnswers(Base):
