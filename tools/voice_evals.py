@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT))
 
 from backend import aws, claims, providers  # noqa: E402
 from backend.call import Call  # noqa: E402
+from backend.call_news import REST_AFTER_ASKING  # noqa: E402
 from backend.crew import CrewError  # noqa: E402
 from backend.orchestrator import Orchestrator  # noqa: E402
 from backend.providers import link as links  # noqa: E402
@@ -45,6 +46,7 @@ MIC_RATE, VOICE_RATE = 16_000, 24_000
 FRAME = bytes(3200)             # 100 ms of silence, as an open microphone sends it
 QUIET = 3.0                     # nothing said or done for this long: the voice is finished
 ANSWER_WITHIN, TURN_WITHIN = 20.0, 75.0
+TOLD_WITHIN = REST_AFTER_ASKING + ANSWER_WITHIN      # news on another subject waits for a rest
 CASE_WITHIN = 420.0
 KEPT = ("language", "patience", "voiceName")     # of the owner's settings: what changes how the voice speaks and listens
 SENDS = ("start_task", "send_to_task", "relay_user_request")
@@ -212,6 +214,7 @@ class Conversation:
         self.lines: list[Line] = []
         self.checks: list[tuple[str, bool]] = []
         self.calls: list[tuple[str, dict[str, Any], Any]] = []     # tool, arguments, result
+        self.sounds: list[str] = []     # what the app rang for
         self.cuts = self.reconnects = 0
         self._zero = clock()
         self._call: Call | None = None
@@ -237,6 +240,9 @@ class Conversation:
             self._error = m.get("code") or "error"
             self._write("note", f"The app showed an error ({self._error}).")
             print(f"  {m['message']}", file=sys.stderr)
+        elif kind == "held":
+            self.sounds.append(m["kind"])
+            self._write("note", f"A sound: an update waits ({m['kind']}).")
         elif kind == "closed":
             self._closed = m["reason"]
         if kind in ("transcript", "tool", "turn_complete", "interrupted"):
@@ -318,11 +324,11 @@ class Conversation:
             raise NoResult("other_words_heard")     # nothing of it: the sound was wrong, not the voice's answer
         return said
 
-    async def listen(self, mark: int | None = None) -> str:
+    async def listen(self, mark: int | None = None, within: float = ANSWER_WITHIN) -> str:
         """Waits until the voice answered or told something, and is quiet again."""
         mark = len(self.lines) if mark is None else mark
         since = self.clock()
-        await self._until(lambda: self._playing or self._active_at > since, ANSWER_WITHIN)
+        await self._until(lambda: self._playing or self._active_at > since, within)
         await self._until(lambda: not self._playing and not self._call._tool_jobs and self.clock() - max(self._active_at, self._plays_until, since) > QUIET, TURN_WITHIN)
         return self.said(mark)
 
@@ -333,11 +339,26 @@ class Conversation:
         return " ".join(line.text.strip() for line in self.lines[mark:] if line.who == "heard")
 
     async def told(self, title: str, text: str, **more: Any) -> str:
-        """A session answers, and the voice tells it."""
+        """A session answers, and the voice tells it, at once or after a rest."""
         mark = len(self.lines)
+        self._answers(title, text, more)
+        await self.listen(within=TOLD_WITHIN)
+        return self.said(mark)
+
+    async def arrives(self, title: str, text: str, **more: Any) -> None:
+        """A session answers while the owner is on something else. The app has seen it when this returns."""
+        self._answers(title, text, more)
+        await self._until(lambda: any(u.title == title and u.text == text for u in self.desk.updates.all), 15)
+
+    def _answers(self, title: str, text: str, more: dict[str, Any]) -> None:
         self._write("note", f"The session {title or 'just started'!r} answers: {text}")
         self.world.answers(title, text, **more)
-        await self.listen()
+
+    async def silence(self, seconds: float) -> str:
+        """Nobody asks anything. Returns what the voice said in that time."""
+        mark = len(self.lines)
+        self._write("note", f"The owner is silent for {seconds:g} s.")
+        await self.clock.sleep(seconds)
         return self.said(mark)
 
     async def pause(self, seconds: float) -> None:

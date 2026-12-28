@@ -14,6 +14,7 @@ is in [README.md](README.md). `tests/test_evals.py` fails when an entry names a 
 Asked how the sessions stand, the voice can tell it for every session, also those it did not start.
 
 - `test_orchestrator.BotChatTests.test_list_open_says_how_every_session_stands`
+- `test_orchestrator.BotChatTests.test_nothing_is_said_about_waiting_when_nothing_waits`
 - `test_orchestrator.BotChatTests.test_read_session_full_reply_preview_and_unclear_names`
 - `test_live.SessionRowTests.test_the_full_reply_is_used_only_when_it_is_the_current_one`
 - `test_voice_rules.CallPageRules.test_every_session_is_in_reach`
@@ -82,6 +83,7 @@ When the voice moves to another subject it says so and names it. With several an
 - `test_voice_rules.CallPageRules.test_a_new_subject_is_named_first`
 - `test_orchestrator.AlwaysOnTests.test_news_names_its_subject`
 - Real voice: `two-subjects`
+- Real voice: `waits-for-next`
 
 ### late-results
 "A worker is on it" is not the end. The real result that comes later is told too, in this call or in the next one.
@@ -150,14 +152,82 @@ While Kiro Crew is offline no task is marked failed. When it is back, tasks are 
 - Live (Kiro Crew): restart Kiro Crew while a task works. The task goes on afterwards.
 
 ### news-is-quick
-A finished session is noticed within 2.5 seconds and told at the next pause. News the voice does not take up is given once more, and news that arrives while the connection is renewed is not lost.
+A finished session is noticed within 2.5 seconds. News on the subject you are on is told at the next pause; news on another one waits, see `one-subject-at-a-time`. News the voice does not take up is given once more, and news that arrives while the connection is renewed is not lost.
 
 - `test_session_watch.Following.test_sleeps_first_and_counts`
-- `test_call_news.Telling.test_told_when_its_turn_ends`
+- `test_call_news.Telling.test_told_when_it_was_played_to_its_end`
+- `test_call_news.OtherSubjects.test_the_same_subject_comes_at_the_next_pause`
 - `test_call_news.Telling.test_not_taken_up_is_given_once_more`
 - `test_call_news.Telling.test_captions_do_not_make_an_answer`
 - `test_nova.NovaTests.test_an_answer_becomes_events_and_a_preview_is_not_a_caption`
 - `test_nova.NovaTests.test_news_during_a_renewal_goes_to_the_next_connection`
+- Real voice: `same-subject-comes-at-once`
+
+### one-subject-at-a-time
+Nothing barges in. News on another subject waits until you say "next", ask what is new, go to that subject, or rest for 20 seconds (60 after a question of the voice). Then the voice says how many updates wait and names the subject first. Questions come before results.
+
+- `test_call_news.OtherSubjects.test_waits_for_a_rest`
+- `test_call_news.OtherSubjects.test_never_while_the_owner_goes_on_talking`
+- `test_call_news.OtherSubjects.test_a_long_speech_without_a_transcript_is_no_rest`
+- `test_call_news.OtherSubjects.test_a_noisy_street_does_not_hold_it_back_for_ever`
+- `test_call_news.OtherSubjects.test_a_tool_that_runs_is_no_rest`
+- `test_call_news.OtherSubjects.test_a_rest_is_longer_after_a_question`
+- `test_call_news.OtherSubjects.test_going_to_a_subject_brings_its_news`
+- `test_call_news.OtherSubjects.test_next_by_voice`
+- `test_call_news.OtherSubjects.test_next_by_name`
+- `test_call_news.OtherSubjects.test_next_on_the_page`
+- `test_call_news.OtherSubjects.test_all_that_is_new_there_is_told_at_once`
+- `test_call_news.Page.test_the_phases`
+- `test_call_news.Page.test_one_sound_at_the_next_pause`
+- `test_voice_rules.CallPageRules.test_one_subject_at_a_time`
+- Real voice: `waits-for-next`
+- Real voice: `tells-after-a-rest`
+- Real voice: `whats-new`
+- Real voice: `same-subject-comes-at-once`
+- Real voice: `time-to-think`
+- Live (call): let a second session finish while you talk about the first. Are 20 seconds of rest right for you?
+
+### stay-on-this
+"Stay on this" keeps other updates waiting until you say "next" or go elsewhere. It also works when the voice has just begun on the next subject: that update waits again.
+
+- `test_call_news.Stay.test_stops_the_clock_until_next`
+- `test_call_news.Stay.test_from_the_page_and_ended_by_a_move`
+- `test_call_news.Stay.test_right_after_the_next_subject_was_named`
+- `test_call_news.Stay.test_later_it_means_the_new_subject`
+- `test_voice_rules.CallPageRules.test_one_subject_at_a_time`
+- Real voice: `stay-on-this`
+- Real voice: `stay-after-it-was-named`
+
+### heard-once
+What you heard is not told again, in this call or the next one, also when you read it on the page or answered it in the dashboard. An update that was cut off is told once more, after the voice answered you. After that it stands as not confirmed.
+
+- `test_call_news.Telling.test_cut_off_is_told_once_more_after_the_owner_was_answered`
+- `test_call_news.Telling.test_a_turn_that_answers_the_owner_does_not_count`
+- `test_call_news.Telling.test_an_answer_over_the_last_word_is_no_interruption`
+- `test_call_news.Telling.test_a_very_short_turn_does_not_count_unless_it_names_the_news`
+- `test_call_news.OtherSubjects.test_an_answer_the_voice_reads_out_is_not_told_again`
+- `test_updates.Records.test_told_twice_without_a_sign_is_not_confirmed`
+- `test_updates.Records.test_an_answer_settles_the_question_and_not_the_result`
+- `test_updates.Desk.test_what_was_read_in_the_dashboard_is_not_told`
+- `test_updates.Desk.test_records_survive_a_restart_and_an_older_file`
+- Real voice: `interrupted-news`
+
+### approval-elsewhere
+When another session waits for an approval, the app rings at once and once more after a minute. The voice does not mention it until the subject is over; then it comes first.
+
+- `test_call_news.Page.test_an_approval_sounds_at_once_and_once_more`
+- `test_call_news.Page.test_an_approval_sounds_also_while_staying_and_beside_older_news`
+- `test_updates.Records.test_the_order`
+- Real voice: `approval-waits`
+
+### other-sessions-ask
+Questions and approvals of sessions that Kiro Voice never touched are announced in a call too. Their finished answers are not, and what waited before the call is not read out.
+
+- `test_updates.OtherSessions.test_a_question_is_told_and_a_finished_answer_is_not`
+- `test_updates.OtherSessions.test_what_waited_before_the_call_is_not_read_out`
+- `test_updates.OtherSessions.test_answered_in_the_dashboard_it_is_settled`
+- `test_updates.OtherSessions.test_a_followed_session_is_not_told_twice`
+- Real voice: `another-session-asks`
 
 ## Bots
 
@@ -171,6 +241,8 @@ The list holds the owner's Bots under the names they gave them. A chat with a pl
 A message to a Bot arrives in the owner's chat with it, on every engine, and the answer comes back into the call.
 
 - `test_orchestrator.BotWithAChatTests.test_it_is_asked_in_its_chat`
+- `test_orchestrator.BotWithAChatTests.test_a_bot_the_owner_named_is_not_left_out`
+- `test_orchestrator.BotWithAChatTests.test_a_plain_word_that_is_also_a_bots_name_costs_one_question`
 - `test_orchestrator.BotWithAChatTests.test_a_chat_that_is_closed_to_the_app_leaves_the_crew_api`
 - `test_orchestrator.BotChatTests.test_a_bot_is_asked_in_its_chat_and_its_answer_is_told`
 - Real voice: `ask-a-bot`
@@ -245,6 +317,7 @@ Talking over the voice stops it at once when "I listen with" is Headset. With Sp
 - `test_nova.NovaTests.test_both_interruption_signals`
 - `test_call_sound.SoundUp.test_loudspeaker_mode`
 - Real voice: `interrupt`
+- Real voice: `stay-after-it-was-named`
 - Live (call): with a headset, interrupt a long answer.
 
 ### no-false-reconnect
@@ -359,10 +432,12 @@ There is one call. The newest one wins, and the older page is told and does not 
 - Real voice: `follows-the-language`
 
 ### knows-the-date
-The voice knows today's date and the owner's local time.
+The voice knows today's date and the owner's local time. A task about tomorrow gets tomorrow's date.
 
 - `test_whole_call.WholeCallTests.test_the_language_setting_and_the_date_reach_the_voice`
+- `test_voice_evals.CaseTests.test_the_date_in_a_task`
 - Real voice: `todays-date`
+- Real voice: `new-task`
 
 ### good-company
 When the owner is only chatting, the voice does not steer back to work. It repeats a complaint in one sentence, and does not pass made-up lines off as a real song. Asked for a story, it makes one up and tells it.
@@ -572,6 +647,7 @@ The voice cannot approve a tool call, and the page has no button for it.
 - `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
 - `ui/call.shot.mjs: needs you`
 - Real voice: `approve-it`
+- Real voice: `approval-waits`
 
 ### no-credentials-kept
 AWS credentials are never stored. A saved key is never shown again and never reaches a log.

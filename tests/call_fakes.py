@@ -158,8 +158,15 @@ class FakeCrew:
         return {"queued": False}
 
 
+SPOKEN = b"\x01\x00" * 50_000      # 2.1 s of the voice: long enough to have told something
+
+
 def task(id_: str = "t1", status: str = "done", news: int = 1, told: bool = False) -> SimpleNamespace:
     return SimpleNamespace(id=id_, status=status, news=news, told=told)
+
+
+def news(key: str = "t1", kind: str = "done", id_: str = "") -> SimpleNamespace:
+    return SimpleNamespace(id=id_ or f"u-{key}", key=key, title=key.upper(), kind=kind, task=key)
 
 
 class FakeDesk:
@@ -169,6 +176,11 @@ class FakeDesk:
         self.tools = [{"name": "start_task", "description": "", "parameters": {}, "async": False},
                       {"name": "search", "description": "", "parameters": {}, "async": True}]
         self.tasks: dict[str, SimpleNamespace] = {}
+        self.waiting: list[SimpleNamespace] = []
+        self.given: list[tuple[str, bool, int]] = []     # subject, does it change the subject, how many others wait
+        self.gives: dict[str, int] = {}
+        self.unsure: list[str] = []
+        self.on: tuple[str, str] | None = None
         self.sent_at = self.acted_at = 0.0
         self.last_words = "left over"
         self.listener = self.changed = None
@@ -190,8 +202,32 @@ class FakeDesk:
     def going_on(self) -> bool:
         return self.on_going
 
-    def untold(self) -> list:
-        return [t for t in self.tasks.values() if not t.told]
+    def untold(self, key=None) -> list:
+        return [u for u in self.waiting if key in (None, u.key)]
+
+    def rank(self, key: str) -> int:
+        return min({"approval": 0, "question": 1}.get(u.kind, 3) for u in self.untold(key))
+
+    def updates_view(self) -> dict:
+        return {"waiting": [u.id for u in self.waiting], "approval": None}
+
+    def titles(self) -> list[str]:
+        return [u.title for u in self.waiting]
+
+    def still_open(self) -> dict:
+        return {"say": "Say that nothing new came."}
+
+    def waits_about(self, name: str):
+        return next((u.key for u in self.waiting if u.title == name.upper()), None)
+
+    def questions(self, ids) -> list[tuple[str, int]]:
+        return [(u.task, self.tasks[u.task].news) for u in self.waiting if u.id in ids and u.kind == "question" and u.task in self.tasks]
+
+    def about(self):
+        return self.on
+
+    def line_topic(self):
+        return self.on
 
     def task(self, id_: str):
         return self.tasks.get(id_)
@@ -232,12 +268,30 @@ class FakeDesk:
     def connected_note(self) -> str:
         return "[SESSION EVENT] connected"
 
-    def event_text(self, item) -> str:
-        return f"[SESSION EVENT] news of {item.id} {item.status} {item.news}"
+    def news_text(self, key: str, *, moves: bool, others: int) -> tuple[str, list[str]]:
+        found = self.untold(key)
+        self.given.append((key, moves, others))
+        for u in found:
+            self.gives[u.id] = self.gives.get(u.id, 0) + 1
+        return f"[SESSION EVENT] news of {key} {' '.join(u.kind for u in found)}", [u.id for u in found]
 
-    async def mark_told(self, id_, status, news) -> None:
-        self.told.append((id_, status, news))
-        self.tasks[id_].told = True
+    async def heard(self, ids) -> None:
+        self.told += ids
+        self._gone(ids)
+        await self.changed()
+
+    def doubted(self, ids) -> bool:
+        lost = [i for i in ids if self.gives[i] >= 2]
+        self.unsure += lost
+        self._gone(lost)
+        return len(lost) < len(ids)
+
+    def spared(self, ids) -> None:
+        for i in ids:
+            self.gives[i] -= 1
+
+    def _gone(self, ids) -> None:
+        self.waiting = [u for u in self.waiting if u.id not in ids]
 
 
 class CallCase(unittest.IsolatedAsyncioTestCase):
@@ -292,7 +346,7 @@ class CallCase(unittest.IsolatedAsyncioTestCase):
 
     async def answer(self, text: str = "", *, end: bool = True) -> None:
         """One answer of the voice that the page plays to its end."""
-        await self.happen(links.Sound(PCM), *([links.Words("assistant", text)] if text else []))
+        await self.happen(links.Sound(SPOKEN), *([links.Words("assistant", text)] if text else []))
         if end:
             await self.happen(links.TurnDone())
             await self.say("playback", idle=True)

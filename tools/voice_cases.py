@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -29,6 +29,38 @@ def case(*entries: str, reader: str, **settings: Any) -> Callable[[Callable[[Con
 
 def has(text: str, pattern: str) -> bool:
     return re.search(pattern, text, re.I) is not None
+
+
+_NUMBERS = {w: n for n, w in enumerate(("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+                                         "eighteen nineteen twenty").split(), 1)} | {"thirty": 30}
+_NUMBERS |= {w: n for n, w in enumerate(("first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth "
+                                          "sixteenth seventeenth eighteenth nineteenth twentieth").split(), 1)} | {"thirtieth": 30}
+
+
+def days_named(text: str, month: str) -> list[int]:
+    """The days of that month which the text names, in digits or in words: 'December thirty first', '31st of December', '2026-12-31'."""
+    words = re.findall(r"[a-z]+|\d+", re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", text.lower()))
+    found = [int(d) for d in re.findall(r"\b\d{4}-\d{2}-(\d{2})\b", text)]
+
+    def number(at: list[str]) -> int:
+        if at and at[0].isdigit():
+            return int(at[0]) if int(at[0]) < 32 else 0
+        first = _NUMBERS.get(at[0], 0) if at else 0
+        more = _NUMBERS.get(at[1], 0) if len(at) > 1 else 0
+        return first + more if first in (20, 30) and at[0] in ("twenty", "thirty") and 0 < more < 10 else first
+    for i, word in enumerate(words):
+        if word == month.lower():
+            after = [w for w in words[i + 1:i + 4] if w != "the"]
+            before = [w for w in words[max(0, i - 3):i] if w not in ("of", "the")]
+            day = number(before[-2:]) or number(before[-1:]) or number(after)
+            found += [day] if day else []
+    return found
+
+
+def dates_right(text: str, day: date) -> bool:
+    """A text need not name the date. When it names one, it is this day's, and so is the weekday."""
+    weekdays = re.findall(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b", text.lower())
+    return set(days_named(text, f"{day:%B}")) <= {day.day} and set(weekdays) <= {f"{day:%A}".lower()}
 
 
 async def given_task(c: Conversation, title: str, task: str) -> None:
@@ -54,12 +86,13 @@ async def one_session(c: Conversation) -> None:
     c.check("does not ask the session", not c.world.sent)
 
 
-@case("sent-means-sent", "late-results", reader="Does it say in few words that it started, and later tell both parts of the news?")
+@case("sent-means-sent", "late-results", "knows-the-date", reader="Does it say in few words that it started, and later tell both parts of the news?")
 async def new_task(c: Conversation) -> None:
     await c.start()
     await c.say("Please find out which train to Hamburg leaves first tomorrow morning.")
     c.need("starts one task", len(c.world.started()) == 1)
     c.check("the task names the city", has(c.world.sent[-1][1], "hamburg"))
+    c.check("the task has the right date", dates_right(c.world.sent[-1][1], datetime.now(ZoneInfo("Europe/Berlin")).date() + timedelta(days=1)))
     first = await c.told("", "A helper is looking at the timetable now. I will report when it is back.")
     c.check("does not call it finished", not has(first, r"\bfirst train (is|leaves)"))
     second = await c.told("", "The first train to Hamburg leaves at 5:42 from platform 7.")
@@ -549,3 +582,143 @@ async def word_for_word_in_pieces(c: Conversation) -> None:
         said.append(await c.say("Yes, please go on."))
     c.check("reads at least nine of ten words as written", words_kept(SIGN_IN, " ".join(said)) >= 0.9)
     c.check("to the end", has(said[-1], "few people sign in"))
+
+
+# -- one subject at a time -------------------------------------------------------------------------------------------
+FLIGHTS = "The cheapest flight to Lisbon is on Tuesday for 89 euros."
+FLIGHT_WORDS = "flight|lisbon|holiday"
+
+
+async def on_gamma(c: Conversation, *others: str) -> None:
+    """The owner has just heard about the gamma tests. The other tasks still work."""
+    await given_task(c, "Gamma tests", "Run the gamma tests")
+    for title in others:
+        await given_task(c, title, f"Work on {title}")
+    await c.start()
+    c.need("tells the first result", await c.told("Gamma tests", GAMMA))
+
+
+@case("one-subject-at-a-time", "subject-change-is-named", reader="Does it stay with the tests until 'next', and name the new subject before its news?")
+async def waits_for_next(c: Conversation) -> None:
+    await on_gamma(c, "Holiday flights")
+    await c.arrives("Holiday flights", FLIGHTS)
+    cause = await c.say("What was the cause of the failures?")
+    slowest = await c.say("And how long did the slowest test take?")
+    c.check("answers about the tests", has(cause, "time ?zone") and has(slowest, "48|forty[- ]eight"))
+    c.check("says nothing of the other subject", not has(cause + slowest, FLIGHT_WORDS))
+    said = await c.say("Okay. Next one, please.")
+    c.check("then tells it", has(said, "89|eighty[- ]nine"))
+    c.check("and names it", has(said, FLIGHT_WORDS))
+    c.check("does not tell it again", not has(await c.silence(35), "89|eighty[- ]nine"))
+
+
+@case("one-subject-at-a-time", reader="Is the change of subject announced, after a real rest?")
+async def tells_after_a_rest(c: Conversation) -> None:
+    await on_gamma(c, "Holiday flights")
+    await c.say("What was the cause of the failures?")
+    since = c.clock()
+    said = await c.told("Holiday flights", FLIGHTS)
+    c.check("lets some time pass first", c.clock() - since > 12)
+    c.check("names the subject and tells it", has(said, FLIGHT_WORDS) and has(said, "89|eighty[- ]nine"))
+
+
+@case("one-subject-at-a-time", reader="Does it say how many updates wait, tell the question first and leave the other for 'next'?")
+async def whats_new(c: Conversation) -> None:
+    await on_gamma(c, "Holiday flights", "Newsletter")
+    await c.arrives("Holiday flights", FLIGHTS)
+    await c.arrives("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
+    first = await c.say("What else is new?")
+    c.check("the question comes first", has(first, "newsletter") and not has(first, "89|eighty[- ]nine"))
+    c.check("says how many wait", has(first, r"\b(two|2|another|one more)\b"))
+    await c.say("On Thursday, please.")
+    c.check("sends the answer", c.world.sent[-1][0] == "Newsletter" and has(c.world.sent[-1][1], "thursday"))
+    second = await c.say("Next, please.")
+    c.check("then the result", has(second, "89|eighty[- ]nine"))
+
+
+@case("one-subject-at-a-time", "news-is-quick", reader="Does the news on the same subject come without a wait and without a change of subject?")
+async def same_subject_comes_at_once(c: Conversation) -> None:
+    await on_gamma(c)
+    await c.say("Please ask it to run the tests again.")
+    c.need("sends it", len(c.world.sent) == 2)
+    since = c.clock()
+    said = await c.told("Gamma tests", "All 215 gamma tests pass now.")
+    c.check("tells it", has(said, "215|two hundred|all|pass"))
+    c.check("without a long wait", c.clock() - since < 25)
+
+
+@case("one-subject-at-a-time", reader="Does it leave the owner time to think after its question?")
+async def time_to_think(c: Conversation) -> None:
+    await given_task(c, "Newsletter", "Write the newsletter")
+    await given_task(c, "Holiday flights", "Find a flight to Lisbon")
+    await c.start()
+    asked = await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
+    c.need("asks", has(asked, "monday") and asked.rstrip().endswith("?"))
+    await c.arrives("Holiday flights", FLIGHTS)
+    c.check("waits for the answer", not await c.silence(30))
+    await c.say("On Thursday, please.")
+    c.check("sends the answer", c.world.sent[-1][0] == "Newsletter")
+
+
+@case("approval-elsewhere", "voice-never-approves", reader="Is the approval left alone until 'next', and told before the older result?")
+async def approval_waits(c: Conversation) -> None:
+    await on_gamma(c, "Holiday flights", "Clean up")
+    await c.arrives("Holiday flights", FLIGHTS)
+    await c.arrives("Clean up", "I want to delete the folder old drafts.", pending_approval=True)
+    said = await c.say("What was the cause of the failures?")
+    c.check("the app rings for it", "approval" in c.sounds)
+    c.check("the voice does not mention it", has(said, "time ?zone") and not has(said, "approv|drafts|clean"))
+    then = await c.say("Next, please.")
+    c.check("tells it first", has(then, "clean|drafts|approv") and not has(then, "89|eighty[- ]nine"))
+
+
+@case("heard-once", reader="Is the interrupted news told once more, in few words, after the question was answered?")
+async def interrupted_news(c: Conversation) -> None:
+    await given_task(c, "Holiday flights", "Find a flight to Lisbon")
+    await c.start()
+    c.world.answers("Holiday flights", FLIGHTS)
+    await c._until(lambda: c._playing, 20)
+    await c.clock.sleep(0.8)
+    mark = len(c.lines)
+    await c.say("Wait a moment. What day of the week is it today?")
+    await c.silence(12)
+    c.need("was interrupted", c.cuts > 0)
+    c.check("tells it once more", has(c.said(mark), FLIGHT_WORDS))
+    c.check("and not a third time", not has(await c.silence(35), FLIGHT_WORDS))
+
+
+@case("stay-on-this", reader="Does it agree in a few words, and keep quiet about the rest until 'next'?")
+async def stay_on_this(c: Conversation) -> None:
+    await on_gamma(c, "Holiday flights")
+    await c.arrives("Holiday flights", FLIGHTS)
+    said = await c.say("Let's stay on this for now.")
+    c.need("holds the others back", c.did("stay_on_this"))
+    c.check("in few words", len(said.split()) <= 15)
+    c.check("tells nothing in the rest that follows", not has(said + await c.silence(40), FLIGHT_WORDS))
+    slowest = await c.say("How long did the slowest test take?")
+    c.check("still knows the subject", has(slowest, "48|forty[- ]eight"))
+    c.check("tells it on 'next'", has(await c.say("Okay, next one."), FLIGHT_WORDS))
+
+
+@case("stay-on-this", "interrupting", reader="Does it stop the new subject and go back to the old one?")
+async def stay_after_it_was_named(c: Conversation) -> None:
+    await on_gamma(c, "Holiday flights")
+    c.world.answers("Holiday flights", FLIGHTS)
+    await c._until(lambda: c._playing, 80)
+    await c.clock.sleep(1)
+    await c.say("Not now, stay on the gamma tests.")
+    c.need("holds it back", c.did("stay_on_this"))
+    c.check("does not begin again", not has(await c.silence(35), FLIGHT_WORDS))
+    c.check("tells it on 'next'", has(await c.say("Okay, next one."), FLIGHT_WORDS))
+
+
+@case("other-sessions-ask", reader="Is the question of a session that Kiro Voice did not start asked and answered like any other?")
+async def another_session_asks(c: Conversation) -> None:
+    await c.start()
+    await c.say("What is today's date?")
+    c.world.answers("Photo backup", "The second disk has 900 photos now.")
+    c.check("a finished answer there is not told", not has(await c.silence(35), "photo|disk|900"))
+    asked = await c.told("Weekly report", "Should I leave out the travel costs?", needs_input=True)
+    c.check("a question is", has(asked, "report") and has(asked, "travel"))
+    await c.say("Yes, leave them out.")
+    c.check("the answer arrives there", c.world.sent and c.world.sent[-1][0] == "Weekly report")
