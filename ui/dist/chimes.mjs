@@ -1,9 +1,10 @@
-// Two quiet notes that say a call began (up) or ended (down). Each tone has its own short-lived context, because the
+// Quiet notes: a call began (up) or ended (down), an update is held back (one soft tick), an approval waits (twice the same). Each tone has its own short-lived context, because the
 // call's own is already closed when the last one sounds.
-import { useOutput } from './devices.mjs?v=0.1.0+dev.20261228.4'
+import { useOutput } from './devices.mjs?v=0.1.0+dev.20261228.8'
 
 export const CHIME_MS = 300
-const NOTES = { start: [660, 880], end: [660, 440] }
+const NOTES = { start: [660, 880], end: [660, 440], held: [520], approval: [784, 784] }
+const SOFT = { held: 0.5 }
 const NOTE = 0.14
 const GAP = 0.02
 const LOUD = 0.06
@@ -13,6 +14,7 @@ const TAIL_MS = 150
 export function chime(kind, speaker = '') {
   const notes = NOTES[kind]
   if (typeof globalThis.AudioContext !== 'function' || !notes) return 0
+  const loud = LOUD * (SOFT[kind] || 1)
   let ctx = null
   const close = () => { try { Promise.resolve(ctx.close()).catch(() => {}) } catch (_) { /* closed already */ } }
   try {
@@ -26,8 +28,8 @@ export function chime(kind, speaker = '') {
           const gain = ctx.createGain()
           tone.frequency.value = hertz
           gain.gain.setValueAtTime(0, from)
-          gain.gain.linearRampToValueAtTime(LOUD, from + EDGE)
-          gain.gain.setValueAtTime(LOUD, from + NOTE - EDGE)
+          gain.gain.linearRampToValueAtTime(loud, from + EDGE)
+          gain.gain.setValueAtTime(loud, from + NOTE - EDGE)
           gain.gain.linearRampToValueAtTime(0, from + NOTE)
           tone.connect(gain)
           gain.connect(ctx.destination)

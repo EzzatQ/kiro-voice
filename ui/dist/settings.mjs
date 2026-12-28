@@ -1,18 +1,18 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.4'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.4'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.4'
-import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.4'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.4'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.4'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.4'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.4'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.4'
-import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.4'
-import { ago } from './board.mjs?v=0.1.0+dev.20261228.4'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.4'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.4'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.8'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.8'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.8'
+import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.8'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.8'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.8'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.8'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.8'
+import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.8'
+import { ago } from './board.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.8'
 
 export { KeyField }
 const h = React.createElement
@@ -103,7 +103,8 @@ function Sound({ c, id, saver }) {
     h(Row, { id: id('check'), group: true, stack: true, label: 'Sound check', help: 'See if the microphone hears you, and play a sound.' }, h(SoundCheck, { speaker: c.outputDeviceId, onHeard: () => look(listOutputs) })),
     voices.length > 0 && h(Select, { id: id('voice'), label: 'Voice', help: `For ${PROVIDER_LABEL[p]}.`, value: voice,
       options: [['', 'Default voice'], ...(voice && !voices.some((v) => v.id === voice) ? [[voice, `${voice} (not listed)`]] : []), ...voices.map((v) => [v.id, v.label])], onChange: (x) => saver.set({ voiceName: { ...c.voiceName, [p]: x } }) }),
-    h(Switch, { id: id('cues'), label: 'Start and end sounds', help: 'A short tone when a call starts and ends.', on: c.soundCues !== false, onChange: (soundCues) => saver.set({ soundCues }) }),
+    h(Switch, { id: id('cues'), label: 'Call sounds', help: 'A short tone when a call starts and ends, and when an approval waits.', on: c.soundCues !== false, onChange: (soundCues) => saver.set({ soundCues }) }),
+    c.soundCues !== false && h(Switch, { id: id('held'), label: 'Tick for updates', help: 'A soft tick when something new waits until your topic is done.', on: c.heldTick !== false, onChange: (heldTick) => saver.set({ heldTick }) }),
     h(Switch, { id: id('greeting'), label: 'Spoken greeting', help: 'The voice says hello when a call starts.', on: c.greeting !== false, onChange: (greeting) => saver.set({ greeting }) }))
 }
 
