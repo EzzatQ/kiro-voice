@@ -55,7 +55,7 @@ export default function Page() {
   useEffect(() => { if (active) setFirst(false) }, [active])
 
   const atHome = tab === 'call' && !(err && !settings) // while it loads, too: the small control would only flash
-  useEffect(() => { setHome(atHome, () => latest.current.go('call'), api) }, [atHome, api])
+  useEffect(() => { setHome(atHome, () => latest.current.go('call'), api, (to) => latest.current.navigate(to)) }, [atHome, api])
   useEffect(() => () => setHome(false), [])
 
   const view = () => {

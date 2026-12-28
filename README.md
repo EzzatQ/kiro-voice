@@ -73,7 +73,7 @@ There is one call at a time.
 
 ### The call follows you around
 
-Open any other page of the dashboard and the call comes along as a small control. It shows the last words and the question that waits, with its answers as buttons. Mute, pause, go back to the call or hang up from there. Drag it wherever you like.
+Open any other page of the dashboard and the call comes along as a small control. It shows the last words and the question that waits, with its answers as buttons. Mute, pause, go back to the call or hang up from there. Drag it wherever you like, or minimize it to the logo: then only what needs you pops up out of it.
 
 <img alt="The small call control on the Sessions page, with a question and two answer buttons" src="assets/everywhere.png">
 

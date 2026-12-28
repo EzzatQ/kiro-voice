@@ -480,6 +480,14 @@ On every other page a small control has mute, pause, open and end, the last two 
 - `ui/call.shot.mjs: float`
 - Live (Kiro Crew): start a call, open another page of the dashboard, drag the control, press each button.
 
+### minimized-control
+The floating control can be made small: only the logo is left, on every page and in later calls, until it is pressed. A question of the voice with its answers, an approval that waits, a message on hold and a dropped call pop up out of it. Other updates only raise its number. An approval can only be opened there, never given. What was closed stays closed, and the yellow key stays while an approval waits.
+
+- `ui/call.shot.mjs: minimized computer`
+- `ui/call.shot.mjs: minimized phone`
+- `ui/call.shot.mjs: minimized low`
+- Live (Kiro Crew): minimize the control on a phone, drag it to each side, let a session ask for an approval, open it from the pop-up.
+
 ### settings-menu-stays
 In Settings the menu stays in place while the right side scrolls.
 
