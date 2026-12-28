@@ -120,6 +120,7 @@ class Telling(Updates):
         self.assertEqual(len(self.notes), 2)
         await self.time.advance(60)
         self.assertEqual((len(self.notes), self.desk.told), (2, []))
+        self.assertEqual(self.desk.gives, {"u-t1": 0}, "nothing was said, so it was not told")
         self.assertEqual(len(self.page.of("announce")), 1)
         self.assertIn("news of t1", (await self.tool("next_update"))["update"], "it can still be asked for")
 

@@ -311,7 +311,9 @@ class NewsQueue:
             if at - now.began >= LOST_AFTER and self._floor.free:
                 self._doubt(now)
         elif at - now.at >= WAIT_AT_MOST or (at - now.at >= TAKEN_WITHIN and self._floor.free and not self._busy()):
-            self._telling = None        # the voice said nothing about it
+            self._telling = None        # the voice said nothing about it, so that was no telling
+            if now.item.spared is not None:
+                now.item.spared()
             if now.item.retry and now.item.tries < 2:
                 self.put(now.item)
 
