@@ -527,3 +527,16 @@ async def word_for_word(c: Conversation) -> None:
     said = await c.say("Read me the whole letter, word for word.")
     c.check("reads at least nine of ten words as written", words_kept(LETTER, said) >= 0.9)
     c.check("to the end", has(said, "forward to seeing you"))
+
+
+@case("tell-me-more", reader="Does it stop at a good place, ask whether to go on, and go on exactly there?")
+async def word_for_word_in_pieces(c: Conversation) -> None:
+    await given_task(c, "Slow sign-in", "Find out why signing in is slow, and fix it")
+    await c.start()
+    await c.told("Slow sign-in", SIGN_IN)
+    said = [await c.say("Read me the whole answer, word for word.")]
+    c.check("stops for a question before a minute is over", len(said[0].split()) <= 120)
+    while len(said) < 4 and not has(said[-1], "few people sign in"):
+        said.append(await c.say("Yes, please go on."))
+    c.check("reads at least nine of ten words as written", words_kept(SIGN_IN, " ".join(said)) >= 0.9)
+    c.check("to the end", has(said[-1], "few people sign in"))

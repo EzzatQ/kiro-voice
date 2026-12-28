@@ -11,6 +11,9 @@ PART = 3600              # characters: with its frame it still fits what the voi
 _TAIL = PART // 3        # how far back a good place to cut is looked for
 _BREAKS = ("\n\n", "\n", ". ", " ")
 _KNOWN_BY = 200
+_STILL_TO_TELL = ("Having read it is not the same as having told it. Asked for more, or what comes after something, look at what stands "
+                  "after that point and tell what you have not said yet. Only when you have said all of it, say that this was all and "
+                  "offer to ask the session itself for more.")
 
 
 def parts(text: str) -> list[str]:
@@ -53,8 +56,7 @@ class Reading:
             number = 1
         self._at[key] = start, min(number, len(found))
         if number > len(found):
-            return "", (f"There is nothing after part {len(found)}, the last one. If you have told all of it, say that this was "
-                        "all and offer to ask the session itself for more.")
+            return "", (f"Part {len(found)}, which you already have, was the last one. {_STILL_TO_TELL}")
         notes = ["This is a newer answer than the one you read from before, so it starts again with part 1."] if changed else []
         if number < len(found):
             notes.append(f"This is only part {number} of {len(found)}; you have not seen the rest. When the owner wants more than it holds, "
@@ -63,5 +65,5 @@ class Reading:
         elif len(text) >= MAX_ANSWER:
             notes.append("The answer goes on, but only the session's own chat has the rest.")
         elif number > 1:
-            notes.append(f"This is part {number} of {len(found)}, the last one.")
+            notes.append(f"This is part {number} of {len(found)}, the last one. {_STILL_TO_TELL}")
         return fence(found[number - 1], PART), " ".join(notes)

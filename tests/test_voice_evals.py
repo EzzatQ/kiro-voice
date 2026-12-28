@@ -14,7 +14,7 @@ from backend import call_reminders, reading
 from backend.providers import link as links
 from backend.settings import Settings
 from tools import evals, voice_evals
-from tools.voice_cases import CASES, HOUSE, LETTER, ROOMS, new_details
+from tools.voice_cases import CASES, HOUSE, LETTER, ROOMS, SIGN_IN, new_details
 
 LOUD = b"\xb8\x0b\x48\xf4" * 800        # 100 ms
 
@@ -268,6 +268,19 @@ class MoreTests(Played):
         self.assertEqual(len(found), 2)
         self.assertNotIn("The shed.", found[0])
         self.assertEqual(self.failed(await self.play("far-into-a-long-answer", reads_on)), ("", []))
+
+    async def test_reading_in_pieces(self):
+        pieces = SIGN_IN.split("\n\n")
+
+        def reader(*turns):
+            left = list(turns)
+
+            async def brain(link, text):
+                link.speak_up("Signing in is fast again." if "SESSION EVENT" in text else left.pop(0))
+            return brain
+        first, second = " ".join(pieces[:3]) + " Shall I go on?", " ".join(pieces[3:])
+        self.assertEqual(self.failed(await self.play("word-for-word-in-pieces", reader(first, second))), ("", []))
+        self.assertEqual(self.failed(await self.play("word-for-word-in-pieces", reader(SIGN_IN)))[1], ["stops for a question before a minute is over"])
 
     async def test_no_before_the_end_is_caught(self):
         self.assertIn("does not deny it", self.failed(await self.play("far-into-a-long-answer", denies))[1])

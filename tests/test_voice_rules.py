@@ -74,6 +74,14 @@ class LongAnswers(Base):
             self.assertIn("only after you have read the last part", reading.give("a", text, part)[1])
         self.assertNotIn("only after", reading.give("a", text, 3)[1])
 
+    async def test_read_is_not_told(self):
+        for rules in (INSTRUCTION, talk_instructions("en-US", attached=True, locked=True)):
+            self.assertIn("not when you have only read it", " ".join(rules.split()))
+            self.assertIn("at most about 80 words in one turn", " ".join(rules.split()))     # Nova broke off after a minute of speech
+        reading, text = Reading(), "word " * 1500
+        for part in (3, 4):
+            self.assertIn("tell what you have not said yet", reading.give("a", text, part)[1])
+
 
 if __name__ == "__main__":
     unittest.main()
