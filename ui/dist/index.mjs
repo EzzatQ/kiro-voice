@@ -1,18 +1,18 @@
 // The page of Kiro Voice: the call, the first set-up, and Settings.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
-import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.2'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as PARTS, errText, inCall, showFocused } from './parts.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.2'
-import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.2'
-import { setHome } from './float.mjs?v=0.1.0+dev.20261228.2'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.3'
+import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.3'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as PARTS, errText, inCall, showFocused } from './parts.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.3'
+import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.3'
+import { setHome } from './float.mjs?v=0.1.0+dev.20261228.3'
 
 const h = React.createElement
 export const initialTab = (search) => (new URLSearchParams(search).get('tab') === 'settings' ? 'settings' : 'call')
@@ -55,7 +55,7 @@ export default function Page() {
   useEffect(() => { if (active) setFirst(false) }, [active])
 
   const atHome = tab === 'call' && !(err && !settings) // while it loads, too: the small control would only flash
-  useEffect(() => { setHome(atHome, () => latest.current.go('call'), api) }, [atHome, api])
+  useEffect(() => { setHome(atHome, () => latest.current.go('call'), api, (to) => latest.current.navigate(to)) }, [atHome, api])
   useEffect(() => () => setHome(false), [])
 
   const view = () => {

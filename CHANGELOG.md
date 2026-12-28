@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
+
 ### Changed
 
 - A new logo: the purple call card with its eyes and waves.

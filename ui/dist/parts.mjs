@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.2'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.3'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.3'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -26,7 +26,7 @@ const ICONS = {
   micOff: 'M9 9v2a3 3 0 0 0 4.6 2.5M15 10V6a3 3 0 0 0-5.7-1.3M5.5 11a6.5 6.5 0 0 0 10 5.5M18.5 11a6.5 6.5 0 0 1-.7 2.9M12 17.5V21M4 3l16 17',
   pause: 'M9 5.5v13M15 5.5v13', resume: 'M8 5.5v13l10.500-6.500z', more: 'M6 12h.01M12 12h.01M18 12h.01',
   end: 'M3.5 14.5c-1-1-.8-3 .5-4 4.5-3.3 11.5-3.3 16 0 1.3 1 1.5 3 .5 4l-.7.7c-.5.5-1.2.6-1.8.3l-2.3-1.1c-.6-.3-.9-.9-.8-1.5l.2-1.4c-2-.7-4.2-.7-6.2 0l.2 1.4c.1.6-.2 1.2-.8 1.5L6 15.5c-.6.3-1.3.2-1.8-.3z',
-  add: 'M12 5v14M5 12h14', send: 'M12 19V5M6 11l6-6 6 6', open: 'M13.5 4.5h6v6M19.5 4.5L11 13M10 5.5H5.5v13h13V14',
+  add: 'M12 5v14M5 12h14', less: 'M6 12h12', send: 'M12 19V5M6 11l6-6 6 6', open: 'M13.5 4.5h6v6M19.5 4.5L11 13M10 5.5H5.5v13h13V14',
   talk: 'M5 5h14v10h-8l-4 4v-4H5z', key: 'M15.5 4.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12.5 11.5L5 19M7.5 16.5l2.5 2.5',
   check: 'M5 12.5l4.5 4.5L19 7.5', cross: 'M6 6l12 12M18 6L6 18', search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5L20 20', down: 'M7 10l5 5 5-5',
   move: 'M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5',
