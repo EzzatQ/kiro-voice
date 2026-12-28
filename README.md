@@ -183,7 +183,7 @@ cd tests/ui && npm ci && npx playwright install chromium && npx playwright test
 
 After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try your copy, run `kirocrew app install <folder>`. [RELEASING.md](RELEASING.md) explains releases and how the pictures are made.
 
-`python3 tools/personal_cases.py` prints a test request for **Hide personal details**, with invented details. Give it to a model, save the answer, and `python3 tools/personal_cases.py answer.txt` says what was missed.
+`python3 tools/personal_cases.py` prints a test request for **Hide personal details**, with invented details (`--long` for one as long as a real log). Give it to a model, save the answer, and `python3 tools/personal_cases.py answer.txt` says what was missed.
 
 <details>
 <summary>Where things are</summary>

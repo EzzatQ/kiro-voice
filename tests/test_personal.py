@@ -49,9 +49,11 @@ class Cases(unittest.TestCase):
 
     def test_the_judge(self):
         everything = [entry("other", forms[0]) for forms in cases.MUST]
-        self.assertEqual(cases.judge(reply(*everything)), ([], []))
-        self.assertEqual(cases.judge(reply(*everything[1:], entry("other", "Python"))), (["Miriam Kestrel"], ["Python"]))
+        self.assertEqual(cases.judge(reply(*everything)), ([], [], []))
+        self.assertEqual(cases.judge(reply(*everything[1:], entry("other", "Python"))), (["Miriam Kestrel"], ["Python"], []))
+        self.assertEqual(cases.judge(reply(entry("person", "Miriam", "mkestrel", "Tobi"), *everything))[2], ["Miriam + Tobi"])
         self.assertIsNone(cases.judge("nothing"))
+        self.assertTrue(all(line in cases.long_text() for line in cases.TEXT.splitlines()))
         self.assertEqual(len(cases.judge(reply())[0]), len(cases.MUST))
 
 

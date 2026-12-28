@@ -49,12 +49,12 @@ Find:
 
 Leave alone: Kiro Voice, Kiro Crew and its tools, the voice services, programming languages, well-known public products, dates and times of the call, error messages, and labels in square brackets.
 
-Copy each text exactly as it stands there, in its own language and spelling. Put different forms of the same thing into one entry, such as a full name and the first name. When you are not sure, take it.
+Copy each text exactly as it stands there, in its own language and spelling. Each person, company, project or code gets an entry of its own, because each entry becomes one label. Only different forms of the same one share an entry, such as a full name, the first name and the user name of one person. Never put two people into one entry. When you are not sure, take it.
 
 Answer with one message in this form, and with an empty list when there is nothing:
 
 [{START}]
-[{{"kind": "person", "texts": ["Jane Example", "Jane"]}}, {{"kind": "project", "texts": ["example-shop"]}}]
+[{{"kind": "person", "texts": ["Jane Example", "Jane"]}}, {{"kind": "person", "texts": ["Sam"]}}, {{"kind": "project", "texts": ["example-shop"]}}]
 [{END}]
 """
 
