@@ -675,8 +675,10 @@ class Call:
         if not self._live:
             return
         if news.kind == "done":
+            latest, more = self._own_tools.reading.give(self.focus, news.text)
             text = (f"{EVENT} The session's agent finished. Tell the owner in one or two short sentences what it did, "
-                    f"in your own words. Its latest message:\n{prompts.fence(news.text, 4000)}")
+                    f"in your own words. Its latest message:\n{latest}"
+                    + (f"\n{more} The tool for that is read_latest." if more else ""))
         elif news.kind == "approval":
             text = (f"{EVENT} The session waits for an approval. Tell the owner in one short sentence that they must "
                     "approve or deny it in the session window. You cannot do that for them.")

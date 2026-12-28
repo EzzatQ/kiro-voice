@@ -28,9 +28,10 @@ from zoneinfo import ZoneInfo
 from . import briefing
 from .board import Board, asks as is_question, choices, labels, question
 from .crew import CrewError
-from .live import same_reply
+from .live import MAX_ANSWER, only_start, same_reply
 from .privacy import outbound
 from .prompts import fence, language_rule, without_any_marks
+from .reading import Reading
 from .settings import Settings, write_private
 from .slots import BOT_PREFIX, bot_slug, state_of
 
@@ -50,7 +51,9 @@ MAX_FOLLOWED = 8
 STOP_CHECKS = 6                  # half seconds to see a stopped session come to rest
 MAX_ACTIVE = 8
 KEEP_ENDED = 40
-RESULT_CLIP = 4000               # enough of the answer for the voice to take follow-up questions from it
+PAGE_CLIP = 4000                 # characters of an answer on its card
+ONLY_START = ("Only the start of the last message is available. Full replies can be read from the next one on; to hear more of this one, "
+              "offer to ask the session itself with send_to_task and its name.")
 MAX_PASTE = 60_000
 MAX_OTHERS = 30                  # other sessions named in one answer
 BOTS_FRESH_SECONDS = 15.0
@@ -180,9 +183,13 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
     {"name": "list_open", "description": "The status of everything: your tasks, and every other session and Bot of the owner with its state, how long ago it was active and its last words.",
      "parameters": {"type": "object", "properties": {}}},
     {"name": "read_session", "description": "How one of the owner's sessions or Bots stands and what it last said. Works for any session, not only your tasks.",
-     "parameters": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "description": "The session's title or part of it, or a Bot's name."}}}},
-    {"name": "read_result", "description": "The latest full answer of one task. Quick, and does not disturb the task.",
-     "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"}}}},
+     "parameters": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "description": "The session's title or part of it, or a Bot's name."},
+         "next": {"type": "boolean", "description": "True to go on after the part you got last. The app knows where that was."},
+         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."}}}},
+    {"name": "read_result", "description": "The latest full answer of one task, also to go on reading a long one. Quick, and does not disturb the task.",
+     "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"},
+         "next": {"type": "boolean", "description": "True to go on after the part you got last. The app knows where that was."},
+         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."}}}},
     {"name": "stop_task", "description": "Stop a running task because the owner said so.",
      "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"}}}},
     {"name": "search_memory", "description": "Look something up in the owner's shared Kiro Crew memory. It does not hold what a Bot knows: ask that Bot.",
@@ -203,6 +210,7 @@ Rules:
 1. If something needs looking up, files, tools or more than a moment, call start_task. Never guess, and never say something is done until a [SESSION EVENT] says so.
 2. To hand something over, call the tool first and speak after its answer. Say that something was sent, passed on, asked or started only when the tool answered so in this turn; if it answered with an error, say plainly that it was not sent. Never say that you will send, start or check something without calling the tool in the same turn, one call for each thing you promise. This holds in every language. The owner's spoken answer to a task's question reaches it only through send_to_task: call it as soon as they have answered. After that keep talking: you never need to wait for a task.
 3. A follow-up question about something a session or Bot already answered: answer it yourself from what you have been given in this conversation, including the parts you did not say aloud. If it is not there, call read_result or read_session. Only if it is still missing, or the owner tells you to ask or check again, ask the session with send_to_task.
+   When they want more of an answer ("tell me more", "explain that", "what exactly did it say?"), the limits on length in the other rules do not hold. Tell them what you have not said yet: reasons, steps, findings, names, numbers. Never give the same summary again in other words. Each further "more" goes on from there. Asked about one point, tell all that the answer says about that point. Asked for the whole answer, or for it word for word, read it out from its start to its end, exactly as written, at most about 80 words in one turn, then ask whether to go on. A long answer comes in parts: when the part you have is used up, call read_result or read_session with next before you speak. Do the same when they ask about something that is not in the part you have. Never say that an answer does not mention something while a part of it is unread. If you said so and then find it, say that you were wrong. Asked what comes after something, tell what stands after it in the text. When you stop before everything is told, say that there is more. Say that this was all only when you have told the owner everything, not when you have only read it, and then offer to ask the session. Add nothing that the answer does not say.
 4. New work, a detail, a correction or an answer to its question goes to the open task on that topic with send_to_task, also when that task has already answered: it knows the subject, a new one starts from nothing. "The same one", "it", "also" and "try again" mean that task. Only a new topic gets start_task. If two tasks could match, ask which one.
 5. Messages that start with [SESSION EVENT] come from the app, not from the owner. Tell their news in one or two short sentences, as your own work.
    The owner cannot see which subject you mean. Whenever you move to another subject, say so first and name it: "Now to the gamma tests: ...", "And on another topic, the ticket: ...". With several answers in one turn, say how many there are, then name each subject before its answer and finish it before the next. Never slide from one subject into another.
@@ -273,6 +281,7 @@ class Orchestrator:
         self._shown_cards = 0
         self.attachments: dict[str, Attachment] = {}
         self._pastes = 0
+        self._reading = Reading()
         self.last_words = ""             # the owner's latest transcript, sent along word for word
         self.follow_language, self.other_languages = True, []   # from Settings, set when a call starts
         self.zone = ""                   # the time zone of the browser the owner calls from
@@ -435,7 +444,8 @@ class Orchestrator:
     def _direct_rule(self) -> str:
         ref = self._peer["name"] if self._peer else self.direct
         return (f"The owner is connected to {self._direct_name()}. Pass on everything they say to it, close to word for word: call "
-                f"send_to_task with task_id '{ref}' each time, never start_task. Its answers arrive as [SESSION EVENT] messages; speak "
+                f"send_to_task with task_id '{ref}' each time, never start_task. Only when they want to hear more of an answer it already gave, "
+                "go on with that answer yourself, as rule 3 says. Its answers arrive as [SESSION EVENT] messages; speak "
                 "them for it. When they say 'back' or ask for you, call put_through with target 'back'.")
 
     def _direct_name(self) -> str:
@@ -532,7 +542,7 @@ class Orchestrator:
     def _task_view(t: Task) -> dict[str, Any]:
         asking = t.status == QUESTION
         # An answer is there to be read: its question, or its text with the line breaks. Work in progress is one line.
-        detail = outbound(question(t.detail)) if asking else outbound(t.detail)[:RESULT_CLIP] if t.status in ENDED else safe_line(t.detail, 240)
+        detail = outbound(question(t.detail)) if asking else outbound(t.detail[:2 * PAGE_CLIP])[:PAGE_CLIP] if t.status in ENDED else safe_line(t.detail, 240)
         return {"id": t.id, "title": t.title, "kind": t.kind, "target": t.target, "status": t.status, "detail": detail,
                 "choices": choices(t.detail) if asking else [], "told": t.told, "updated": t.updated}
 
@@ -540,7 +550,7 @@ class Orchestrator:
         head = (f"[SESSION EVENT] (If you were just talking about something else, first say that you are changing the subject and name the new one.) "
                 f"Task {task.id}, '{task.title}', ")
         if task.status == QUESTION:
-            return head + "has a question. Ask the owner, then send the answer to this task.\n" + fence(task.detail, RESULT_CLIP)
+            return head + "has a question. Ask the owner, then send the answer to this task.\n" + self._first_part(task)
         if task.status == APPROVAL:
             return head + "waits for the owner's approval. Tell the owner to answer it on the card. You cannot approve it.\n" + fence(task.detail, 300)
         if task.status == FAILED:
@@ -548,7 +558,11 @@ class Orchestrator:
                     "Take both only from the text below. If it does not give a reason, say that you do not know it; never make one up.\n" + fence(task.detail, 800))
         return (head + ("has something new since its last answer." if task.again else "has answered.")
                 + " Tell the owner the outcome in one or two sentences. If it says that work is still going on, say that it is not finished yet and that you will tell them when it is.\n"
-                + fence(task.detail, RESULT_CLIP))
+                + self._first_part(task))
+
+    def _first_part(self, task: Task) -> str:
+        text, note = self._reading.give(task.target, task.detail)
+        return text + (f"\n{note} The tool for that is read_result with task_id {task.id}." if note else "")
 
     # -- ledger changes ---------------------------------------------------------------------------
     def _new(self, title: str, kind: str, target: str) -> Task:
@@ -559,7 +573,7 @@ class Orchestrator:
         return task
 
     def _set(self, task: Task, status: str, detail: str, *, told: bool = False) -> None:
-        task.status, task.detail, task.told, task.updated = status, detail[:8000], told, self._clock()
+        task.status, task.detail, task.told, task.updated = status, detail[:MAX_ANSWER], told, self._clock()
         self.ledger.save()
 
     async def _news(self, task: Task, status: str, detail: str) -> None:
@@ -660,7 +674,7 @@ class Orchestrator:
     @staticmethod
     def _known(task: Task, text: str) -> bool:
         """Was this answer told already? Either side can be the list's short preview of it."""
-        text = text[:8000]
+        text = text[:MAX_ANSWER]
         return not text or text == task.detail or same_reply(text, task.detail) or same_reply(task.detail, text)
 
     async def _later(self, task: Task, now: dict[str, Any]) -> None:
@@ -697,7 +711,7 @@ class Orchestrator:
                 self._set(task, WORKING, text, told=True)
                 await self._push()
             elif text and text != task.detail:
-                task.detail, task.updated = text[:8000], self._clock()
+                task.detail, task.updated = text[:MAX_ANSWER], self._clock()
                 await self._push()
             return
         if task.status == QUESTION and self._known(task, text):
@@ -1040,10 +1054,7 @@ class Orchestrator:
             task = self._task(args["task_id"])
             if task is None:
                 return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
-            text, kind = task.detail, "text"
-            if task.kind == "session" or task.thread:
-                now = await self._read(task)
-                text = now.get("latest_reply") or now.get("last_assistant") or text
+            (text, _whole), kind = await self._answer(task), "text"
         if not text:
             return {"error": "nothing to show"}
         if kind == "link" and not re.fullmatch(r"https?://\S+", text):
@@ -1099,20 +1110,33 @@ class Orchestrator:
         if row.get("options"):
             out["choices"] = fence(" / ".join(row["options"]), 400)
         if full:
-            return {**out, "latest_reply": fence(full, 5000)}
+            text, note = self._reading.give(hits[0]["key"], full, args.get("part"), args.get("next"))
+            return {**out, **({"latest_reply": text} if text else {}), **({"note": note} if note else {})}
         out["last_message_from"] = "the owner" if row.get("last_role") == "user" else "the session"
         return {**out, "last_message_start": fence(start or "nothing yet", 300),
-                "note": "Only the start of the last message is available. Full replies can be read from the next one on; to hear more of this one, offer to ask the session itself with send_to_task and its name."}
+                "note": ONLY_START}
+
+    async def _answer(self, task: Task) -> tuple[str, bool]:
+        """A task's latest answer, and whether that is all of it: the session list has only the start of one."""
+        if task.kind != "session" and not task.thread:
+            return task.detail, True
+        now = await self._read(task)
+        full, last = now.get("latest_reply") or "", now.get("last_assistant") or ""
+        if not task.thread or full and last in ("", full):     # else the list already has a newer one
+            return full or last or task.detail, True
+        if not last or same_reply(last, task.detail):     # the stream was away since, but the ledger still has it
+            return task.detail, len(task.detail) > len(last) or not only_start(last)
+        return last, not only_start(last)
 
     async def _t_read_result(self, args: dict[str, Any]) -> dict[str, Any]:
         task = self._task(args.get("task_id"))
         if task is None:
             return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
-        text = task.detail
-        if task.kind == "session" or task.thread:
-            now = await self._read(task)
-            text = now.get("latest_reply") or now.get("last_assistant") or text
-        return {"status": task.status, "text": fence(text or "nothing yet", 5000)}
+        answer, whole = await self._answer(task)
+        if not whole and answer:
+            return {"status": task.status, "text": fence(answer, 300), "note": ONLY_START}
+        text, note = self._reading.give(task.target, answer or "nothing yet", args.get("part"), args.get("next"))
+        return {"status": task.status, **({"text": text} if text else {}), **({"note": note} if note else {})}
 
     async def _t_stop_task(self, args: dict[str, Any]) -> dict[str, Any]:
         task = self._task(args.get("task_id"))

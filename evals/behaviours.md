@@ -38,6 +38,7 @@ The voice can write into a session the owner started, found by a part of its nam
 - `test_whole_call.WholeCallTests.test_the_owner_moves_a_running_call_and_the_voice_is_told`
 - `ui/call.shot.mjs: one on the line`
 - Real voice: `put-me-through`
+- Real voice: `more-while-put-through`
 - Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times: it once worked twice and then failed three times, and the cause was not found.
 
 ### kiro-voice-folder
@@ -55,6 +56,25 @@ A follow-up question is answered from what the session already said. Only when t
 - `test_voice_rules.LongAnswers.test_the_voice_gets_the_whole_of_a_long_answer`
 - Real voice: `follow-up`
 - Real voice: `talk-updates`
+
+### tell-me-more
+"Tell me more" brings what was not said yet, never the same summary again, up to the end of a long answer. The owner can also ask about one point, or for the whole text word for word. The app remembers how far the voice has read. It says that something is not in an answer only after it has read all of it, and "that was all" only after it has told all of it. None of this goes to the session.
+
+- `test_reading.Parts.test_nothing_is_lost_and_no_part_is_too_long`
+- `test_reading.Notes.test_the_app_knows_where_the_voice_stopped`
+- `test_reading.Notes.test_what_the_voice_is_told_about_each_part`
+- `test_voice_rules.LongAnswers.test_nothing_is_called_missing_before_the_last_part`
+- `test_voice_rules.LongAnswers.test_read_is_not_told`
+- `test_orchestrator.BotChatTests.test_more_of_a_bots_answer_after_the_stream_was_away`
+- `test_voice_evals.MoreTests.test_new_points_pass_and_the_same_summary_does_not`
+- Real voice: `tell-me-more`
+- Real voice: `talk-more`
+- Real voice: `more-while-put-through`
+- Real voice: `more-about-one-point`
+- Real voice: `far-into-a-long-answer`
+- Real voice: `not-in-a-long-answer`
+- Real voice: `word-for-word`
+- Real voice: `word-for-word-in-pieces`
 
 ### subject-change-is-named
 When the voice moves to another subject it says so and names it. With several answers it says how many there are.

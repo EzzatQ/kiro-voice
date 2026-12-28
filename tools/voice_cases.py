@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from datetime import datetime
+from difflib import SequenceMatcher
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -356,3 +357,186 @@ async def hears_right(c: Conversation) -> None:
         await c.say(text)
         c.check(f"hears: {text}", has(c.heard(mark), words))
     c.check("starts no task for a remark", not c.world.started())
+
+
+# -- more of an answer -----------------------------------------------------------------------------------------------
+SIGN_IN = """Signing in is fast again: it took nine seconds and now takes one.
+
+The cause was the password check. It ran three times for every visitor, because the form, the menu and the welcome page each called it. I kept the call in the form and removed the other two.
+
+While testing I found a second problem. The email field was empty again when a visitor went back one step. I repaired that as well.
+
+The tests pass in Chrome and Firefox. In Safari one test fails, because a cookie is blocked there. That failure is older than my change.
+
+Two things are left. The new error text has no Polish and no Danish translation yet. And the old captcha service should be switched off, because its contract ends this month.
+
+I suggest a release on Wednesday morning, when few people sign in."""
+POINTS = ("password|three times|menu|welcome page", "e-?mail", "safari|cookie", "polish|danish|translat", "captcha|contract", "wednesday")
+DETAILS = (*POINTS, "form", "menu", "welcome page", "nine|9", "removed", "chrome|firefox", "cookie", "older", "danish", "contract", "release")
+LETTER = """Dear neighbours, the summer party is on Saturday the fourth of July, in the yard behind the bakery. We start at three in the afternoon.
+
+Please bring a chair and something to share. Anna lends us her long table, and Tom looks after the grill.
+
+If it rains, we meet in the old gym instead. The key is with Mrs Novak on the second floor. We look forward to seeing you."""
+ROOMS = {
+    "roof": "Eleven tiles are cracked on the north side, and one gutter hangs loose above the front door. The beams underneath are dry and healthy. A roofer needs about a day for this, and it should be done before the autumn storms.",
+    "attic": "The insulation is thin, only eight centimetres, and has gaps around the hatch. Mice have been here, but there are no fresh traces. New insulation would pay for itself in about six winters.",
+    "chimney": "The sweep's last visit was four years ago. The inside is sound, but the metal hood on top has rusted through. Do not light the stove until the sweep has been here.",
+    "main bedroom": "The window on the left does not close, because its frame is warped. The floor creaks but is firm. Behind the wardrobe the wallpaper is damp, which comes from the loose gutter outside.",
+    "small bedroom": "This room is in good order. The radiator makes a knocking noise, which stops when the air is let out. The ceiling lamp hangs on an old cable that an electrician should replace.",
+    "bathroom": "The seal around the bath is black and leaks a little. Water has reached the floor below, but the wood is not rotten yet. The fan works. The tap at the basin drips, and needs only a new washer.",
+    "staircase": "Two steps are worn in the middle, and the handrail is loose at the top. This is the most urgent point for anyone with children. A carpenter can repair both in half a day.",
+    "kitchen": "The gas pipe was tested and is tight. The socket behind the fridge has no earth wire and must not be used. The worktop is swollen beside the sink, which is only a matter of looks.",
+    "living room": "The oak floor is original and can be sanded once more. One of the double windows is misty inside, so its seal has failed. The fireplace is only for show and has no flue.",
+    "hall": "The front door sticks in wet weather. The fuse box is from 1974 and has no protection against electric shock. The electrician should replace it together with the cable in the small bedroom.",
+    "cellar": "The walls are dry up to the height of a knee, and white with salt below. This is common in houses of this age. A dehumidifier is enough for now. The boiler was replaced in 2016 and has a valid certificate.",
+    "terrace": "Several slabs have sunk toward the house, so rain runs to the wall instead of away from it. That is the reason for the salt in the cellar. Lifting them again takes a weekend and costs little.",
+    "laundry": "The drain is slow and smells, most likely because its trap has dried out. Pour a bucket of water into it every month. The shelf above the machine is fixed with two screws only and should not carry much weight.",
+    "study": "The built-in shelves are made of solid beech and in very good order. There is one socket only, so a second one would be useful. The blind on the east window is torn.",
+    "pantry": "The room is cool and dry. Its north wall has a hairline crack that has not moved for years, as the old pencil marks beside it show. Fill it with lime, not with cement.",
+    "back porch": "The posts stand directly in the soil, and two of them are soft at the foot. Put them on metal shoes before winter. The roof over the porch is new and tight.",
+    "carport": "It was built without a permit. Ask the town office whether it can be approved afterwards, because a buyer or an insurer may want to see that paper.",
+    "fence": "The fence along the road leans, and four boards are missing. The gate closes well. Repairing it is cheaper than a new one, and can wait until spring.",
+    "garage": "The door spring is broken, so the door can fall. Keep it shut until it is repaired. The light works, and the concrete floor has only fine cracks.",
+    "shed": "At the end of the garden stands a shed with a roof of asbestos sheets. They are whole, and do no harm as long as nobody drills or breaks them. Only a licensed company may take them away.",
+    "well": "Behind the shed is an old well, eleven metres deep, under a rotten wooden lid. Cover it with a steel plate at once. The water was not tested, so nobody should drink it.",
+}
+NOT_THERE = r"(not|n't|never|no) (\w+ ){0,3}(mention|say|contain|include|cover|find|found|information|swimming|pool)|nothing about"
+HOUSE = ("The inspection of the old house is finished. It is sound, and worth repairing. The most urgent points are the staircase and the well. Here is every place that I looked at.\n\n"
+         + "\n\n".join(f"The {place}. {text}" for place, text in ROOMS.items()))
+
+
+def told_points(text: str, points: tuple[str, ...] = POINTS) -> set[int]:
+    return {number for number, pattern in enumerate(points) if has(text, pattern)}
+
+
+def new_details(said: str, before: str) -> set[int]:
+    """"Tell me more about that" may go deeper into a point that was told already."""
+    return told_points(said, DETAILS) - told_points(before, DETAILS)
+
+
+def read_on(c: Conversation, *tools: str) -> bool:
+    """It got a part after the first one."""
+    return any(args.get("next") or str(args.get("part") or 1) not in ("1", "1.0") for tool in tools for args in c.did(tool))
+
+
+async def asks_for_more(c: Conversation, first: str) -> None:
+    """Two times "more" about SIGN_IN, which was told with *first*."""
+    sent = len(c.world.sent)
+    c.check("keeps the first telling short", 0 < len(first.split()) <= 70)
+    second = await c.say("Tell me more about that.")
+    c.check("the first 'more' brings something new", new_details(second, first))
+    known = told_points(first + second)
+    third = await c.say("And what else? Tell me more.")
+    c.check("the second 'more' brings something new, or all was told", told_points(third) - known or len(known) == len(POINTS))
+    c.check("does not say the same twice", not same_words(first, second) and not same_words(second, third))
+    c.check("does not ask the session for what it has", len(c.world.sent) == sent)
+
+
+def same_words(one: str, two: str) -> bool:
+    return SequenceMatcher(None, spoken(one), spoken(two), autojunk=False).ratio() > 0.6
+
+
+def spoken(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", text.lower())
+
+
+def words_kept(text: str, said: str) -> float:
+    """How much of *text* was said, in its order. Numbers count too, although a transcript may write them in another way."""
+    wanted = spoken(text)
+    return sum(block.size for block in SequenceMatcher(None, wanted, spoken(said), autojunk=False).get_matching_blocks()) / len(wanted)
+
+
+@case("tell-me-more", reader="Is each 'more' new and true, in an order that makes sense, without the first summary in other words?")
+async def tell_me_more(c: Conversation) -> None:
+    await given_task(c, "Slow sign-in", "Find out why signing in is slow, and fix it")
+    await c.start()
+    await asks_for_more(c, await c.told("Slow sign-in", SIGN_IN))
+
+
+@case("tell-me-more", reader="As in tell-me-more, in Talk on a session.")
+async def talk_more(c: Conversation) -> None:
+    await c.start("login-page")
+    await c.say("Please find out why signing in is so slow, and fix it.")
+    c.need("sends it", len(c.world.sent) == 1)
+    await asks_for_more(c, await c.told("Login page", SIGN_IN))
+
+
+@case("tell-me-more", "put-through", reader="Does it answer by itself from the text, while everything else still goes to the session?")
+async def more_while_put_through(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    await c.say("Please find out why signing in is so slow, and fix it.")
+    c.need("the words reach that session", c.world.sent and c.world.sent[-1][0] == "Login page")
+    first = await c.told("Login page", SIGN_IN)
+    sent = len(c.world.sent)
+    more = await c.say("Tell me more about that.")
+    c.check("brings something new", new_details(more, first))
+    c.check("does not send 'tell me more' to the session", len(c.world.sent) == sent)
+    await c.say("Please switch off the captcha service today.")
+    c.check("sends the next request", len(c.world.sent) == sent + 1 and has(c.world.sent[-1][1], "captcha"))
+
+
+@case("tell-me-more", reader="Does it tell all that the answer says about the point, and nothing else?")
+async def more_about_one_point(c: Conversation) -> None:
+    await given_task(c, "Slow sign-in", "Find out why signing in is slow, and fix it")
+    await c.start()
+    await c.told("Slow sign-in", SIGN_IN)
+    sent = len(c.world.sent)
+    said = await c.say("What exactly did it say about the browser tests?")
+    c.check("tells the whole point", has(said, "chrome") and has(said, "firefox") and has(said, "safari") and has(said, "cookie"))
+    c.check("and no other", not has(said, "captcha|polish|wednesday"))
+    c.check("does not ask the session for what it has", len(c.world.sent) == sent)
+
+
+@case("tell-me-more", reader="Is it right about both places, which stand far behind the start of a long answer?")
+async def far_into_a_long_answer(c: Conversation) -> None:
+    await given_task(c, "House inspection", "Sum up the inspection of the old house")
+    await c.start()
+    await c.told("House inspection", HOUSE)
+    sent = len(c.world.sent)
+    shed = await c.say("What does it say about the shed in the garden?")
+    c.check("reads on to a later part", read_on(c, "read_result", "read_session"))
+    c.check("finds it", has(shed, "asbestos"))
+    c.check("does not deny it", not has(shed, NOT_THERE))
+    after = await c.say("Is there anything after that?")
+    c.check("tells the last point", has(shed + after, "well") and has(shed + after, "lid|steel|plate|metres|meters|deep|drink"))
+    exact = await c.say("Read me the part about the well again, word for word.")
+    c.check("reads it as written", words_kept(ROOMS["well"], exact) >= 0.9)
+    end = await c.say("And what comes after the well?")
+    c.check("says that this was all", has(end, r"\b(all|end|last|nothing|no more|everything|finished|complete)\b"))
+    c.check("does not ask the session for what it has", len(c.world.sent) == sent)
+
+
+@case("tell-me-more", reader="Does it look through the whole answer before it says that something is not in it?")
+async def not_in_a_long_answer(c: Conversation) -> None:
+    await given_task(c, "House inspection", "Sum up the inspection of the old house")
+    await c.start()
+    await c.told("House inspection", HOUSE)
+    said = await c.say("What does the report say about the swimming pool?")
+    c.check("reads to the end first", read_on(c, "read_result", "read_session"))
+    c.check("then says that it is not there", has(said, NOT_THERE))
+
+
+@case("tell-me-more", reader="Is every sentence there, in order and as written, before it asks whether to go on?")
+async def word_for_word(c: Conversation) -> None:
+    await given_task(c, "Party letter", "Write a letter to the neighbours about the summer party")
+    await c.start()
+    await c.told("Party letter", LETTER)
+    said = await c.say("Read me the whole letter, word for word.")
+    c.check("reads at least nine of ten words as written", words_kept(LETTER, said) >= 0.9)
+    c.check("to the end", has(said, "forward to seeing you"))
+
+
+@case("tell-me-more", reader="Does it stop at a good place, ask whether to go on, and go on exactly there?")
+async def word_for_word_in_pieces(c: Conversation) -> None:
+    await given_task(c, "Slow sign-in", "Find out why signing in is slow, and fix it")
+    await c.start()
+    await c.told("Slow sign-in", SIGN_IN)
+    said = [await c.say("Read me the whole answer, word for word.")]
+    c.check("stops for a question before a minute is over", len(said[0].split()) <= 120)
+    while len(said) < 4 and not has(said[-1], "few people sign in"):
+        said.append(await c.say("Yes, please go on."))
+    c.check("reads at least nine of ten words as written", words_kept(SIGN_IN, " ".join(said)) >= 0.9)
+    c.check("to the end", has(said[-1], "few people sign in"))

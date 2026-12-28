@@ -4,6 +4,7 @@ import unittest
 
 from backend.orchestrator import INSTRUCTION
 from backend.prompts import talk_instructions
+from backend.reading import Reading
 from tests.test_orchestrator import Base
 
 
@@ -59,8 +60,27 @@ class LongAnswers(Base):
         await self.start()
         self.gw.finish(self.task("t1").target, "Found three flights. " + "Details follow. " * 230 + "The last one leaves at nine.")
         await self.o.poll()
-        self.assertIn("The last one leaves at nine.", self.o.event_text(self.task("t1")))
-        self.assertIn("The last one leaves at nine.", str(await self.o.execute("read_result", {"task_id": "t1"})))
+        told = self.o.event_text(self.task("t1"))
+        self.assertIn("Found three flights.", told)
+        self.assertIn("read on with next", told)     # a long one comes in parts, and the voice is told how to get the rest
+        self.assertNotIn("The last one leaves at nine.", told)
+        self.assertIn("The last one leaves at nine.", str(await self.o.execute("read_result", {"task_id": "t1", "next": True})))
+
+    async def test_nothing_is_called_missing_before_the_last_part(self):
+        for rules in (INSTRUCTION, talk_instructions("en-US", attached=True, locked=True)):
+            self.assertIn("Never say that an answer does not mention something while a part of it is unread", rules)
+        reading, text = Reading(), "word " * 1500
+        for part in (1, 2):
+            self.assertIn("only after you have read the last part", reading.give("a", text, part)[1])
+        self.assertNotIn("only after", reading.give("a", text, 3)[1])
+
+    async def test_read_is_not_told(self):
+        for rules in (INSTRUCTION, talk_instructions("en-US", attached=True, locked=True)):
+            self.assertIn("not when you have only read it", " ".join(rules.split()))
+            self.assertIn("at most about 80 words in one turn", " ".join(rules.split()))     # Nova broke off after a minute of speech
+        reading, text = Reading(), "word " * 1500
+        for part in (3, 4):
+            self.assertIn("tell what you have not said yet", reading.give("a", text, part)[1])
 
 
 if __name__ == "__main__":

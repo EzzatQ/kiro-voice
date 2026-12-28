@@ -1,6 +1,7 @@
 import asyncio
 import json
 import unittest
+from unittest import mock
 
 from backend.crew import CrewError
 from backend.slots import list_row, row_detail
@@ -31,7 +32,7 @@ class FakeCrew:
             raise self.read_error
         for row in self.rows:
             if row["key"] == key:
-                return row_detail(row)
+                return row_detail(row) | {"latest_reply": row.get("latest_reply", "")}
         raise CrewError("not there", 404, "slot_not_visible")
 
     async def send_chat(self, key, text):
@@ -117,7 +118,7 @@ class Basics(Case):
     def test_tool_list(self):
         self.assertEqual([t["name"] for t in TOOLS if t["async"]], ["list_sessions", "get_status", "read_latest"])
         self.assertEqual({t["name"]: set(t["parameters"]["properties"]) for t in TOOLS}, {
-            "list_sessions": set(), "get_status": {"session"}, "read_latest": {"session", "max_chars"},
+            "list_sessions": set(), "get_status": {"session"}, "read_latest": {"session", "next", "part"},
             "send_instruction": {"session", "text"}, "relay_user_request": {"message"},
             "cancel_pending": {"pendingId"}, "set_language": {"bcp47"}, "stop_listening": set()})
 
@@ -149,9 +150,11 @@ class Basics(Case):
 
     async def test_result_size(self):
         self.tools()
-        self.crew.rows[0]["last_message"] = "語" * 3000
-        self.assertEqual(await self.run_tool("read_latest", max_chars=3000), {"error": "result_too_large"})
-        self.assertIn("title", await self.run_tool("read_latest"))
+        for sign in "語", "\n", "🙂":     # one part fits, whatever the script
+            self.crew.rows[0]["last_message"] = self.crew.rows[0]["latest_reply"] = "a" + sign * 9000 + "b"
+            self.assertIn("last_assistant", await self.run_tool("read_latest"))
+        with mock.patch("backend.talk_tools.MAX_RESULT", 100):
+            self.assertEqual(await self.run_tool("read_latest"), {"error": "result_too_large"})
 
     async def test_language(self):
         self.tools()
@@ -267,11 +270,26 @@ class Finding(Case):
 
     async def test_read_length(self):
         self.tools()
-        self.crew.rows[0]["last_message"] = "x" * 4000
-        for given, got in ((None, 1500), ("9", 1500), (True, 1500), (10, 10), (10.0, 10), (0, 1), (-5, 1), (9999, 3000)):
-            text = (await self.run_tool("read_latest", max_chars=given))["last_assistant"]
-            self.assertEqual(text.count("x"), got)
-        self.assertEqual((await self.run_tool("get_status"))["last_assistant"].count("x"), 1500)
+        answer = "\n\n".join(f"Cause {i}: " + "word " * 300 for i in range(8))
+        self.crew.rows[0]["last_message"] = self.crew.rows[0]["latest_reply"] = answer
+        first = await self.run_tool("read_latest")
+        self.assertIn("part 1 of 4", first["note"])
+        heard = [first] + [await self.run_tool("read_latest", part=n) for n in (2, 3.0)] + [await self.run_tool("read_latest", next=True)]
+        for i in range(8):
+            self.assertEqual(sum(f"Cause {i}:" in x["last_assistant"] for x in heard), 1)
+        self.assertNotIn("last_assistant", await self.run_tool("read_latest", part=5))
+        self.assertEqual((await self.run_tool("get_status"))["last_assistant"].count("Cause"), 1)
+
+    async def test_only_the_start_of_a_reply(self):
+        self.tools()
+        self.crew.rows[0]["last_message"] = "I looked at the three causes and…"
+        self.assertIn("offer to ask", (await self.run_tool("read_latest"))["note"])
+        self.crew.rows[0]["latest_reply"] = "An older answer. " * 500
+        out = await self.run_tool("read_latest", part=2)
+        self.assertIn("three causes", out["last_assistant"])
+        self.assertIn("offer to ask", out["note"])
+        self.crew.rows[0].update(last_message="Done.", latest_reply="")
+        self.assertNotIn("note", await self.run_tool("read_latest"))
 
 
 class Instruction(Case):
