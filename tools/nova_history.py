@@ -36,7 +36,7 @@ PROMPT = ("You are a voice assistant for a software developer. Answer questions 
           "If you do not know something, say so.")
 FACTS = (("start", "The code name of the release is Bluebird.", "What is the code name of the release?", r"blue ?bird"),
          ("middle", "The office plant is called Walter.", "What is the office plant called?", r"walter"),
-         ("end", "The new server listens on port 4817.", "Which port does the new server listen on?", r"4817|48 17|4 8 1 7|forty[- ]eight seventeen|four eight one seven"))
+         ("end", "The new server listens on port 4817.", "Which port does the new server listen on?", r"4817|48 17|4 8 1 7|forty[- ]eight seventeen|four thousand,? eight hundred (and )?seventeen|four eight one seven"))
 TALK = ("The parser fails when a date has no time zone, so I added a default and a test for it.",
         "I moved the retry loop out of the client. It waits one, two and then four seconds before it gives up.",
         "Three tests are slow because each one starts its own database. Sharing one saves about forty seconds.",
