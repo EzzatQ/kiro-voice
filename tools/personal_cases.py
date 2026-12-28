@@ -1,7 +1,7 @@
 """Does a model find the personal details in a debug log? Texts with invented details, and what must and must not go.
 
     python3 tools/personal_cases.py            the request to give to a model, for example in a chat of Kiro Crew
-    python3 tools/personal_cases.py --long     the same details spread through a text as long as a real part of a log
+    python3 tools/personal_cases.py --long     the same details spread through a longer text, about 20,000 characters
     python3 tools/personal_cases.py answer.txt what it missed and what it took too much of; ends with 1 when it failed
 
 The request is the one the app sends. It costs one message of the model that is asked.
