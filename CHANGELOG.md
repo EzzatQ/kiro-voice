@@ -23,6 +23,9 @@
 - The voice is told to say what a task wants when it waits for your approval, not only that it waits.
 - The voice is told not to start work for a plain remark, not to call something saved that was not, and to put a card on your screen before it says so.
 - Asked for a story, the voice is told to tell one.
+- A question for one of your Bots goes to that Bot. The voice could start an ordinary session and still say that it had asked the Bot.
+- The voice is told the dates of the coming days: it could give a task the wrong date for "tomorrow".
+- Asked how your sessions stand, the voice is told to begin with the one that waits for you.
 - A spoken "yes" to an approval is no longer sent to the session: the voice says that you must tap the card.
 
 ## [0.1.0] - 2026-12-27

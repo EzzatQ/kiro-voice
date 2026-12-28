@@ -136,6 +136,8 @@ class WholeCallTests(call_fakes.CallCase):
         said = self.link.setup.instructions("en-US")
         self.assertIn("always speak en-US", said)
         self.assertIn("Thursday, 24 December 2026, at 18:31 where the owner is", said)
+        self.assertIn("Tomorrow is Friday, 25 December 2026, and the days after it are Saturday, 26 December 2026,", said)
+        self.assertIn("Wednesday, 30 December 2026. Yesterday was Wednesday, 23 December 2026.", said)
         for odd in ("../../etc/passwd", "No/Such", 7):
             await self.call.stop("stopped")
             await self.open(timeZone=odd)

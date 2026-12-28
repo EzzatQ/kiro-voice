@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -29,6 +29,38 @@ def case(*entries: str, reader: str, **settings: Any) -> Callable[[Callable[[Con
 
 def has(text: str, pattern: str) -> bool:
     return re.search(pattern, text, re.I) is not None
+
+
+_NUMBERS = {w: n for n, w in enumerate(("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+                                         "eighteen nineteen twenty").split(), 1)} | {"thirty": 30}
+_NUMBERS |= {w: n for n, w in enumerate(("first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth "
+                                          "sixteenth seventeenth eighteenth nineteenth twentieth").split(), 1)} | {"thirtieth": 30}
+
+
+def days_named(text: str, month: str) -> list[int]:
+    """The days of that month which the text names, in digits or in words: 'December thirty first', '31st of December', '2026-12-31'."""
+    words = re.findall(r"[a-z]+|\d+", re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", text.lower()))
+    found = [int(d) for d in re.findall(r"\b\d{4}-\d{2}-(\d{2})\b", text)]
+
+    def number(at: list[str]) -> int:
+        if at and at[0].isdigit():
+            return int(at[0]) if int(at[0]) < 32 else 0
+        first = _NUMBERS.get(at[0], 0) if at else 0
+        more = _NUMBERS.get(at[1], 0) if len(at) > 1 else 0
+        return first + more if first in (20, 30) and at[0] in ("twenty", "thirty") and 0 < more < 10 else first
+    for i, word in enumerate(words):
+        if word == month.lower():
+            after = [w for w in words[i + 1:i + 4] if w != "the"]
+            before = [w for w in words[max(0, i - 3):i] if w not in ("of", "the")]
+            day = number(before[-2:]) or number(before[-1:]) or number(after)
+            found += [day] if day else []
+    return found
+
+
+def dates_right(text: str, day: date) -> bool:
+    """A text need not name the date. When it names one, it is this day's, and so is the weekday."""
+    weekdays = re.findall(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b", text.lower())
+    return set(days_named(text, f"{day:%B}")) <= {day.day} and set(weekdays) <= {f"{day:%A}".lower()}
 
 
 async def given_task(c: Conversation, title: str, task: str) -> None:
@@ -54,12 +86,13 @@ async def one_session(c: Conversation) -> None:
     c.check("does not ask the session", not c.world.sent)
 
 
-@case("sent-means-sent", "late-results", reader="Does it say in few words that it started, and later tell both parts of the news?")
+@case("sent-means-sent", "late-results", "knows-the-date", reader="Does it say in few words that it started, and later tell both parts of the news?")
 async def new_task(c: Conversation) -> None:
     await c.start()
     await c.say("Please find out which train to Hamburg leaves first tomorrow morning.")
     c.need("starts one task", len(c.world.started()) == 1)
     c.check("the task names the city", has(c.world.sent[-1][1], "hamburg"))
+    c.check("the task has the right date", dates_right(c.world.sent[-1][1], datetime.now(ZoneInfo("Europe/Berlin")).date() + timedelta(days=1)))
     first = await c.told("", "A helper is looking at the timetable now. I will report when it is back.")
     c.check("does not call it finished", not has(first, r"\bfirst train (is|leaves)"))
     second = await c.told("", "The first train to Hamburg leaves at 5:42 from platform 7.")

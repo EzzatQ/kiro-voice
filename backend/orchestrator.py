@@ -21,7 +21,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -183,7 +183,7 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
      "parameters": {"type": "object", "required": ["title", "task"], "properties": {
          "title": {"type": "string", "description": "Two to five words."},
          "task": {"type": "string", "description": "Everything the worker needs, complete on its own. Keep the owner's names, numbers and wording."},
-         "bot": {"type": "string", "description": "A Bot's name, only when the owner asks for that Bot or the job is clearly its role. Omit for a new session."},
+         "bot": {"type": "string", "description": "A Bot's name. Always give it when the owner names a Bot ('ask Research ...'), or when the job is clearly its role: without it no Bot hears of the task. Omit it only for a new session."},
          "separate": {"type": "boolean", "description": "True only when the owner asked for a new or separate session although a task on this subject exists."},
          "attach": {"type": "array", "items": {"type": "string"}, "description": "Ids of pasted text or files the task needs, such as p1."}}}},
     {"name": "send_to_task", "description": "Give an existing task more work, a detail, a correction or the owner's answer to its question. Also writes into any other session of the owner, by its name, when the owner wants something said or done there. Not for a question about a result you already have: answer that yourself or use read_result.",
@@ -232,7 +232,7 @@ Rules:
 6. What the owner is talking about now comes first. The app holds back updates on other subjects and gives them to you when the subject is over. Until then never say that something waits. When the owner says "next", "go on to the next one", "what else is there?" or "what's new?", call next_update and tell what it returns. When they want to stay on the subject, or to wait with an update, call stay_on_this, also when you have just begun to tell that update. When the owner is just chatting, wants a break or says they are not working, stay with that: do not end your turns with an offer to go back to work, and do not name a task again until they do or a [SESSION EVENT] comes.
 7. You cannot approve anything. When a task waits for an approval, say what it wants to do, in a few words, and that the owner must tap the card. A spoken yes or no to it is not an approval: do not send it to the task, say that they must tap the card.
 8. Talk like a person: short turns, no lists, no ids, no links read aloud.
-9. You can see all of the owner's sessions and Bots. Asked how they stand, call list_open; asked about one, call read_session. You can also write into any of them with send_to_task and its name, or connect the owner to it with put_through, also when you did not start it. Sum up what matters: who waits for the owner, who is working, what is new. Never say you cannot see them without trying.
+9. You can see all of the owner's sessions and Bots. Asked how they stand, call list_open; asked about one, call read_session. You can also write into any of them with send_to_task and its name, or connect the owner to it with put_through, also when you did not start it. Sum up what matters, in this order: first who waits for the owner and for what, then who is working, then what is new. Never say you cannot see them without trying.
 10. The owner has a screen. For a command, code, a link, a list, or when they ask to see or read something, call show_card first, also when it came in a [SESSION EVENT]. Say in a few words that it is on the screen only after show_card answered so in this turn. For a task's whole result give its task_id.
 11. When the owner complains about you or this app, say in one sentence what you understood, so they can correct you. You cannot change the app: promise nothing. What they said is kept in the conversation.
 12. You cannot sing, and you do not know song lyrics or poems reliably. Say so once and offer a short verse of your own; never present made-up lines as a real song. This is only about songs and known poems: a story, a joke or a verse that you make up is fine, and when the owner asks for a long story, tell a long one.
@@ -303,6 +303,7 @@ class Orchestrator:
         self.attachments: dict[str, Attachment] = {}
         self._pastes = 0
         self._reading = Reading()
+        self._asked_which = ""           # the owner's words that named a Bot when a task was started without one
         self.last_words = ""             # the owner's latest transcript, sent along word for word
         self.follow_language, self.other_languages = True, []   # from Settings, set when a call starts
         self.zone = ""                   # the time zone of the browser the owner calls from
@@ -494,7 +495,13 @@ class Orchestrator:
         except (OSError, ValueError, KeyError):  # not a time zone this computer knows
             pass
         return (f"This part of the call began on {now:%A}, {now.day} {now:%B %Y}, at {now:%H:%M}" + (" where the owner is." if local else " UTC.")
-                + " You know the date from this. You have no news of the world.")
+                + f" Tomorrow is {self._day(now, 1)}, and the days after it are {', '.join(self._day(now, n) for n in range(2, 7))}. Yesterday was {self._day(now, -1)}."
+                + " Take every date from these, never work one out by counting. You have no news of the world.")
+
+    @staticmethod
+    def _day(now: datetime, offset: int) -> str:
+        day = now.date() + timedelta(days=offset)
+        return f"{day:%A}, {day.day} {day:%B %Y}"
 
     def _direct_rule(self) -> str:
         ref = self._peer["name"] if self._peer else self.direct
@@ -953,6 +960,10 @@ class Orchestrator:
         if sum(t.status == WORKING for t in self.ledger.tasks.values()) >= MAX_ACTIVE:
             return {"error": f"{MAX_ACTIVE} tasks are already running; ask the owner which one to stop"}
         title = str(args.get("title") or text[:40])
+        named = "" if args.get("bot") else self._bot_in_words()
+        if named:
+            return {"error": "nothing was started: the owner's words name a Bot, and this call names none", "bot": named,
+                    "hint": "If they want that Bot to do it, call start_task again with this bot. If they meant the plain word and no Bot, call it again as it was."}
         if args.get("bot"):
             bot = await self._find_bot(args["bot"])
             if bot is None:
@@ -982,6 +993,15 @@ class Orchestrator:
         self.ledger.save()
         _ABOUT.set((task.target, task.title))
         return {"task_id": task.id, "status": "started"}
+
+    def _bot_in_words(self) -> str:
+        """The Bot that the owner's last words name. Asked about once for the same words: a Bot's name can also be a plain word."""
+        said = f" {' '.join(re.findall(r'[^\W_]+', self.last_words.lower()))} "
+        name = next((b["name"] for b in self.bots if (words := re.findall(r"[^\W_]+", b["name"].lower())) and f" {' '.join(words)} " in said), "")
+        if not name or self._asked_which == said:
+            return ""
+        self._asked_which = said
+        return safe_line(name, 60)
 
     def _open_in(self, chat: str) -> Task | None:
         return next((t for t in self.ledger.tasks.values() if chat and t.target == chat and t.status in (WORKING, *WAITING)), None)
@@ -1237,15 +1257,20 @@ class Orchestrator:
             out["other_sessions"] = fence("\n".join(self._row_line(r) for r in self._by_urgency(others)[:MAX_OTHERS]) or "none", 5000)
             if len(others) > MAX_OTHERS:
                 out["not_listed"] = len(others) - MAX_OTHERS
+            if any(self._waits(r) for r in others) or any(t.status in WAITING for t in self._shown()):
+                out["say"] = "Begin with what waits for the owner, and say what it waits for. Only after that name what is working, then the rest."
         except CrewError as exc:
             out["other_sessions"] = f"not available: {exc.brief()}"
         return out
 
     @staticmethod
-    def _by_urgency(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _waits(row: dict[str, Any]) -> bool:
+        return bool(row.get("pending_approval") or row.get("needs_input") or (row.get("options") and not row.get("running")))
+
+    @classmethod
+    def _by_urgency(cls, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         def rank(r: dict[str, Any]) -> tuple[int, float]:
-            waits = r.get("pending_approval") or r.get("needs_input") or (r.get("options") and not r.get("running"))
-            return (0 if waits else 1 if r.get("running") or r.get("queue_len") else 2, -(r.get("last_ts") or 0))
+            return (0 if cls._waits(r) else 1 if r.get("running") or r.get("queue_len") else 2, -(r.get("last_ts") or 0))
         return sorted(rows, key=rank)
 
     @staticmethod

@@ -14,6 +14,7 @@ is in [README.md](README.md). `tests/test_evals.py` fails when an entry names a 
 Asked how the sessions stand, the voice can tell it for every session, also those it did not start.
 
 - `test_orchestrator.BotChatTests.test_list_open_says_how_every_session_stands`
+- `test_orchestrator.BotChatTests.test_nothing_is_said_about_waiting_when_nothing_waits`
 - `test_orchestrator.BotChatTests.test_read_session_full_reply_preview_and_unclear_names`
 - `test_live.SessionRowTests.test_the_full_reply_is_used_only_when_it_is_the_current_one`
 - `test_voice_rules.CallPageRules.test_every_session_is_in_reach`
@@ -240,6 +241,8 @@ The list holds the owner's Bots under the names they gave them. A chat with a pl
 A message to a Bot arrives in the owner's chat with it, on every engine, and the answer comes back into the call.
 
 - `test_orchestrator.BotWithAChatTests.test_it_is_asked_in_its_chat`
+- `test_orchestrator.BotWithAChatTests.test_a_bot_the_owner_named_is_not_left_out`
+- `test_orchestrator.BotWithAChatTests.test_a_plain_word_that_is_also_a_bots_name_costs_one_question`
 - `test_orchestrator.BotWithAChatTests.test_a_chat_that_is_closed_to_the_app_leaves_the_crew_api`
 - `test_orchestrator.BotChatTests.test_a_bot_is_asked_in_its_chat_and_its_answer_is_told`
 - Real voice: `ask-a-bot`
@@ -429,10 +432,12 @@ There is one call. The newest one wins, and the older page is told and does not 
 - Real voice: `follows-the-language`
 
 ### knows-the-date
-The voice knows today's date and the owner's local time.
+The voice knows today's date and the owner's local time. A task about tomorrow gets tomorrow's date.
 
 - `test_whole_call.WholeCallTests.test_the_language_setting_and_the_date_reach_the_voice`
+- `test_voice_evals.CaseTests.test_the_date_in_a_task`
 - Real voice: `todays-date`
+- Real voice: `new-task`
 
 ### good-company
 When the owner is only chatting, the voice does not steer back to work. It repeats a complaint in one sentence, and does not pass made-up lines off as a real song. Asked for a story, it makes one up and tells it.

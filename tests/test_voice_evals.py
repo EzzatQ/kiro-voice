@@ -7,13 +7,14 @@ import unittest
 import wave
 from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
 from backend import call_reminders, reading
 from backend.providers import link as links
 from backend.settings import Settings
-from tools import evals, voice_evals
+from tools import evals, voice_cases, voice_evals
 from tools.voice_cases import CASES, HOUSE, LETTER, ROOMS, SIGN_IN, new_details
 
 LOUD = b"\xb8\x0b\x48\xf4" * 800        # 100 ms
@@ -350,6 +351,16 @@ class SpeechTests(unittest.TestCase):
 
 
 class CaseTests(unittest.TestCase):
+    def test_the_date_in_a_task(self):
+        day = date(2026, 12, 30)
+        for text in ("tomorrow, Wednesday, December thirtieth, twenty twenty six", "on Wednesday, 30 December 2026", "2026-12-30", "December 30th", "the thirtieth of December",
+                     "December thirty, twenty twenty six", "tomorrow morning"):
+            self.assertTrue(voice_cases.dates_right(text, day), text)
+        for text in ("Wednesday, December thirty first, twenty twenty six", "31 December 2026", "2026-12-31", "the thirty first of December", "on Thursday"):
+            self.assertFalse(voice_cases.dates_right(text, day), text)
+        self.assertTrue(voice_cases.dates_right("December thirty first, twenty twenty six", date(2026, 12, 31)))
+        self.assertTrue(voice_cases.dates_right("December twenty, twenty twenty six", date(2026, 12, 20)))
+
     def test_the_list_and_the_cases_name_each_other(self):
         entries = {e.name: set(e.voice) for e in evals.read(evals.LIST.read_text(encoding="utf-8"))}
         cases = {(entry, case.name) for case in CASES for entry in case.entries}

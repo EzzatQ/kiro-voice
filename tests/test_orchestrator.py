@@ -590,6 +590,22 @@ class BotWithAChatTests(Base):
         self.assertEqual(self.news, [("t1", "done")])
         self.assertEqual(self.o.tool_target("send_to_task", {"task_id": "t1"}, {}), "Research")
 
+    async def test_a_bot_the_owner_named_is_not_left_out(self):
+        await self.call()
+        self.o.last_words = "Ask Research how high the Eiffel Tower is."
+        out = await self.start("Tower", "How high is it?")
+        self.assertEqual((out["bot"], self.gw.sent, "never say" in out["note"].lower()), ("Research", [], True))
+        self.assertEqual((await self.start("Tower", "How high is it?", bot=out["bot"]))["status"], "started")
+        self.assertEqual([k for k, _ in self.gw.sent], [self.KEY])
+
+    async def test_a_plain_word_that_is_also_a_bots_name_costs_one_question(self):
+        await self.call()
+        self.o.last_words = "Please research the train times."
+        self.assertIn("error", await self.start("Trains", "Find the train times"))
+        self.assertEqual((await self.start("Trains", "Find the train times"))["status"], "started")
+        self.o.last_words = "The researcher needs a hotel."
+        self.assertEqual((await self.start("Hotel", "Find a hotel"))["status"], "started", "only the whole name counts")
+
     async def test_a_connected_bot_goes_on_in_one_task(self):
         await self.call()
         await self.o.execute("put_through", {"target": "Research"})
@@ -952,9 +968,14 @@ class BotChatTests(Base):
     async def test_list_open_says_how_every_session_stands(self):
         self.other.update(needs_input=True, last_message="Main or release?", last_role="assistant", last_ts=self.now[0] - 7300)
         self.row.update(running=True, last_message="Review it", last_role="user")
-        lines = (await self.o.execute("list_open", {}))["other_sessions"].split("\n")
+        out = await self.o.execute("list_open", {})
+        self.assertIn("Begin with what waits for the owner", out["say"])
+        lines = out["other_sessions"].split("\n")
         self.assertEqual(lines[1:3], ["Login test | asked the owner a question | 2 hours ago | last words: Main or release?",
                                       "Bot Code Reviewer | working | the owner said: Review it"])
+
+    async def test_nothing_is_said_about_waiting_when_nothing_waits(self):
+        self.assertNotIn("say", await self.o.execute("list_open", {}))
 
     async def test_read_session_full_reply_preview_and_unclear_names(self):
         read = lambda name: self.o.execute("read_session", {"name": name})
