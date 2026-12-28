@@ -29,7 +29,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Protocol
 
-from .link import Call, Cut, Ended, Event, Fault, Leaving, Link, Setup, Sound, TurnDone, Used, Words
+from .link import Call, Cut, Ended, Event, Fault, Leaving, Link, Setup, Sound, Trace, TurnDone, Used, Words
 
 log = logging.getLogger("kiro-voice")
 
@@ -175,8 +175,9 @@ def trim_history(lines: list[tuple[str, str]]) -> list[tuple[str, str]]:
 class _Conn:
     """One 8-minute connection."""
 
-    def __init__(self, stream: NovaStream, now: float) -> None:
+    def __init__(self, stream: NovaStream, now: float, trace: Trace, number: int) -> None:
         self.stream = stream
+        self.trace, self.number = trace, number
         self.prompt = str(uuid.uuid4())
         self.audio = str(uuid.uuid4())
         self.opened = now
@@ -187,8 +188,16 @@ class _Conn:
 
     async def send(self, *events: dict[str, Any]) -> None:
         async with self.lock:  # a three-part block must not interleave with another one
-            for event in events:
-                await self.stream.send(event)
+            failed = "stopped"
+            try:
+                for event in events:
+                    await self.stream.send(event)
+                failed = ""
+            except Exception as exc:
+                failed = type(exc).__name__
+                raise
+            finally:
+                self.trace.sent(self.number, *events, failed=failed)
 
 
 class NovaLink(Link):
@@ -221,8 +230,12 @@ class NovaLink(Link):
     # -- connection ----------------------------------------------------------------------
     async def open(self) -> None:
         self._conn = await self._begin()
+        self._in_use(self._conn)
         self._last_audio = self._clock()
         self._keeper = asyncio.create_task(self._keep())
+
+    def _in_use(self, conn: _Conn) -> None:
+        self._setup.trace.connection(conn.number, "ready")
 
     async def _begin(self) -> _Conn:
         """A connection Nova has accepted. If its content filter refuses the opening text, try again with less of it."""
@@ -242,7 +255,13 @@ class NovaLink(Link):
         return conn
 
     async def _open_with(self, with_data: bool, with_history: bool) -> _Conn:
-        conn = _Conn(await self._open_stream(), self._clock())
+        trace = self._setup.trace
+        number = trace.opening()
+        try:
+            conn = _Conn(await self._open_stream(), self._clock(), trace, number)
+        except Exception as exc:
+            trace.connection(number, "refused", f"{type(exc).__name__}: {str(exc)[:200]}")
+            raise
         try:
             await conn.send(
                 {"sessionStart": {"inferenceConfiguration": {"maxTokens": 2048, "topP": 0.9, "temperature": 0.7},
@@ -263,11 +282,14 @@ class NovaLink(Link):
                 "audioInputConfiguration": {"mediaType": "audio/lpcm", "sampleRateHertz": MIC_RATE,
                                             "sampleSizeBits": 16, "channelCount": 1, "audioType": "SPEECH",
                                             "encoding": "base64"}}})
-        except BaseException:
+        except BaseException as exc:
+            trace.connection(number, "refused", f"{type(exc).__name__}: {str(exc)[:200]}")
             await conn.stream.close()
             raise
         conn.reader = asyncio.create_task(self._read(conn))
         await asyncio.wait({conn.reader}, timeout=VERDICT_SECONDS)
+        if conn.error:
+            trace.connection(number, "refused", conn.error)
         return conn
 
     async def _text(self, conn: _Conn, role: str, text: str, *, interactive: bool) -> None:
@@ -289,6 +311,7 @@ class NovaLink(Link):
             for pcm in self._held:
                 await self._audio(fresh, pcm)
             self._conn = fresh
+            self._in_use(fresh)
             self.renewals += 1
             self._answering = False
         finally:
@@ -314,6 +337,7 @@ class NovaLink(Link):
             {"contentEnd": {"promptName": conn.prompt, "contentName": conn.audio}},
             {"promptEnd": {"promptName": conn.prompt}}, {"sessionEnd": {}}))
         await _bounded(conn.stream.close())
+        self._setup.trace.connection(conn.number, "closed")
 
     async def close(self) -> None:
         if self._closed:
@@ -417,6 +441,8 @@ class NovaLink(Link):
         except Exception as exc:
             error = f"{type(exc).__name__}: {str(exc)[:200]}"
         conn.error = error or "the connection closed"
+        if conn is self._conn:
+            self._setup.trace.connection(conn.number, "closed", conn.error)
         if conn is self._conn and not self._closed and not self._renewing:
             if error:
                 self._events.put_nowait(Fault(f"Nova connection ended: {error}"))

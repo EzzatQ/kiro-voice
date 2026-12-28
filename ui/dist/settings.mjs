@@ -1,18 +1,18 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.1'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.1'
-import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.1'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.1'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.1'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.1'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.1'
-import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.1'
-import { ago } from './board.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.5'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.5'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.5'
+import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.5'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.5'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.5'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.5'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.5'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.5'
+import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.5'
+import { ago } from './board.mjs?v=0.1.0+dev.20261228.5'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.5'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.5'
 
 export { KeyField }
 const h = React.createElement
@@ -171,7 +171,9 @@ function Session({ c, id, saver }) {
     h(Switch, { id: id('improve'), label: 'Improve my prompts', help: 'A text model turns your spoken words into a clear request. It sees only what you said. When this is off, your words are sent as you spoke them.', on: c.improvePrompts !== false, onChange: (improvePrompts) => saver.set({ improvePrompts }) }))
 }
 
-const Help = ({ api, settings }) => h(React.Fragment, null, h(Checks, { api, settings }), h(Report, { api }),
+const Help = ({ api, settings, c, id, saver, openDebug }) => h(React.Fragment, null, h(Checks, { api, settings }), h(Report, { api }),
+  h(Switch, { id: id('debug'), label: 'Debug mode', help: 'Keeps a log of each call: what the voice was sent, what it did, and what was said. It starts with the next call. The logs stay on the computer that runs Kiro Crew until you delete them.', on: !!c.debugMode, onChange: (debugMode) => saver.set({ debugMode }) }),
+  h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b', onClick: openDebug }, 'Open debug logs')),
   h('p', { className: 'kv-help' }, `Kiro Voice ${VERSION} (${BUILD}). The voices come from Amazon, Google, xAI and OpenAI.`))
 
 const BODY = { service: Service, sound: Sound, language: Language, knows: Knows, limits: Limits, session: Session, help: Help }
@@ -222,7 +224,7 @@ function useSections(at) {
   return { nav, current, go, column: { ref: col, onScroll, onWheel: release, onTouchMove: release, onKeyDown: release, onPointerDown: (e) => { if (e.target === e.currentTarget) release() } } }
 }
 
-export function Settings({ api, settings, reload, at }) {
+export function Settings({ api, settings, reload, at, openDebug }) {
   const uid = useId().replace(/:/g, '')
   const id = (n) => `kv-${uid}-${n}`
   const saver = useSaver(api, reload)
@@ -233,7 +235,7 @@ export function Settings({ api, settings, reload, at }) {
       h('button', { key: s, type: 'button', 'aria-current': s === current ? 'true' : undefined, onClick: () => go(s, true) }, title))),
     h('div', { className: 'kv-set-col', ...column }, h('div', { className: 'kv-set-in' }, SECTIONS.map(([s, title]) =>
       h('section', { key: s, 'data-section': s, 'aria-labelledby': id(`h-${s}`) }, h('h2', { id: id(`h-${s}`), className: 'big', tabIndex: -1 }, title),
-        h('div', { className: 'kv-card' }, h(BODY[s], { api, settings, c, id, saver, reload })))))),
+        h('div', { className: 'kv-card' }, h(BODY[s], { api, settings, c, id, saver, reload, openDebug })))))),
     h('div', { className: 'kv-say' }, h('div', { role: 'status', className: saver.say ? 'on' : '' }, saver.say),
       saver.err && h('div', { role: 'alert', className: 'on kv-err' }, h('span', null, `Not saved. ${saver.err}`), h('button', { type: 'button', className: 'kv-b text', onClick: saver.clear }, 'Close'))))
 }

@@ -209,7 +209,7 @@ class Admission(WebCase):
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.SIGNED}, SIGNED_ONLY)
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.OPEN}, {("GET", "/health")})
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.TICKET}, {("GET", "/ws")})
-        self.assertEqual(len(self.api), 23)
+        self.assertEqual(len(self.api), 27)
         self.assertTrue(all(path.startswith("/api/") for _, path in self.api))
 
     async def test_no_signature(self):

@@ -79,7 +79,7 @@ class Config(Case):
             "followSpokenLanguage": True, "soundCues": True, "greeting": True, "improvePrompts": True,
             "confirmBeforeSending": False, "allowOtherSessions": False, "audioOutput": "headset", "voice": "",
             "voiceName": {"nova": "", "gemini": "", "grok": "", "openai": ""}, "outputDeviceId": "",
-            "idleMinutes": 3, "dailyCapMinutes": 60})
+            "idleMinutes": 3, "dailyCapMinutes": 60, "debugMode": False})
         self.s.get_config()["transcriptionLanguages"].append("x")
         self.s.get_config()["voiceName"]["nova"] = "x"
         self.assertEqual(self.s.get_config()["transcriptionLanguages"], [])

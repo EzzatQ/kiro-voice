@@ -38,6 +38,9 @@ class GeminiLink(SocketLink):
     def can_rest(self) -> bool:
         return bool(self._handle)
 
+    def _resumes(self) -> bool:
+        return bool(self._handle)
+
     def _url(self) -> str:
         return URL
 

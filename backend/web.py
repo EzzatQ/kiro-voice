@@ -34,6 +34,7 @@ from .pipe import ID_LENGTH, Pipe, read_frames
 from .privacy import Scrubber, outbound, saved_secrets
 from .settings import APP_NAME, Settings, SettingsError
 from .slots import slot_key
+from .trace import Recorder
 
 log = logging.getLogger("kiro-voice")
 
@@ -74,6 +75,8 @@ class Services:
         self.crew = crew or Crew(base=self.gateway_origin, app_name=APP_NAME, secret=self.secret,
                                  transport=self.transport)
         self.scrubber = scrubber or Scrubber(saved_secrets(self.settings.all_keys))
+        self.recorder = Recorder(self.settings, self.scrubber)
+        self.crew.on_sent = self.recorder.to_session
         self.make_link = make_link or _make_link
         self.make_call = make_call or _make_call
         self.aws_account = aws_account or aws.account_of
@@ -286,7 +289,7 @@ class Calls:
         s = self._services
         try:
             call = s.make_call(page=page, settings=s.settings, crew=s.crew, make_link=s.make_link, desk=s.desk,
-                               aws_account=s.aws_account)
+                               aws_account=s.aws_account, record=s.recorder.begin)
         except Exception as exc:
             log.error("call: could not be made: %s", _where(exc))
             await page.close(FAILED)
@@ -499,11 +502,13 @@ async def get_settings(request: web.Request) -> dict[str, Any]:
 
 @route("PUT", "/api/settings", Check.OWNER)
 async def put_settings(request: web.Request) -> dict[str, Any]:
-    settings = request.app[SERVICES].settings
+    s = request.app[SERVICES]
+    settings = s.settings
     try:
         settings.update_config(_object(request))
     except SettingsError as exc:
         raise Refused(400, "invalid_setting", str(exc)) from None
+    s.recorder.settings_changed()
     return _view(settings)
 
 
@@ -712,6 +717,42 @@ async def client_log(request: web.Request) -> Any:
 async def diagnostics(request: web.Request) -> dict[str, Any]:
     s = request.app[SERVICES]
     return await asyncio.to_thread(support.report, s.settings, s.scrubber)
+
+
+# Debug mode: the logs of calls
+
+@route("GET", "/api/debug", Check.OWNER)
+async def debug_logs(request: web.Request) -> dict[str, Any]:
+    recorder = request.app[SERVICES].recorder
+    return {"on": recorder.on, "logs": await asyncio.to_thread(recorder.list)}
+
+
+@route("DELETE", "/api/debug", Check.OWNER)
+async def delete_debug_logs(request: web.Request) -> dict[str, Any]:
+    recorder = request.app[SERVICES].recorder
+    await asyncio.to_thread(recorder.delete_all)
+    return {"on": recorder.on, "logs": await asyncio.to_thread(recorder.list)}
+
+
+@route("GET", "/api/debug/{log}", Check.OWNER)
+async def debug_log(request: web.Request) -> dict[str, Any]:
+    """The events from byte `start` on. With `share=1`, private details are taken out as in a bug report."""
+    start = request.query.get("start", "")
+    try:
+        return await asyncio.to_thread(request.app[SERVICES].recorder.read, request.match_info["log"],
+                                       int(start) if start.isascii() and start.isdigit() else 0,
+                                       share=request.query.get("share") == "1")
+    except (KeyError, FileNotFoundError):
+        raise Refused(404, "no_log", "This log was deleted.") from None
+
+
+@route("DELETE", "/api/debug/{log}", Check.OWNER)
+async def delete_debug_log(request: web.Request) -> dict[str, Any]:
+    try:
+        await asyncio.to_thread(request.app[SERVICES].recorder.delete, request.match_info["log"])
+    except KeyError:
+        raise Refused(404, "no_log", "This log was deleted.") from None
+    return {"ok": True}
 
 
 # Calls

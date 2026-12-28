@@ -32,6 +32,9 @@ class GrokLink(ContinuingLink):
     def can_rest(self) -> bool:
         return bool(self._conversation)
 
+    def _resumes(self) -> bool:
+        return bool(self._conversation)
+
     def _url(self) -> str:
         url = URL + quote(MODEL, safe="")
         return f"{url}&conversation_id={quote(self._conversation, safe='')}" if self._conversation else url

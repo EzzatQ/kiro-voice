@@ -26,7 +26,7 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     keys: Object.fromEntries(VENDORS.map((v) => [v, saved(v === 'gemini' && keys !== 'none' ? 'wxyz' : '')])),
     config: {
       provider, language: 'en-US', transcriptionLanguages: ['ar', 'fr'], followSpokenLanguage: false, audioOutput: 'headset', outputDeviceId: '', voiceName: {}, soundCues: true, greeting: true,
-      idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '',
+      idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '', debugMode: false,
     },
     call: {},
   }
@@ -37,6 +37,17 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
   const ready = () => call().ready ?? (state.config.provider === 'test' || (state.config.provider === 'nova' ? !!state.config.awsAccount : !!(state.keys[state.config.provider] || {}).set))
   const board = () => { const { tasks = [], bots = [], board: more = {} } = call(); return { tasks, bots, direct: '', ...more } }
   const briefing = () => ({ text: '', at: 0, receiving: true, ...call().briefing, prompt: PROMPT, chat: { slotKey: CHAT, agent: 'kirocrew', title: 'Briefing for Kiro Voice' } })
+
+  const debug = () => (call().debug ||= { logs: [], events: [] })
+  // A page of a log: here `start` counts events, there bytes.
+  const debugLog = (method, id, query) => {
+    const log = debug().logs.find((x) => x.id === id)
+    if (!log) throw refusal(404, 'This log was deleted.', 'no_log')
+    if (method === 'DELETE') { debug().logs = debug().logs.filter((x) => x !== log); return { ok: true } }
+    const start = Number(query.get('start'))
+    const events = debug().events.slice(start, start + 20)
+    return { events, next: start + events.length, more: start + 20 < debug().events.length, live: log.live }
+  }
 
   const answers = {
     'GET /settings': () => ({ ready: ready(), config: state.config, keys: state.keys, minutesToday: 4.5 }),
@@ -70,6 +81,8 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     }),
     'GET /diagnostics': () => ({ text: Array.from({ length: 40 }, (_, i) => `12:00:${String(i).padStart(2, '0')} call listening provider=gemini`).join('\n'), logPath: '/home/owner/.kirocrew/logs/kiro-voice.log', logPathShort: '~/.kirocrew/logs/kiro-voice.log' }),
     'POST /clientlog': () => ({ ok: true }),
+    'GET /debug': () => ({ on: !!state.config.debugMode, logs: debug().logs }),
+    'DELETE /debug': () => { debug().logs = []; return { on: !!state.config.debugMode, logs: [] } },
   }
 
   async function handle(method, path, body) {
@@ -77,6 +90,8 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     if (state.fail && (state.fail === path || state.fail === `${method} ${path}`)) throw refusal(503, 'The backend is not available right now.')
     const forget = method === 'DELETE' && /^\/settings\/keys\/(\w+)$/.exec(path)
     const answer = forget && VENDORS.includes(forget[1]) ? () => { state.keys[forget[1]] = saved(''); return { ok: true } } : Object.hasOwn(answers, `${method} ${path}`) && answers[`${method} ${path}`]
+    const [log, query] = path.split('?')
+    if (log.startsWith('/debug/')) return structuredClone(debugLog(method, log.slice(7), new URLSearchParams(query)))
     if (!answer) throw new Error(`The fixtures do not know ${method} ${path}`)
     return structuredClone(answer(body))
   }

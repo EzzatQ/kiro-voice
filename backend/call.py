@@ -24,7 +24,7 @@ from .providers import model_key
 from .providers.socket_link import why
 from .session_watch import News, SessionWatch
 from .settings import Settings
-from .slots import slot_key
+from .slots import bot_slug, slot_key
 from .speech import Utterances
 from .talk_tools import TOOLS, TalkTools
 from .textclean import clean
@@ -81,12 +81,16 @@ class Call:
     def __init__(self, *, page: Any, settings: Settings, crew: Any,
                  make_link: Callable[[str, links.Setup], links.Link], desk: Any = None,
                  aws_account: Callable[[str, str], str] | None = None, tidy_http: Any = None,
+                 record: Callable[..., links.Trace] | None = None,
                  clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep, tick: float = 10.0) -> None:
         self._page, self._settings, self._crew, self._make_link = page, settings, crew, make_link
         self._all_desk = desk
         self._aws_account = aws_account or aws.account_of
         self._tidy_http = tidy_http
+        self._record = record or (lambda **_header: links.Trace())
+        self._trace = links.Trace()
+        self._on_line: tuple[str, str] | None = None        # who the owner is connected to: key and name
         self._clock, self._sleep, self._tick_every = clock, sleep, tick
 
         self.focus = ""
@@ -114,7 +118,7 @@ class Call:
         self._held_sound = bytearray()
         self._ready = asyncio.Event()
         self._ready.set()
-        self._held: list[tuple[str, bool]] = []
+        self._held: list[tuple[str, bool, int]] = []
         self._played = 0
         self._hearing_watch = False
         self._echo_bytes = 0
@@ -178,9 +182,13 @@ class Call:
         await self._page.send_json(message)
 
     async def _error(self, message: str, code: str = "") -> None:
+        self._trace.add("error", text=message, code=code)
         await self._send({"t": "error", "message": message, **({"code": code} if code else {})})
 
     async def _tools_say(self, event: dict[str, Any]) -> None:
+        if kind := {"pending": "draft", "pending_cleared": "draft_gone", "relayed": "relayed"}.get(event.get("t", "")):
+            self._trace.add(kind, **{name: event[name] for name in ("title", "text", "reason", "queued", "asSpoken")
+                                     if event.get(name)})
         await self._send(event)
         await self._refresh()
 
@@ -232,6 +240,8 @@ class Call:
 
     async def _on_pause(self, obj: dict) -> None:
         paused = obj.get("on") is True
+        if paused != self._floor.paused:
+            self._trace.add("pause", on=paused)
         if paused and not self._floor.paused:
             self._pauses += 1
             self._spawn(self._rest_later(self._pauses))
@@ -308,6 +318,7 @@ class Call:
 
     async def _connect(self, obj: dict) -> None:
         provider, config, again = self._provider, self._config, obj.get("again") is True
+        self._trace = self._record(**self._header(again))
         try:
             if provider != "test":
                 if provider == "nova":
@@ -320,10 +331,12 @@ class Call:
                     self._failed(str(refusal))
                 await self._error(str(refusal), refusal.code)
                 await self._refresh()
+                self._trace.end()
             return
         if self._phase != "connecting":     # stopped meanwhile
             if self._link is not None:
                 await self._link.close()
+            self._trace.end()
             return
         self._phase = "live"
         self._began_at = self._clock()
@@ -349,6 +362,20 @@ class Call:
             await self._send_tasks()
             for task in self._desk.untold():
                 self._put_task(task)
+
+    def _header(self, again: bool) -> dict[str, Any]:
+        """The first line of the debug log."""
+        desk = self._all_desk
+        key = self.focus
+        target = ("bot" if bot_slug(key) else "session") if key else ""
+        name = ""
+        if key and desk is not None:
+            view = desk.view()
+            name = next((row.get("title") or "" for row in view.get("sessions") or () if row.get("key") == key), "") or \
+                next((row.get("name") or "" for row in view.get("bots") or () if row.get("thread") == key), "")
+        return {"type": "orchestrator" if desk is not None and not key else "direct", "target": target,
+                "key": key, "name": name, "provider": self._provider, "model": model_key(self._provider),
+                "language": self._config["language"], "again": again}
 
     async def _check_account(self) -> None:
         """Nova is billed to an AWS account: go on only with the one the owner said yes to."""
@@ -405,7 +432,7 @@ class Call:
             desk.last_words = ""
             instructions, tools = desk.instructions, desk.tools
             self._lines = Lines(desk.keep_lines)
-            self._reminders = Reminders(desk, note=self._note, busy=lambda: bool(self._tool_jobs), spawn=self._spawn,
+            self._reminders = Reminders(desk, note=self._correct, busy=lambda: bool(self._tool_jobs), spawn=self._spawn,
                                         clock=self._clock, sleep=self._sleep)
         else:
             self.talk = own = self._own_tools
@@ -416,7 +443,7 @@ class Call:
             tools = TOOLS
         self._background_tools = {tool["name"] for tool in tools if tool.get("async")}
         setup = links.Setup(instructions=instructions, tools=tools, language=config["language"],
-                            voice=config["voiceName"].get(provider, ""), also_spoken=others)
+                            voice=config["voiceName"].get(provider, ""), also_spoken=others, trace=self._trace)
         if provider == "nova":
             setup.aws_profile, setup.aws_region = config["awsProfile"], config["awsRegion"]
             setup.patience = config["patience"]
@@ -494,6 +521,7 @@ class Call:
             case links.Sound(pcm):
                 self._floor.voice_sounds()
                 self._voice_began()
+                self._trace.heard(pcm)
                 await self._page.send_bytes(pcm)
             case links.Words():
                 await self._words(event)
@@ -506,6 +534,7 @@ class Call:
                 self._floor.touch()
                 self._start_tool(event)
             case links.Dropped(ids):
+                self._trace.add("tools_dropped", ids=ids)
                 for call_id in ids:
                     if (job := self._tool_jobs.pop(call_id, None)) is not None:
                         job.cancel()
@@ -513,6 +542,7 @@ class Call:
                 self._usage.turn_over()
                 self._start_renewal("the vendor closes the connection soon")
             case links.Fault(message):
+                self._trace.add("fault", text=message)
                 self._failed(message)
                 log.warning("call: the vendor reported a fault")
                 await self._error(outbound(message), aws.trouble(message) if "connection ended" in message else "")
@@ -525,6 +555,7 @@ class Call:
 
     async def _words(self, words: links.Words) -> None:
         self._floor.touch()
+        self._trace.words(words)
         owner = words.role == "user"
         line = self._lines.add("owner" if owner else "voice", words.text, whole=words.whole, final=words.final,
                                item=words.item)
@@ -544,6 +575,7 @@ class Call:
                           "cumulative": words.whole, "itemId": words.item})
 
     async def _cut(self) -> None:
+        self._trace.add("cut")
         self._floor.answering = self._floor.audible = False
         self._utterances.cut()
         self._news.cut()
@@ -553,6 +585,7 @@ class Call:
 
     async def _turn_done(self) -> None:
         self._traffic.turns += 1
+        self._trace.turn()
         self._floor.answering = False
         self._utterances.cut()
         self._usage.turn_over()
@@ -574,15 +607,17 @@ class Call:
 
     async def _tool(self, call: links.Call) -> None:
         known = {"t": "tool", "name": call.name, "id": call.id}
+        asked = self._trace.add("tool", name=call.name, id=call.id, args=call.args)
         try:
-            await self._run_tool(call, known)
+            with self._trace.because(asked):
+                await self._run_tool(call, known)
         except asyncio.CancelledError:
             if self._live:      # withdrawn by the vendor: the page must not show it as running for ever
                 await self._send({**known, "status": "done", "ok": False, "target": ""})
             raise
 
     async def _run_tool(self, call: links.Call, known: dict[str, Any]) -> None:
-        target, result = "", None
+        target, result, began = "", None, self._clock()
         await self._send({**known, "status": "start"})
         try:
             result = await self._result_of(call)
@@ -592,6 +627,8 @@ class Call:
             result = result if result is not None else {"error": "tool_failed"}
             log.error("call: tool failed with %s", type(exc).__name__)
         error = result.get("error") if isinstance(result, dict) else None
+        self._trace.add("tool_done", name=call.name, id=call.id, ok=not error, target=target,
+                        seconds=round(self._clock() - began, 1), **({"error": error} if error else {}))
         name = call.name if _CODE.fullmatch(call.name) else "?"
         log.info("call: tool %s: %s", name, "ok" if not error else
                  error if isinstance(error, str) and _CODE.fullmatch(error) else "error")
@@ -628,6 +665,7 @@ class Call:
         except Exception as exc:
             await self._fail(exc)
             return "failed"
+        self._trace.add("language", tag=tag, method=method)
         log.info("call: language changed (%s)", method)
         return method
 
@@ -641,6 +679,7 @@ class Call:
                           **more)
         if done.usage_key and done.counts:
             self._usage.tokens(done.usage_key, done.counts)
+        self._trace.add("tidied", before=words, after=done.text, rewritten=done.rewritten, reason=done.reason)
         log.info("tidy: provider=%s rewritten=%s latency=%dms reason=%s", provider, done.rewritten, done.latency_ms,
                  done.reason or "-")
         return done.text, done.rewritten, done.reason
@@ -651,7 +690,7 @@ class Call:
         if not self._live or self._link is None:
             return
         if self._between:
-            self._held.append((text, typed))
+            self._held.append((text, typed, self._trace.cause()))
             return
         if self._reminders is not None and not typed:
             self._reminders.noted()
@@ -666,10 +705,15 @@ class Call:
     async def _tell_voice(self, text: str) -> None:
         await self._note(text)
 
+    async def _correct(self, text: str) -> None:
+        with self._trace.because(self._trace.add("reminder", text=text)):
+            await self._note(text)
+
     async def _give(self, item: Item, first: bool) -> None:
         if first and item.announce is not None:
             await self._send({"t": "announce", **item.announce})
-        await self._note(item.note())
+        with self._trace.because(item.because):
+            await self._note(item.note())
 
     async def _session_news(self, news: News) -> None:
         if not self._live:
@@ -684,7 +728,8 @@ class Call:
             self._last_error = _one_line(news.text, 200)
             text = (f"{EVENT} Something went wrong in the session. Tell the owner in one short sentence. "
                     f"Detail:\n{prompts.fence(news.text, 300)}")
-        self._news.put(Item(lambda: text, announce={"kind": news.kind}))
+        because = self._trace.add("update", source="session", key=self.focus, status=news.kind, text=news.text)
+        self._news.put(Item(lambda: text, announce={"kind": news.kind}, because=because))
         await self._refresh()
 
     async def _request_sent(self, _text: str, _queued: bool, total: int | None, _turn: int) -> None:
@@ -721,13 +766,19 @@ class Call:
                 self._reminders.question_told(id_, news)
             self._spawn(desk.mark_told(id_, status, news), outlives=True)
 
+        because = self._trace.add("update", source=getattr(task, "kind", ""), key=getattr(task, "target", ""), task=id_,
+                                  name=getattr(task, "title", ""), status=status, text=getattr(task, "detail", ""))
         self._news.put(Item(lambda: desk.event_text(current() or task), announce={"kind": status, "task": id_},
-                            wanted=lambda: current() is not None, told=told, key=(id_, status, news)))
+                            wanted=lambda: current() is not None, told=told, key=(id_, status, news), because=because))
 
     async def _send_tasks(self) -> None:
         if not self._live:
             return
         view = dict(self._desk.view())
+        line = (str(view.get("directKey") or ""), str(view.get("direct") or ""))
+        if line != (self._on_line or ("", "")):
+            self._trace.add("line", key=line[0], name=line[1])
+        self._on_line = line
         past = view.get("past")
         at = past.get("at") if isinstance(past, dict) else None
         if at is not None and at == self._past_sent:
@@ -749,7 +800,8 @@ class Call:
         self._reminders.owner_typed()
         self._desk.last_words = self._lines.add("owner", text, final=True)
         await self._send({"t": "typed", "text": text})
-        await self._note(text, typed=True)
+        with self._trace.because(self._trace.add("typed", text=text)):
+            await self._note(text, typed=True)
 
     async def _on_attach(self, obj: dict) -> None:
         kind, name, body = _text(obj.get("kind")), _text(obj.get("name")), obj.get("body")
@@ -769,15 +821,18 @@ class Call:
         await self._send({"t": "attached", "id": made.id, "kind": kind, "name": made.name, "chars": len(body)})
         what = (f"shared the file \"{prompts.clean_title(made.name)}\"" if kind == "file"
                 else f"pasted {len(body)} characters of text")
-        await self._note(
+        note = (
             f"{EVENT} The owner {what}. Its id is {made.id}. You cannot see what is in it. Pass the id in 'attach' to "
             "the task that should read it. If it is not clear what to do with it, ask in one short sentence.")
+        with self._trace.because(self._trace.add("attached", source=kind, name=made.name, id=made.id, chars=len(body))):
+            await self._note(note)
 
     async def _on_connect(self, obj: dict) -> None:
         to = obj.get("to")
         if isinstance(to, str) and self._live and self._desk is not None:     # empty: back to the voice itself
             self._floor.touch()
-            self._spawn(self._connect_to(to.strip()[:MAX_CONNECT]))
+            with self._trace.because(self._trace.add("chosen", key=to.strip()[:MAX_CONNECT])):
+                self._spawn(self._connect_to(to.strip()[:MAX_CONNECT]))
 
     async def _connect_to(self, to: str) -> None:
         problem = await self._desk.connect(to)
@@ -803,6 +858,7 @@ class Call:
             self._ready.clear()
             self._floor.answering = False
             self._usage.rest()
+            self._trace.add("rest")
             log.info("call: paused, the voice connection is closed until it goes on")
             await self._guarded(self._link.rest())
             return
@@ -814,7 +870,8 @@ class Call:
         self._ready.clear()
         self._traffic.recovering()
         log.info("call: new connection, because %s", reason)
-        self._spawn(self._renew(self._link))    # not here: the link's own reader may be waiting for us
+        with self._trace.because(self._trace.add("renew", reason=reason)):
+            self._spawn(self._renew(self._link))    # not here: the link's own reader may be waiting for us
 
     async def _renew(self, link: links.Link) -> None:
         await self._send({"t": "state", "state": "reconnecting", "provider": self._provider})
@@ -830,8 +887,9 @@ class Call:
         self._ready.set()
         await self._send({"t": "state", "state": "listening", "provider": self._provider})
         held, self._held = self._held, []
-        for text, typed in held:
-            await self._note(text, typed=typed)
+        for text, typed, because in held:
+            with self._trace.because(because):
+                await self._note(text, typed=typed)
         await self._quiet()
 
     async def _fail(self, exc: Exception) -> None:
@@ -839,6 +897,7 @@ class Call:
             return
         self._broken = True
         name = type(exc).__name__
+        self._trace.add("fault", text=why(exc))
         self._failed(name)
         log.warning("call: the voice connection failed (%s)", name)
         await self._error(f"voice connection failed: {name}", aws.trouble(why(exc)) or "dropped")
@@ -901,6 +960,7 @@ class Call:
 
     async def _finish(self, reason: str, was_live: bool, caller: asyncio.Task[Any] | None) -> None:
         log.info("call: stopped, reason=%s", reason)
+        self._trace.add("stop", reason=reason)
         if reason == "provider_closed":
             self._failed(self._last_error or "the provider ended the connection")
         if was_live:
@@ -923,6 +983,7 @@ class Call:
                 self._desk.leave(self._desk_news, self._lines.spoken(), self._clock() - self._began_at)
             except Exception as exc:
                 log.error("call: leaving the desk failed (%s)", type(exc).__name__)
+        self._trace.end()
         await self._guarded(self._send({"t": "closed", "reason": reason}))
         await self._guarded(self._refresh())
 

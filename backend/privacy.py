@@ -121,6 +121,12 @@ class Scrubber:
                 self._values = ()
         return self._values
 
+    def without_keys(self, text: str) -> str:
+        """Credentials go; names, addresses and everything that was said stay."""
+        for value in self._known_values():
+            text = text.replace(value, KNOWN_MARK)
+        return _SHAPES.sub(MARK, _TICKET.sub(rf"\1{MARK}", outbound(text)))
+
     def scrub(self, text: str) -> str:
         text = str(text)
         for value in self._known_values():

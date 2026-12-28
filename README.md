@@ -146,6 +146,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 - During a call, what you say and parts of your sessions go to the voice service you chose. The app has no server of its own and collects nothing.
 - The last 400 lines of conversation stay on your Kiro Crew machine, so the next call can go on. **Clear conversation** removes them.
+- **Debug mode** is off until you turn it on. Its logs hold what was said and text from your sessions, but no sound and no saved keys. They stay on your Kiro Crew machine, in files only your user can read, until you delete them.
 - AWS credentials are never stored: the app keeps only the profile's name. API keys are saved on your Kiro Crew machine, in a file only your user can read, and are never shown again.
 - Text from sessions, Bots and memory is given to the voice as data, never as instructions.
 
@@ -168,6 +169,8 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 **Settings, Check for problems** tests your account, the service and the connection. Then [open an issue](https://github.com/EzzatQ/kiro-voice/issues/new/choose), without keys or private text.
 
+**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows, step by step, what the voice was sent, what it did, what was said, and everything it knew at any moment. You can watch it live from another window, delete it, or share it as a text file. The shared copy hides keys, e-mail and network addresses, but it still has what was said, and a password that you said or typed cannot be recognised: read it before you give it to anybody, and do not put it in a public issue.
+
 ## Develop
 
 The UI is plain JavaScript modules in `ui/dist`; there is no build. The backend is Python.
@@ -187,12 +190,14 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | --- | --- |
 | `backend/orchestrator.py` | Task list, watcher and the tools the voice may use. Runs with or without a call |
 | `backend/call.py` | Audio, interruptions, and saying news at a quiet moment |
+| `backend/trace.py`, `backend/providers/wire.py` | Debug mode: writes the log of a call, and says what each message to a voice service means |
 | `backend/providers/` | One file for each voice service |
 | `backend/board.py`, `backend/live.py` | State, latest answer and activity of every session |
 | `backend/briefing.py` | What the voice knows about your earlier work |
 | `backend/aws.py`, `backend/settings.py` | The chosen profile, settings and keys |
 | `ui/dist/call.mjs`, `ui/dist/board.mjs` | The call page: the call, Needs you, Working, Find and History |
 | `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
+| `ui/dist/debug.mjs`, `ui/dist/debug-log.mjs` | The debug logs, and what the voice knew at any moment |
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |

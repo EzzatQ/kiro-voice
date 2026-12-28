@@ -26,6 +26,7 @@ class Item:
     told: Callable[[], None] | None = None
     key: tuple[Any, ...] = ()                  # the same news is not queued twice
     retry: bool = True
+    because: int = 0                           # the event in the debug log it comes from
     taken: bool = field(default=False, init=False)
 
 
