@@ -18,6 +18,7 @@ from .call_news import Item, NewsQueue
 from .call_reminders import Reminders
 from .call_stall import Traffic
 from .call_usage import Usage
+from .claims import is_asking
 from .privacy import outbound
 from .providers import link as links
 from .providers import model_key
@@ -51,6 +52,9 @@ _ZONE = re.compile(r"[A-Za-z0-9_+\-]{1,40}(/[A-Za-z0-9_+\-]{1,40}){0,2}")
 _CODE = re.compile(r"[A-Za-z0-9_:.\-]{1,60}")
 # These act on the call itself, so the call runs them also when the desk offers them.
 _OWN_TOOLS = {"set_language", "stop_listening"}
+_CALL_TOOLS = {*_OWN_TOOLS, "next_update", "stay_on_this"}
+_READS = {"read_result", "read_session"}
+_STAYS = {"status": "you stay on this; what is new waits", "say": "Say in at most five words that you stay on it. Then wait for the owner."}
 
 
 class _Refused(Exception):
@@ -120,6 +124,7 @@ class Call:
         self._echo_bytes = 0
         self._past_sent: Any = None
         self._shown = "idle"
+        self._topic_shown: tuple[Any, float] = (None, 0.0)
 
         self._floor = Floor(clock)
         self._traffic = Traffic(clock)
@@ -132,7 +137,13 @@ class Call:
 
     def _new_queue(self) -> NewsQueue:
         return NewsQueue(self._floor, give=self._give, blocked=lambda: self._between, spawn=self._spawn,
-                         clock=self._clock, sleep=self._sleep)
+                         clock=self._clock, sleep=self._sleep, busy=lambda: bool(self._tool_jobs), asked=self._voice_asked,
+                         cue=self._held_back, changed=self._show_topic)
+
+    def _voice_asked(self) -> bool:
+        """Did the last thing said come from the voice, and was it a question?"""
+        line = self._lines.latest
+        return line is not None and line.who == "voice" and is_asking(line.said.text)
 
     @property
     def active(self) -> bool:
@@ -253,6 +264,7 @@ class Call:
             return
         self._played += 1
         self._floor.audible = False     # not a sign of life: nobody may be listening
+        self._news.played()
         await self._refresh()
         await self._quiet()
 
@@ -347,8 +359,9 @@ class Call:
             self._attached = True
             await self._desk.attach(self._desk_news, self._desk_changed)
             await self._send_tasks()
-            for task in self._desk.untold():
-                self._put_task(task)
+            for update in self._desk.untold():
+                self._put_update(update)
+            await self._show_topic()
 
     async def _check_account(self) -> None:
         """Nova is billed to an AWS account: go on only with the one the owner said yes to."""
@@ -494,6 +507,7 @@ class Call:
             case links.Sound(pcm):
                 self._floor.voice_sounds()
                 self._voice_began()
+                self._news.voice_sound(len(pcm))
                 await self._page.send_bytes(pcm)
             case links.Words():
                 await self._words(event)
@@ -530,11 +544,14 @@ class Call:
                                item=words.item)
         if owner:
             if words.text.strip():
-                self._floor.owner_came = True
+                self._floor.owner_words()
+                self._news.owner_words()
             if self._desk is None:
                 self._utterances.heard(words.text, whole=words.whole, done=words.final, item=words.item)
             else:
                 self._desk.last_words = line
+        else:
+            self._news.voice_words(words.text, whole=words.whole, final=words.final, item=words.item)
         if self._reminders is not None:
             if owner:
                 self._reminders.owner_words(words.item)
@@ -570,6 +587,7 @@ class Call:
         def over(_task: object) -> None:
             if self._tool_jobs.get(call.id) is job:
                 del self._tool_jobs[call.id]
+            self._floor.busy()
         job.add_done_callback(over)
 
     async def _tool(self, call: links.Call) -> None:
@@ -588,6 +606,11 @@ class Call:
             result = await self._result_of(call)
             if self._desk is not None:
                 target = str(self._desk.tool_target(call.name, call.args, result) or "")
+                if call.name not in _CALL_TOOLS and (about := self._desk.about()) is not None:
+                    self._news.move(*about)
+                    if call.name in _READS and result.get("status" if call.name == "read_result" else "state"):
+                        self._tells_news(about[0], call.args, result)
+                    await self._show_topic()
         except Exception as exc:
             result = result if result is not None else {"error": "tool_failed"}
             log.error("call: tool failed with %s", type(exc).__name__)
@@ -609,7 +632,9 @@ class Call:
             await self._quiet()
 
     async def _result_of(self, call: links.Call) -> Any:
-        if self._desk is not None and call.name not in _OWN_TOOLS:
+        if self._desk is not None and call.name in ("next_update", "stay_on_this"):
+            return self._stays() if call.name == "stay_on_this" else self._next_update(call.args)
+        if self._desk is not None and call.name not in _CALL_TOOLS:
             return await self._desk.execute(call.name, call.args)
         assert self._own_tools is not None
         return await self._own_tools.run(call.name, call.args)
@@ -666,10 +691,10 @@ class Call:
     async def _tell_voice(self, text: str) -> None:
         await self._note(text)
 
-    async def _give(self, item: Item, first: bool) -> None:
+    async def _give(self, item: Item, text: str, first: bool) -> None:
         if first and item.announce is not None:
             await self._send({"t": "announce", **item.announce})
-        await self._note(item.note())
+        await self._note(text)
 
     async def _session_news(self, news: News) -> None:
         if not self._live:
@@ -701,30 +726,93 @@ class Call:
     # The desk
 
     # Both return a task: the desk may await them or just call them.
-    def _desk_news(self, task: Any) -> Awaitable[Any]:
+    def _desk_news(self, update: Any) -> Awaitable[Any]:
         async def put() -> None:
-            self._put_task(task)
+            self._put_update(update)
         return self._spawn(put())
 
     def _desk_changed(self) -> Awaitable[Any]:
         return self._spawn(self._send_tasks())
 
-    def _put_task(self, task: Any) -> None:
+    def _put_update(self, update: Any) -> None:
+        """One item stands for all that is new in that session or Bot chat, also for what comes while it waits."""
         if not self._live:
             return
-        desk, id_, status, news = self._desk, task.id, task.status, task.news
+        desk, key, ids = self._desk, update.key, []
 
-        def current() -> Any:
-            now = desk.task(id_)
-            return now if now is not None and (now.status, now.news) == (status, news) and not now.told else None
+        def first() -> Any:
+            return next(iter(desk.untold(key)), None)
+
+        def note() -> str:
+            text, ids[:] = desk.news_text(key, moves=item.moves, others=item.others)
+            return text
 
         def told() -> None:
-            if status == "question" and self._reminders is not None:
-                self._reminders.question_told(id_, news)
-            self._spawn(desk.mark_told(id_, status, news), outlives=True)
+            if self._reminders is not None:
+                for task, news in desk.questions(ids):
+                    self._reminders.question_told(task, news)
+            self._spawn(desk.heard(list(ids)), outlives=True)
 
-        self._news.put(Item(lambda: desk.event_text(current() or task), announce={"kind": status, "task": id_},
-                            wanted=lambda: current() is not None, told=told, key=(id_, status, news)))
+        item = Item(note, announce={"kind": update.kind, "task": update.task}, wanted=lambda: first() is not None, told=told,
+                    doubted=lambda: desk.doubted(ids), spared=lambda: desk.spared(ids), topic=key, title=update.title,
+                    rank=lambda: desk.rank(key), approval=lambda: any(u.kind == "approval" for u in desk.untold(key)))
+        self._news.put(item)
+
+    def _next_update(self, args: Any) -> dict[str, Any]:
+        """The voice asks for it, because the owner did."""
+        for update in self._desk.untold():
+            self._put_update(update)        # also one that the voice passed over before
+        about = _text(args.get("about")).strip() if isinstance(args, dict) else ""
+        key = self._desk.waits_about(about) if about else None
+        if about and key is None:
+            return {"status": "nothing new waits about that", "waiting": self._desk.titles(),
+                    "next": "To tell how it stands, call read_session or read_result."}
+        text = self._news.take(key)
+        if text:
+            return {"update": text}
+        return {"status": "nothing new waits", **self._desk.still_open()}
+
+    def _tells_news(self, key: str, args: Any, result: dict[str, Any]) -> None:
+        """The voice reads an answer that is news as well: it is told with this turn, and not once more."""
+        onward = isinstance(args, dict) and (args.get("next") or args.get("part") not in (None, "", 1, 1.0, "1"))
+        waiting = self._desk.untold(key)
+        if onward or not waiting:
+            return
+        self._put_update(waiting[-1])
+        if self._news.take(key):
+            result["not_told_yet"] = "The owner has not heard this answer yet. Tell its outcome too, in one or two sentences."
+
+    def _stays(self) -> dict[str, Any]:
+        self._news.stay()
+        return dict(_STAYS)
+
+    async def _on_next(self, _obj: dict) -> None:
+        if self._live and self._desk is not None:
+            for update in self._desk.untold():
+                self._put_update(update)
+            self._news.go_on()
+
+    async def _on_stay(self, _obj: dict) -> None:
+        if self._live and self._desk is not None:
+            self._news.stay()
+            await self._show_topic()
+
+    async def _held_back(self, items: list[Item], again: bool) -> None:
+        announce = items[0].announce or {}
+        kind = "approval" if items[0].approval() else announce.get("kind", "")
+        await self._send({"t": "held", "kind": kind, "title": items[0].title, "count": len(items), "again": again})
+
+    async def _show_topic(self) -> None:
+        """What the call is about, what waits, and how long until the next subject may begin."""
+        if not self._live or self._desk is None:
+            return
+        news = self._news
+        left = news.rest_left()
+        ends = 0.0 if math.isinf(left) else self._clock() + left
+        view = {"topic": {"key": news.topic or "", "title": news.title}, "phase": news.phase, **self._desk.updates_view()}
+        if self._topic_shown[0] != view or abs(self._topic_shown[1] - ends) > 1:
+            self._topic_shown = (view, ends)
+            await self._send({"t": "topic", **view, "left": None if math.isinf(left) else math.ceil(left)})
 
     async def _send_tasks(self) -> None:
         if not self._live:
@@ -737,6 +825,7 @@ class Call:
         elif at is not None:
             self._past_sent = at
         await self._send({"t": "tasks", **view})
+        await self._show_topic()
 
     async def _on_text(self, obj: dict) -> None:
         text = clean(prompts.without_app_marks(clean(_text(obj.get("text")))))
@@ -746,7 +835,8 @@ class Call:
         if len(text) > MAX_TYPED:
             await self._attach("text", " ".join(text[:40].split()), text)
             return
-        self._floor.owner_came = True
+        self._floor.owner_words()
+        self._news.owner_words()
         assert self._reminders is not None
         self._reminders.owner_typed()
         self._desk.last_words = self._lines.add("owner", text, final=True)
@@ -785,8 +875,11 @@ class Call:
         problem = await self._desk.connect(to)
         if problem:
             await self._error(str(problem), "connect_to")
-        else:
-            await self._note(self._desk.connected_note())
+            return
+        if (line := self._desk.line_topic()) is not None:
+            self._news.move(*line)
+            await self._show_topic()
+        await self._note(self._desk.connected_note())
 
     # Trouble
 
@@ -958,6 +1051,6 @@ class Call:
 
     _PAGE: dict[str, Callable[[Call, dict], Coroutine[Any, Any, None]]] = {
         "start": _on_start, "stop": _on_stop, "confirm": _on_confirm, "reject": _on_reject, "pause": _on_pause,
-        "ptt": _on_ptt, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "attach": _on_attach,
+        "ptt": _on_ptt, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "next": _on_next, "stay": _on_stay, "attach": _on_attach,
         "wake": _on_wake, "away": _on_away, "diag": _on_diag, "tone": _on_tone,
     }

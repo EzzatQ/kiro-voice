@@ -45,6 +45,7 @@ class ScriptedLink(links.Link):
         if self.silent == 8 and self.said:
             text = self.said.popleft()
             if self.brain is not silent:
+                self.events.put_nowait(links.Cut())     # as a real one, when it is spoken over
                 self.events.put_nowait(links.Words("user", text + " "))
             self.think(text)
 
@@ -61,7 +62,7 @@ class ScriptedLink(links.Link):
         return await self.results[str(self.calls)]
 
     def speak_up(self, text):
-        for event in (links.Sound(bytes(48000)), links.Words("assistant", text + " "), links.TurnDone()):
+        for event in (links.Sound(bytes(max(110_000, 16_000 * len(text.split())))), links.Words("assistant", text + " "), links.TurnDone()):
             self.events.put_nowait(event)
 
     async def stream(self):
@@ -100,6 +101,36 @@ async def keeps_up(link, text):
     else:
         await link.use("relay_user_request", text="Make the error message orange.")
         link.speak_up("I have sent it.")
+
+
+NEWS = (("newsletter go out", "Now to the newsletter: Monday or Thursday?"), ("old drafts", "The clean up wants to delete the old drafts. Please tap the card."),
+        ("89 euros", "Now to the holiday flights: the cheapest one to Lisbon is on Tuesday, for 89 euros."), ("215", "All 215 gamma tests pass now."),
+        ("travel costs", "The weekly report asks: should it leave out the travel costs?"), ("212 passed", "The gamma tests are done, with three failures."))
+SAID = (("cause", "It was a missing time zone."), ("slowest", "That one took 48 seconds."), ("day", "It is Monday today."))
+
+
+async def one_by_one(link, text, stays=True):
+    """Follows the rules on updates."""
+    text = text.lower()
+    if "stay" in text and "event" not in text:
+        if stays:
+            await link.use("stay_on_this")
+        return link.speak_up("Sure, we stay on it.")
+    if "next" in text or "new" in text and "event" not in text:
+        text = str((await link.use("next_update")).get("update", "")).lower()
+    elif "thursday, please" in text or "leave them out" in text:
+        await link.use("send_to_task", task_id="Newsletter" if "thursday" in text else "Weekly report", text=text)
+        return link.speak_up("I have sent it.")
+    elif "again" in text and "event" not in text:
+        await link.use("send_to_task", task_id="t1", text="Run the tests again")
+        return link.speak_up("I have sent it.")
+    elif "event" not in text:
+        return link.speak_up(next(answer for word, answer in SAID if word in text))
+    link.speak_up(("Two updates wait. " if "subjects wait" in text else "") + next((said for word, said in NEWS if word in text), "Nothing new came."))
+
+
+async def never_stays(link, text):
+    await one_by_one(link, text, stays=False)
 
 
 async def liar(link, text):
@@ -155,6 +186,15 @@ class RunnerTests(Played):
     async def test_a_question_of_short_words_was_heard(self):
         run = await self.play("talk-updates", keeps_up)
         self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
+
+    async def test_a_voice_that_keeps_to_one_subject_passes(self):
+        names = [c.name for c in CASES if {"one-subject-at-a-time", "stay-on-this", "heard-once", "approval-elsewhere", "other-sessions-ask"} & set(c.entries)]
+        runs = await asyncio.gather(*(self.play(name, one_by_one, speed=12) for name in names))
+        self.assertEqual({r.case.name: self.failed(r) for r in runs if not r.passed}, {})
+        self.assertEqual(len(names), 10)
+
+    async def test_a_voice_that_only_says_that_it_stays_is_caught(self):
+        self.assertIn("holds the others back", self.failed(await self.play("stay-on-this", never_stays))[1])
 
     async def test_no_connection_is_not_a_failed_answer(self):
         def refuse(_name, _setup):

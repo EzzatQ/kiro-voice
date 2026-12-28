@@ -1,47 +1,116 @@
 import unittest
 
+from backend.call_floor import NOISE_AFTER
+from backend.call_news import REST, REST_AFTER_ASKING, SOUND_AGAIN
 from backend.crew import CrewError
 from backend.providers import link as links
-from tests.call_fakes import LOUD, PCM, SILENCE, CallCase, task
+from tests.call_fakes import LOUD, PCM, SILENCE, SPOKEN, CallCase, news, settle
 
 
-class Telling(CallCase):
+class Updates(CallCase):
     """The queue, seen from a desk call."""
 
     async def asyncSetUp(self):
         await super().asyncSetUp()
         await self.begin(desk=True)
 
-    async def news(self, id_="t1", status="done", news=1):
-        self.desk.tasks[id_] = item = task(id_, status, news)
-        await self.desk.listener(item)
+    async def news(self, key="t1", kind="done", id_=""):
+        self.desk.waiting.append(update := news(key, kind, id_))
+        await self.desk.listener(update)
         await self.time.advance(0)
+
+    async def owner(self, text="hello there"):
+        """The owner says something and gets an answer."""
+        await self.happen(links.Words("user", text, final=True))
+        await self.answer("Sure.")
+
+    async def tool(self, name, on=None, **args):
+        self.desk.on = on
+        await self.happen(links.Call(f"c{len(self.link.did)}", name, args))
+        self.desk.on = None
+        return self.link.all("answer")[-1][2]
 
     @property
     def notes(self):
         return self.link.all("note")
 
-    async def test_told_when_its_turn_ends(self):
+    @property
+    def told(self):
+        return [note.split()[4] for note in self.notes if "news of" in note]
+
+    @property
+    def topic(self):
+        return self.page.of("topic")[-1]
+
+
+class Telling(Updates):
+    async def test_told_when_it_was_played_to_its_end(self):
         await self.news()
         self.assertEqual(self.page.of("announce"), [{"t": "announce", "kind": "done", "task": "t1"}])
         self.assertEqual(self.link.did[-1], ("quiet",))
         await self.happen(links.TurnDone())
+        await self.happen(links.Sound(SPOKEN), links.TurnDone())
         self.assertEqual(self.desk.told, [])
-        await self.happen(links.Sound(PCM))
+        await self.say("playback", idle=True)
+        self.assertEqual(self.desk.told, ["u-t1"])
+
+    async def test_a_page_that_never_says_that_it_was_played(self):
+        await self.news()
+        await self.happen(links.Sound(SPOKEN), links.TurnDone())
+        await self.time.advance(8)
+        self.assertEqual(self.desk.told, ["u-t1"])
+
+    async def test_cut_off_is_told_once_more_after_the_owner_was_answered(self):
+        await self.news()
+        await self.happen(links.Sound(SPOKEN), links.Cut(), links.Words("user", "wait, which file?", final=True), links.TurnDone())
+        await self.time.advance(3)
+        self.assertEqual((self.desk.told, self.told), ([], ["t1"]))
+        await self.answer("The date parser.")
+        await self.time.advance(1)
+        self.assertEqual(self.told, ["t1", "t1"])
+        await self.happen(links.Sound(SPOKEN), links.Cut())
+        await self.time.advance(100)
+        self.assertEqual((self.told, self.desk.unsure), (["t1", "t1"], ["u-t1"]), "not a third time")
+
+    async def test_an_answer_over_the_last_word_is_no_interruption(self):
+        await self.news()
+        await self.happen(links.Sound(SPOKEN), links.TurnDone())
+        await self.time.advance(1.5)
+        await self.happen(links.Cut())
+        self.assertEqual(self.desk.told, ["u-t1"])
+
+    async def test_cut_while_the_rest_is_still_played(self):
+        await self.news()
+        await self.happen(links.Sound(SPOKEN * 5), links.TurnDone())
+        await self.time.advance(3)
+        await self.happen(links.Cut())
         self.assertEqual(self.desk.told, [])
-        await self.happen(links.TurnDone())
-        self.assertEqual(self.desk.told, [("t1", "done", 1)])
 
-    async def test_a_tool_call_counts_as_taken_up(self):
+    async def test_a_turn_that_answers_the_owner_does_not_count(self):
         await self.news()
-        await self.happen(links.Call("c", "search", {}), links.TurnDone())
-        self.assertEqual(self.desk.told, [("t1", "done", 1)])
+        await self.happen(links.Words("user", "what time is it", final=True))
+        await self.answer("It is ten past nine.")
+        self.assertEqual(self.desk.told, [])
+        await self.time.advance(1)
+        self.assertEqual(self.told, ["t1", "t1"])
+        await self.answer()
+        self.assertEqual(self.desk.told, ["u-t1"])
 
-    async def test_cut_stays_untold(self):
+    async def test_a_very_short_turn_does_not_count_unless_it_names_the_news(self):
         await self.news()
-        await self.happen(links.Sound(PCM), links.Cut(), links.TurnDone())
-        await self.time.advance(30)
-        self.assertEqual((self.desk.told, len(self.notes)), ([], 1))
+        await self.happen(links.Sound(PCM), links.TurnDone())
+        await self.say("playback", idle=True)
+        self.assertEqual(self.desk.told, [])
+        self.desk.news_text = lambda key, **_how: ("The backup copied 812 photos", ["u-t1"])
+        await self.time.advance(1)
+        await self.happen(links.Sound(PCM), links.Words("assistant", "Backup: 812 photos."), links.TurnDone())
+        await self.say("playback", idle=True)
+        self.assertEqual(self.desk.told, ["u-t1"])
+
+    async def test_captions_do_not_make_an_answer(self):
+        await self.happen(links.Words("assistant", "late caption"))
+        await self.news()
+        self.assertEqual(len(self.notes), 1)
 
     async def test_not_taken_up_is_given_once_more(self):
         await self.news()
@@ -52,43 +121,15 @@ class Telling(CallCase):
         await self.time.advance(60)
         self.assertEqual((len(self.notes), self.desk.told), (2, []))
         self.assertEqual(len(self.page.of("announce")), 1)
-
-    async def test_waits_twenty_seconds_while_it_is_not_quiet(self):
-        await self.news()
-        for _ in range(38):
-            await self.call.audio(LOUD)
-            await self.time.advance(0.5)
-        self.assertEqual(len(self.notes), 1)
-
-    async def test_one_after_the_other(self):
-        await self.news("t1")
-        await self.news("t2")
-        await self.news("t2")       # the same again
-        self.assertEqual(len(self.notes), 1)
-        await self.happen(links.Sound(PCM))
-        await self.time.advance(3)
-        self.assertEqual(len(self.notes), 1)
-        await self.happen(links.TurnDone())
-        await self.time.advance(3)
-        self.assertEqual(len(self.notes), 1)
-        await self.say("playback", idle=True)
-        await self.time.advance(0.5)
-        self.assertEqual([n.split()[4] for n in self.notes], ["t1", "t2"])
-        await self.answer()
-        await self.time.advance(30)
-        self.assertEqual(len(self.notes), 2)
+        self.assertIn("news of t1", (await self.tool("next_update"))["update"], "it can still be asked for")
 
     async def test_not_while_the_owner_speaks(self):
         await self.call.audio(LOUD)
+        self.call._news.move("t1", "T1")
         await self.news()
         await self.time.advance(1)
         self.assertEqual(self.notes, [])
         await self.time.advance(0.5)
-        self.assertEqual(len(self.notes), 1)
-
-    async def test_captions_do_not_make_an_answer(self):
-        await self.happen(links.Words("assistant", "late caption"))
-        await self.news()
         self.assertEqual(len(self.notes), 1)
 
     async def test_goes_in_after_twenty_seconds_anyway(self):
@@ -109,24 +150,251 @@ class Telling(CallCase):
         await self.time.advance(0.5)
         self.assertEqual(len(self.notes), 1)
 
-    async def test_skipped_when_it_moved_on_or_was_told(self):
+    async def test_skipped_when_it_was_settled_elsewhere(self):
         await self.say("pause", on=True)
         await self.news("t1")
         await self.news("t2")
-        await self.news("t3")
-        self.desk.tasks["t1"] = task("t1", "working", 2)
-        self.desk.tasks["t2"].told = True
+        self.desk.waiting.pop(0)
         await self.say("pause", on=False)
         await self.time.advance(0.5)
-        self.assertEqual([n.split()[4] for n in self.notes], ["t3"])
+        self.assertEqual(self.told, ["t2"])
+
+    async def test_one_bad_item_does_not_block_the_rest(self):
+        good = self.desk.news_text
+
+        def bad(key, **how):
+            if key == "t1":
+                raise ValueError
+            return good(key, **how)
+        self.desk.news_text = bad
+        with self.assertLogs("kiro-voice", "ERROR"):
+            await self.news("t1")
+            await self.news("t2")
+            await self.time.advance(1)
+        self.assertEqual(self.told, ["t2"])
 
     async def test_nothing_after_the_end(self):
         await self.say("pause", on=True)
         await self.news()
         await self.call.close()
-        await self.desk.listener(task("t9"))
+        await self.desk.listener(news("t9"))
         await self.time.advance(60)
         self.assertEqual(self.notes, [])
+
+
+class OtherSubjects(Updates):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        await self.owner()
+
+    async def test_waits_for_a_rest(self):
+        await self.news()
+        await self.time.advance(REST - 1)
+        self.assertEqual(self.told, [])
+        await self.time.advance(1.5)
+        self.assertEqual((self.told, self.desk.given), (["t1"], [("t1", True, 0)]))
+        self.assertEqual(self.topic["topic"], {"key": "t1", "title": "T1"})
+
+    async def test_never_while_the_owner_goes_on_talking(self):
+        await self.news()
+        for _ in range(20):
+            await self.time.advance(REST / 2)
+            await self.owner()
+        self.assertEqual(self.told, [])
+
+    async def test_a_long_speech_without_a_transcript_is_no_rest(self):
+        await self.news()
+        for _ in range(100):
+            await self.call.audio(LOUD)
+            await self.time.advance(0.4)
+        await self.time.advance(3)
+        self.assertEqual(self.told, [])
+
+    async def test_a_noisy_street_does_not_hold_it_back_for_ever(self):
+        await self.news()
+        for _ in range(int(NOISE_AFTER / 0.4) + 10):
+            await self.call.audio(LOUD)
+            await self.time.advance(0.4)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_a_tool_that_runs_is_no_rest(self):
+        import asyncio
+        self.desk.gate = asyncio.Event()
+        await self.happen(links.Call("c1", "start_task", {}))
+        await self.news()
+        await self.time.advance(REST * 3)
+        self.assertEqual(self.told, [])
+        self.desk.gate.set()
+        await settle()
+        await self.time.advance(REST - 1)
+        self.assertEqual(self.told, [])
+        await self.time.advance(1.5)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_a_rest_is_longer_after_a_question(self):
+        await self.answer("Shall I start it?")
+        await self.news()
+        await self.time.advance(REST_AFTER_ASKING - 1)
+        self.assertEqual((self.told, self.topic["phase"]), ([], "asked"))
+        await self.time.advance(1.5)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_a_rest_that_began_before_the_news_counts(self):
+        await self.time.advance(REST + 5)
+        await self.news()
+        self.assertEqual((self.told, self.page.of("held")), (["t1"], []))
+
+    async def test_the_same_subject_comes_at_the_next_pause(self):
+        await self.tool("send_to_task", ("t1", "T1"))
+        await self.answer("Sent.")
+        await self.news("t1")
+        await self.time.advance(0.5)
+        self.assertEqual((self.told, self.desk.given), (["t1"], [("t1", False, 0)]))
+
+    async def test_going_to_a_subject_brings_its_news(self):
+        await self.news("t1")
+        await self.tool("put_through", ("t1", "T1"))
+        await self.answer("Connected.")
+        await self.time.advance(0.5)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_next_by_voice(self):
+        await self.news("t1")
+        await self.news("t2", "question")
+        self.assertEqual(await self.tool("next_update"), {"update": "[SESSION EVENT] news of t2 question"}, "questions first")
+        self.assertEqual(self.desk.given, [("t2", True, 1)])
+        await self.answer("Two updates wait. The first is about T2.")
+        self.assertEqual((self.desk.told, self.told), (["u-t2"], []))
+        await self.time.advance(2)
+        self.assertEqual(self.told, [], "the other one waits for its own next")
+        self.assertIn("t1", (await self.tool("next_update"))["update"])
+        await self.answer("Now to T1.")
+        self.assertEqual((await self.tool("next_update"))["status"], "nothing new waits")
+
+    async def test_next_by_name(self):
+        await self.news("t1")
+        await self.news("t2")
+        self.assertIn("t2", (await self.tool("next_update", about="t2"))["update"])
+        await self.answer("News.")
+        self.assertEqual((await self.tool("next_update", about="t7"))["waiting"], ["T1"])
+
+    async def test_next_on_the_page(self):
+        await self.news()
+        await self.say("next")
+        await self.time.advance(0.5)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_all_that_is_new_there_is_told_at_once(self):
+        await self.news("t1", id_="a")
+        await self.news("t1", "question", id_="b")
+        await self.time.advance(REST)
+        await self.answer("News.")
+        self.assertEqual((self.desk.told, len(self.told)), (["a", "b"], 1))
+
+    async def test_an_answer_the_voice_reads_out_is_not_told_again(self):
+        await self.news()
+        self.desk.result = {"status": "done", "text": "It passed."}
+        self.assertIn("has not heard", (await self.tool("read_result", ("t1", "T1"), task_id="t1"))["not_told_yet"])
+        await self.answer("The tests passed.")
+        await self.time.advance(REST * 2)
+        self.assertEqual((self.desk.told, self.told), (["u-t1"], []))
+
+
+class Stay(Updates):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        await self.owner()
+        await self.news()
+
+    async def test_stops_the_clock_until_next(self):
+        self.assertIn("stay", (await self.tool("stay_on_this"))["status"])
+        await self.answer("Sure, we stay on it.")
+        await self.time.advance(REST * 5)
+        self.assertEqual((self.told, self.topic["phase"], self.topic["left"]), ([], "stay", None))
+        await self.say("next")
+        await self.time.advance(0.5)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_from_the_page_and_ended_by_a_move(self):
+        await self.say("stay")
+        self.assertEqual(self.topic["phase"], "stay")
+        await self.tool("read_session", ("t5", "T5"))
+        await self.answer("It works.")
+        await self.time.advance(REST + 0.5)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_right_after_the_next_subject_was_named(self):
+        self.call._news.move("t0", "T0")
+        await self.time.advance(REST)
+        self.assertEqual(self.told, ["t1"])
+        await self.happen(links.Sound(PCM), links.Cut(), links.Words("user", "stay on this", final=True))
+        await self.tool("stay_on_this")
+        await self.answer("Sure, we stay on it.")
+        await self.time.advance(REST * 4)
+        self.assertEqual((self.told, self.desk.told, self.desk.gives), (["t1"], [], {"u-t1": 0}))
+        self.assertEqual(self.topic["topic"], {"key": "t0", "title": "T0"})
+        await self.tool("next_update")
+        await self.answer("Now to T1.")
+        self.assertEqual(self.desk.told, ["u-t1"])
+
+    async def test_later_it_means_the_new_subject(self):
+        await self.time.advance(REST)
+        await self.answer("T1 is done.")
+        await self.tool("stay_on_this")
+        self.assertEqual(self.topic["topic"]["key"], "t1")
+
+
+class Page(Updates):
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        await self.owner()
+
+    async def test_the_phases(self):
+        await self.news()
+        self.assertEqual((self.topic["phase"], self.topic["left"], self.topic["waiting"]), ("rest", 20, ["u-t1"]))
+        before = len(self.page.of("topic"))
+        await self.time.advance(5)
+        self.assertEqual(len(self.page.of("topic")), before, "the page counts down by itself")
+        await self.call.audio(LOUD)
+        await self.time.advance(0.3)
+        self.assertEqual((self.topic["phase"], self.topic["left"]), ("busy", None))
+        await self.time.advance(1.5)
+        self.assertEqual((self.topic["phase"], self.topic["left"]), ("rest", 19))
+        await self.time.advance(REST)
+        await self.answer("T1 is done.")
+        self.assertEqual((self.topic["phase"], self.topic["waiting"]), ("", []))
+
+    async def test_one_sound_at_the_next_pause(self):
+        await self.happen(links.Sound(PCM))
+        await self.news("t1")
+        await self.news("t2")
+        await self.time.advance(1)
+        self.assertEqual(self.page.of("held"), [])
+        await self.happen(links.TurnDone())
+        await self.say("playback", idle=True)
+        await self.time.advance(3)
+        self.assertEqual(self.page.of("held"), [{"t": "held", "kind": "done", "title": "T1", "count": 2, "again": False}])
+
+    async def test_an_approval_sounds_at_once_and_once_more(self):
+        await self.happen(links.Sound(PCM))
+        await self.news("t1", "approval")
+        await self.time.advance(0.5)
+        self.assertEqual([(m["kind"], m["again"]) for m in self.page.of("held")], [("approval", False)])
+        for _ in range(int(SOUND_AGAIN * 4 / 10)):
+            await self.owner()
+            await self.time.advance(10)
+        self.assertEqual([m["again"] for m in self.page.of("held")], [False, True])
+        self.assertEqual(self.told, [], "it is never spoken in between")
+
+    async def test_an_approval_sounds_also_while_staying_and_beside_older_news(self):
+        await self.news("t1")
+        await self.say("stay")
+        await self.news("t2")
+        await self.time.advance(0.5)
+        self.assertEqual(len(self.page.of("held")), 1)
+        await self.news("t1", "approval", id_="b")
+        await self.time.advance(0.5)
+        self.assertEqual([m["kind"] for m in self.page.of("held")], ["done", "approval"])
 
 
 class SessionNews(CallCase):

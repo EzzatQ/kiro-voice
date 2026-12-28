@@ -11,7 +11,7 @@ from backend.orchestrator import Orchestrator
 from backend.providers import link
 from backend.settings import Settings
 from tests import call_fakes
-from tests.call_fakes import PCM, settle
+from tests.call_fakes import PCM, SPOKEN, settle
 from tests.test_orchestrator import FakeCrew
 
 ACCOUNT = "123456789012"
@@ -67,7 +67,9 @@ class WholeCallTests(call_fakes.CallCase):
         self.assertFalse(task.told, "not told until the voice finished saying it")
         await self.happen(link.TurnDone())
         self.assertFalse(task.told, "a turn without sound was about something else")
-        await self.happen(link.Sound(PCM), link.TurnDone())
+        await self.happen(link.Sound(SPOKEN), link.TurnDone())
+        self.assertFalse(task.told, "not told until the page has played it")
+        await self.say("playback", idle=True)
         self.assertTrue(task.told)
 
     async def test_cut_off_news_comes_up_again_on_the_next_call(self):
@@ -104,7 +106,7 @@ class WholeCallTests(call_fakes.CallCase):
         self.crew.finish(self.crew.sent[0][0], "Four bugs.\n\n[OPTIONS: Fix all | Skip]")
         await self.desk.poll()
         await self.time.advance(1)
-        await self.happen(link.Sound(PCM))
+        await self.happen(link.Sound(SPOKEN))
         await self.turn(link.Words("assistant", "شو بتفضل نعمل؟", final=True))
         await self.say("playback", idle=True)
         self.assertEqual(self.page.of("tasks")[-1]["tasks"][0]["choices"], ["Fix all", "Skip"])

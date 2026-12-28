@@ -18,7 +18,8 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +27,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import briefing
-from .board import Board, asks as is_question, choices, labels, question
+from .board import WAITS, Board, asks as is_question, choices, labels, question, state
 from .crew import CrewError
 from .live import MAX_ANSWER, only_start, same_reply
 from .privacy import outbound
@@ -34,6 +35,7 @@ from .prompts import fence, language_rule, without_any_marks
 from .reading import Reading
 from .settings import Settings, write_private
 from .slots import BOT_PREFIX, bot_slug, state_of
+from .updates import RANK, Update, Updates
 
 log = logging.getLogger("kiro-voice")
 
@@ -59,6 +61,7 @@ MAX_OTHERS = 30                  # other sessions named in one answer
 BOTS_FRESH_SECONDS = 15.0
 BOARD_FRESH_SECONDS = 4.0
 MAX_CARDS, MAX_CARD = 6, 6000
+_ABOUT: ContextVar[tuple[str, str] | None] = ContextVar("about", default=None)   # whom the tool call that runs is about
 FOLDER = "Kiro Voice"            # where the sessions this app starts are filed
 
 
@@ -106,7 +109,7 @@ class Card:
     text: str = field(repr=False)
 
 
-Listener = Callable[[Task], Awaitable[None]]
+Listener = Callable[[Update], Awaitable[None]]
 Changed = Callable[[], Awaitable[None]]
 
 
@@ -124,6 +127,7 @@ class Ledger:
     def __init__(self, path: Path) -> None:
         self._path = path
         self.tasks: dict[str, Task] = {}
+        self.updates = Updates()
         self.counter = 0
         self.last_call_ended = 0.0
         self.last_call_seconds = 0.0
@@ -139,6 +143,11 @@ class Ledger:
                 task = Task(**{k: v for k, v in row.items() if k in names})
                 self.tasks[task.id] = task
             self.counter = int(raw.get("counter") or len(self.tasks))
+            self.updates = Updates(raw.get("updates") or [], int(raw.get("updateCounter") or 0))
+            if "updates" not in raw:        # written by an earlier version
+                for task in self.tasks.values():
+                    if not task.told and task.status in RANK:
+                        self.updates.add(task.target, task.title, task.status, task.detail, task.updated, task=task.id, later=task.again)
             self.last_call_ended = float(raw.get("lastCallEnded") or 0)
             self.last_call_seconds = float(raw.get("lastCallSeconds") or 0)
             self.recent = [[str(r), str(t)] for r, t in raw.get("recent") or []]
@@ -164,6 +173,7 @@ class Ledger:
             del self.tasks[task.id]
         body = json.dumps({"counter": self.counter, "lastCallEnded": self.last_call_ended,
                            "lastCallSeconds": self.last_call_seconds, "recent": self.recent, "live": self.live,
+                           "updates": self.updates.rows(), "updateCounter": self.updates.counter,
                            "tasks": [asdict(t) for t in self.tasks.values()]})
         write_private(self._path, body)
 
@@ -202,6 +212,10 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
          "task_id": {"type": "string", "description": "Shows that task's whole latest answer instead of text."}}}},
     {"name": "put_through", "description": "Connect the owner straight to one task, Bot or session of theirs, also one you did not start, or end that with target 'back'.",
      "parameters": {"type": "object", "required": ["target"], "properties": {"target": {"type": "string", "description": "A task id, a Bot's name, a session's title or part of it, or 'back'."}}}},
+    {"name": "next_update", "description": "Get the next update that waits to be told. Call it when the owner says 'next', 'go on', 'what else', asks what is new, or says that they are done with this subject.",
+     "parameters": {"type": "object", "properties": {"about": {"type": "string", "description": "Only when the owner names the subject they want to hear about."}}}},
+    {"name": "stay_on_this", "description": "Keep all updates on other subjects waiting. Call it when the owner says 'stay on this', 'not now', 'wait with that' or the like, also when you have just begun to tell the next update.",
+     "parameters": {"type": "object", "properties": {}}},
 ]
 
 INSTRUCTION = """You are the voice of Kiro Crew, on a live call with its owner. {speak}
@@ -215,7 +229,7 @@ Rules:
 4. New work, a detail, a correction or an answer to its question goes to the open task on that topic with send_to_task, also when that task has already answered: it knows the subject, a new one starts from nothing. "The same one", "it", "also" and "try again" mean that task. Only a new topic gets start_task. If two tasks could match, ask which one.
 5. Messages that start with [SESSION EVENT] come from the app, not from the owner. Tell their news in one or two short sentences, as your own work.
    The owner cannot see which subject you mean. Whenever you move to another subject, say so first and name it: "Now to the gamma tests: ...", "And on another topic, the ticket: ...". With several answers in one turn, say how many there are, then name each subject before its answer and finish it before the next. Never slide from one subject into another.
-6. What the owner is talking about now comes first. Raise waiting items at a natural gap, one per turn, questions before results. When the owner is just chatting, wants a break or says they are not working, stay with that: do not end your turns with an offer to go back to work, and do not name a task again until they do. Only a new [SESSION EVENT] may interrupt, once.
+6. What the owner is talking about now comes first. The app holds back updates on other subjects and gives them to you when the subject is over. Until then never say that something waits. When the owner says "next", "go on to the next one", "what else is there?" or "what's new?", call next_update and tell what it returns. When they want to stay on the subject, or to wait with an update, call stay_on_this, also when you have just begun to tell that update. When the owner is just chatting, wants a break or says they are not working, stay with that: do not end your turns with an offer to go back to work, and do not name a task again until they do or a [SESSION EVENT] comes.
 7. You cannot approve anything. When a task waits for an approval, say what it wants to do, in a few words, and that the owner must tap the card. A spoken yes or no to it is not an approval: do not send it to the task, say that they must tap the card.
 8. Talk like a person: short turns, no lists, no ids, no links read aloud.
 9. You can see all of the owner's sessions and Bots. Asked how they stand, call list_open; asked about one, call read_session. You can also write into any of them with send_to_task and its name, or connect the owner to it with put_through, also when you did not start it. Sum up what matters: who waits for the owner, who is working, what is new. Never say you cannot see them without trying.
@@ -272,6 +286,7 @@ class Orchestrator:
         self._clock = clock
         self._sleep = sleep
         self.ledger = Ledger(folder / "tasks.json")
+        self.updates = self.ledger.updates
         self.briefing = briefing.Briefing(folder / "briefing.json", clock)
         self.bots: list[dict[str, Any]] = []
         self._bots_at = -1e9
@@ -283,6 +298,7 @@ class Orchestrator:
         self._board_at = -1e9
         self.cards: list[Card] = []
         self._shown_cards = 0
+        self._asked: dict[str, tuple[str, str]] = {}    # sessions without a task here that wait for the owner, and with what
         self._held_back: dict[str, int] = {}     # the news of a waiting approval to which a message was held back once
         self.attachments: dict[str, Attachment] = {}
         self._pastes = 0
@@ -314,7 +330,9 @@ class Orchestrator:
                 self._set(task, WORKING, "", told=True)
             if task.kind == "bot" and not task.thread and task.status == WORKING:
                 # The answer of a Bot turn travels on the request that started it, and that request died with us.
-                self._set(task, FAILED, "Kiro Voice restarted while the Bot was working. Ask it again.")
+                why = "Kiro Voice restarted while the Bot was working. Ask it again."
+                self.updates.add(task.target, task.title, FAILED, why, self._clock(), task=task.id)
+                self._set(task, FAILED, why)
         if self._watch is None or self._watch.done():
             self._watch = asyncio.create_task(self._loop())
 
@@ -331,6 +349,7 @@ class Orchestrator:
         self.cards = []
         await self.refresh_bots()
         await self.refresh_board()
+        await self._others(told=False)
 
     def leave(self, listener: Listener, recent: list[tuple[str, str]], seconds: float = 0.0) -> None:
         if self._listener != listener:  # a bound method is a new object each time it is read: compare, never "is"
@@ -408,10 +427,41 @@ class Orchestrator:
             return False
         self._board_at = self._clock()
         try:
-            return self.board.update(await self._crew.list_slots(), self._clock())
+            changed = self.board.update(await self._crew.list_slots(), self._clock())
         except CrewError as exc:
             log.info("the session list could not be read: %s", exc.brief())
             return False
+        return changed
+
+    def _followed(self, key: str) -> bool:
+        """Is a task watching this session? Then its news comes from there."""
+        task = next((t for t in reversed(self.ledger.tasks.values()) if t.target == key), None)
+        return task is not None and (task.status in (WORKING, *WAITING) or (task.followed and self._clock() - task.updated < FOLLOW_SECONDS))
+
+    async def _others(self, told: bool = True) -> None:
+        """Questions and approvals of the owner's other sessions are told too. Their finished answers are not.
+
+        *told* is False when a call begins: what waited already stands under "Needs you" and is not read out.
+        """
+        now = {r["key"]: (APPROVAL if state(r) == APPROVAL else QUESTION, str(r.get("last_message") or "")) for r in self.board.rows
+               if state(r) in WAITS and not r.get("muted") and not self._followed(r["key"])}
+        before, self._asked = self._asked, now
+        for key in before.keys() - now.keys() if told else {u.key for u in self.updates.all if not u.task} - now.keys():
+            if not self._followed(key):
+                self.updates.settle(key)
+        for row in self.board.rows if told else []:
+            key = row["key"]
+            if key not in now or before.get(key) == now[key]:
+                continue
+            kind, text = now[key]
+            try:
+                text = (await self._crew.get_slot(key)).get("latest_reply") or text
+            except CrewError:
+                pass        # its first words are better than nothing
+            update = self.updates.add(key, self._row_name(row), kind, text[:MAX_ANSWER], self._clock())
+            self.ledger.save()
+            if self._listener is not None:
+                await self._listener(update)
 
     # -- what the model is told -----------------------------------------------------------------
     def instructions(self, language: str) -> str:
@@ -504,7 +554,10 @@ class Orchestrator:
         task = self.ledger.tasks.get(task_id)
         if task is None or task.updated != stamp or task.status not in ENDED:
             return {"error": "That one has changed. Look at it again."}
-        await self.mark_told(task.id, task.status)
+        self._told(self.updates.seen(task.target))
+        task.told = True
+        self.ledger.save()
+        await self._push()
         return {"status": "ok"}
 
     def tool_target(self, name: str, args: Any, result: dict[str, Any]) -> str:
@@ -530,9 +583,92 @@ class Orchestrator:
     def task(self, task_id: str) -> Task | None:
         return self.ledger.tasks.get(task_id)
 
-    def untold(self) -> list[Task]:
-        order = {QUESTION: 0, APPROVAL: 0, FAILED: 1, DONE: 2}
-        return sorted((t for t in self.ledger.tasks.values() if not t.told), key=lambda t: (order.get(t.status, 3), t.updated))
+    # -- updates ------------------------------------------------------------------------------------
+    def untold(self, key: str | None = None) -> list[Update]:
+        return self.updates.waiting(key)
+
+    def rank(self, key: str) -> int:
+        return min((RANK[u.kind] for u in self.updates.waiting(key)), default=9)
+
+    def updates_view(self) -> dict[str, Any]:
+        """For the page: what waits, in the order in which it will be told, and the approvals among it."""
+        shown = self.updates.shown()
+        approvals = [u for u, _state in shown if u.kind == APPROVAL]
+        return {"waiting": [{"id": u.id, "task": u.task, "key": u.key, "title": u.title, "kind": u.kind, "state": how} for u, how in shown],
+                "approval": {"title": min(approvals, key=lambda u: u.at).title, "count": len(approvals)} if approvals else None}
+
+    def titles(self) -> list[str]:
+        return list(dict.fromkeys(u.title for u in self.updates.waiting()))
+
+    def still_open(self) -> dict[str, Any]:
+        rows = [f"{u.title}: " + ("waits for an approval" if u.kind == APPROVAL else safe_line(question(u.text), 200)) for u in self.updates.all if u.open]
+        return {"still_open": fence("\n".join(rows), 1500), "say": "Say that nothing new came, then name in one sentence who still waits for an answer."} if rows else {
+            "say": "Say that nothing new came."}
+
+    def waits_about(self, name: str) -> str | None:
+        """The subject among the waiting ones that a spoken name means."""
+        want, said = norm(name), subject(name)
+        rows = self.updates.waiting()
+        return next((u.key for u in rows if want and want in (u.id, u.task, norm(u.title))), None) or next(
+            (u.key for u in rows if said and said & subject(u.title)), None)
+
+    def questions(self, ids: Iterable[str]) -> list[tuple[str, int]]:
+        """The tasks whose question is among these updates, with the number of that news."""
+        wanted = set(ids)
+        tasks = [self.ledger.tasks.get(u.task) for u in self.updates.all if u.id in wanted and u.kind == QUESTION]
+        return [(t.id, t.news) for t in tasks if t is not None]
+
+    async def heard(self, ids: Iterable[str]) -> None:
+        self._told(self.updates.heard(ids))
+        self.ledger.save()
+        await self._push()
+
+    def doubted(self, ids: Iterable[str]) -> bool:
+        again = self.updates.doubted(ids)
+        self.ledger.save()
+        return again
+
+    def spared(self, ids: Iterable[str]) -> None:
+        self.updates.spared(ids)
+
+    def _told(self, updates: Iterable[Update]) -> None:
+        for u in updates:
+            task = self.ledger.tasks.get(u.task)
+            if task is not None and task.status == u.kind and u is next(x for x in reversed(self.updates.all) if x.task == u.task):
+                task.told = True
+
+    def about(self) -> tuple[str, str] | None:
+        """The session or Bot chat that the last tool call was about: what the owner talks about now."""
+        return _ABOUT.get()
+
+    def line_topic(self) -> tuple[str, str] | None:
+        """Whoever the owner is put through to."""
+        task = self.ledger.tasks.get(self.direct)
+        return self._subject_of(task, self._peer) if self.direct else None
+
+    @staticmethod
+    def _subject_of(task: Task | None, peer: dict[str, Any] | None) -> tuple[str, str] | None:
+        if peer is not None:
+            return str(peer.get("thread") or peer["id"]), str(peer["name"])
+        return (task.target, task.title) if task is not None else None
+
+    def news_text(self, key: str, *, moves: bool, others: int) -> tuple[str, list[str]]:
+        """Everything new about one subject, for the voice, and the updates it covers."""
+        *earlier, last = self.updates.waiting(key)
+        self.updates.given(u.id for u in (*earlier, last))
+        before = ""
+        if moves:
+            before = "(If you were just talking about something else, first say that you are changing the subject and name the new one."
+            if others:
+                before = (f"(Updates on {others + 1} subjects wait. First say so and name the subject of this one, then tell this one only. "
+                          "The owner can say 'next' for the others.")
+            before += ") "
+        elif last.given > 1:
+            before = "(You began to tell this, and it is not certain that the owner heard it. Tell it once more in one short sentence, without what you two said about it since.) "
+        text = self.event_text(last, before)
+        if earlier:
+            text += "\nThis came before it and was not told either. Add it in one sentence:\n" + fence("\n---\n".join(u.text for u in earlier), 2000)
+        return text, [u.id for u in (*earlier, last)]
 
     def view(self) -> dict[str, Any]:
         """For the page: cards, Bots to mention, who the owner is connected to, and how every session stands."""
@@ -551,24 +687,26 @@ class Orchestrator:
         return {"id": t.id, "title": t.title, "kind": t.kind, "target": t.target, "status": t.status, "detail": detail,
                 "choices": choices(t.detail) if asking else [], "told": t.told, "updated": t.updated}
 
-    def event_text(self, task: Task) -> str:
-        head = (f"[SESSION EVENT] (If you were just talking about something else, first say that you are changing the subject and name the new one.) "
-                f"Task {task.id}, '{task.title}', ")
-        if task.status == QUESTION:
-            return head + "has a question. Ask the owner, then send the answer to this task.\n" + self._first_part(task)
-        if task.status == APPROVAL:
+    def event_text(self, news: Update, before: str = "") -> str:
+        task = self.ledger.tasks.get(news.task)
+        who = f"Task {task.id}, '{news.title}', " if task else f"The owner's session '{news.title}', which you did not start, "
+        head = f"[SESSION EVENT] {before}{who}"
+        if news.kind == QUESTION:
+            return head + f"has a question. Ask the owner, then send the answer to {'this task' if task else 'it with send_to_task and its name'}.\n" + self._first_part(news)
+        if news.kind == APPROVAL:
             return (head + "waits for the owner's approval. Say in a few words what it wants to do, then that the owner must answer it on the card. "
-                    "You cannot approve it. Take what it wants from the text below; if that does not tell, say that the card shows it.\n" + fence(task.detail, 300))
-        if task.status == FAILED:
+                    "You cannot approve it. Take what it wants from the text below; if that does not tell, say that the card shows it.\n" + fence(news.text, 300))
+        if news.kind == FAILED:
             return (head + "did not work. Tell the owner in one or two sentences what the reason is, in plain words, and what they can do about it. "
-                    "Take both only from the text below. If it does not give a reason, say that you do not know it; never make one up.\n" + fence(task.detail, 800))
-        return (head + ("has something new since its last answer." if task.again else "has answered.")
+                    "Take both only from the text below. If it does not give a reason, say that you do not know it; never make one up.\n" + fence(news.text, 800))
+        return (head + ("has something new since its last answer." if news.later else "has answered.")
                 + " Tell the owner the outcome in one or two sentences. If it says that work is still going on, say that it is not finished yet and that you will tell them when it is.\n"
-                + self._first_part(task))
+                + self._first_part(news))
 
-    def _first_part(self, task: Task) -> str:
-        text, note = self._reading.give(task.target, task.detail)
-        return text + (f"\n{note} The tool for that is read_result with task_id {task.id}." if note else "")
+    def _first_part(self, news: Update) -> str:
+        text, note = self._reading.give(news.key, news.text)
+        tool = f"read_result with task_id {news.task}" if news.task else "read_session with its name"
+        return text + (f"\n{note} The tool for that is {tool}." if note else "")
 
     # -- ledger changes ---------------------------------------------------------------------------
     def _new(self, title: str, kind: str, target: str) -> Task:
@@ -580,14 +718,17 @@ class Orchestrator:
 
     def _set(self, task: Task, status: str, detail: str, *, told: bool = False) -> None:
         task.status, task.detail, task.told, task.updated = status, detail[:MAX_ANSWER], told, self._clock()
+        if told:
+            self.updates.settle(task.target)
         self.ledger.save()
 
     async def _news(self, task: Task, status: str, detail: str) -> None:
         task.news += 1
+        update = self.updates.add(task.target, task.title, status, detail[:MAX_ANSWER], self._clock(), task=task.id, later=task.again)
         self._set(task, status, detail)
         log.info("task %s is now %s%s", task.id, status, " (later news)" if task.again else "")
         if self._listener is not None:
-            await self._listener(task)
+            await self._listener(update)
         elif status in WAITING:
             try:
                 await self._crew.notify(f"{task.title} needs you", safe_line(detail, 300) or "Open Kiro Voice to answer.")
@@ -599,22 +740,17 @@ class Orchestrator:
         if self._changed is not None:
             await self._changed()
 
-    async def mark_told(self, task_id: str, status: str, news: int | None = None) -> None:
-        """The voice finished saying it without being cut off. A status that moved on since then stays untold."""
-        task = self.ledger.tasks.get(task_id)
-        if task is not None and task.status == status and not task.told and news in (None, task.news):
-            task.told = True
-            self.ledger.save()
-            await self._push()
-
     # -- watching --------------------------------------------------------------------------------
     async def _loop(self) -> None:
         while True:
             await self._sleep(POLL_SECONDS)
             try:
                 await self.poll()
-                if self._listener is not None and await self.refresh_board():
-                    await self._push()
+                if self._listener is not None:
+                    changed = await self.refresh_board()
+                    await self._others()
+                    if changed:
+                        await self._push()
             except Exception:  # one bad answer must not end the watcher for every later task
                 log.exception("the watcher hit an unexpected error")
 
@@ -686,7 +822,8 @@ class Orchestrator:
     async def _later(self, task: Task, now: dict[str, Any]) -> None:
         text = now.get("last_assistant") or ""
         if now.get("last_role") == "user":
-            task.followed = False  # the owner went on in the dashboard and reads the answer there
+            task.followed, task.told = False, True  # the owner went on in the dashboard and reads the answer there
+            self.updates.seen(task.target)
             self.ledger.save()
         elif now["pending_approval"]:
             task.again = True
@@ -714,6 +851,8 @@ class Orchestrator:
             return
         if now["running"] or now["queue_len"] or now["still_working"]:
             if task.status != WORKING:  # the owner answered in the dashboard, or approved the card
+                if now.get("last_role") == "user":
+                    self.updates.seen(task.target)
                 self._set(task, WORKING, text, told=True)
                 await self._push()
             elif text and text != task.detail:
@@ -762,6 +901,7 @@ class Orchestrator:
         """Always answers: Nova stops responding when a tool result never comes."""
         if name not in {t["name"] for t in ORCHESTRATOR_TOOLS} or not isinstance(args, dict):
             return {"error": "unknown_tool"}
+        _ABOUT.set(None)
         try:
             result = await getattr(self, f"_t_{name}")(args)
         except CrewError as exc:
@@ -770,6 +910,7 @@ class Orchestrator:
             log.exception("tool %s failed", name)
             result = {"error": "tool_failed", "detail": type(exc).__name__}
         if "error" in result:
+            _ABOUT.set(None)
             if name in ("start_task", "send_to_task"):
                 result = {**result, "note": "Nothing was sent, started or saved. Never say that it was."}
         else:
@@ -839,6 +980,7 @@ class Orchestrator:
             self.ledger.save()
             await self._crew.send_chat(key, self._brief(text))
         self.ledger.save()
+        _ABOUT.set((task.target, task.title))
         return {"task_id": task.id, "status": "started"}
 
     def _open_in(self, chat: str) -> Task | None:
@@ -974,6 +1116,8 @@ class Orchestrator:
             if before.get("pending_approval") and self._hold_back(peer["id"], before.get("total") or 0):
                 return NOT_BY_WORDS
             sent = await self._crew.send_chat(peer["id"], self._brief(text))  # refused: no task is left behind
+            self.updates.settle(peer["id"], text)
+            _ABOUT.set(self._subject_of(None, peer))
             task = self._new(peer["name"], "chat", peer["id"])
             task.baseline = before.get("total") or 0
             self.ledger.save()
@@ -993,6 +1137,7 @@ class Orchestrator:
             return self._which(hits)
         if task is None:
             return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
+        _ABOUT.set((task.target, task.title))
         if task.status == APPROVAL and self._hold_back(task.id, task.news):
             return NOT_BY_WORDS
         text, problem = self._with_attachments(str(args.get("text") or "").strip(), args.get("attach"))
@@ -1017,6 +1162,7 @@ class Orchestrator:
             return {"status": "sent"}
         before = await self._read(task)
         sent = await self._crew.send_chat(task.target, self._brief(text))
+        self.updates.settle(task.target, text)
         task.again, task.followed = False, True
         task.baseline, task.sent_at = before.get("total") or 0, self._clock()
         self._set(task, WORKING, "", told=True)
@@ -1124,6 +1270,7 @@ class Orchestrator:
             return {"error": "several sessions match; ask which one" if hits else "no session has that name",
                     "sessions": fence("\n".join(self._row_name(r) for r in (hits or rows)[:15]), 1500)}
         row = await self._crew.get_slot(hits[0]["key"])
+        _ABOUT.set((hits[0]["key"], self._row_name(hits[0])))
         full, start = row.get("latest_reply") or "", row.get("last_message") or row.get("last_assistant") or ""
         out = {"session": fence(self._row_name(hits[0]), 100), "state": state_of(row), "last_active": self._age(row) or "unknown"}
         if row.get("options"):
@@ -1151,6 +1298,7 @@ class Orchestrator:
         task = self._task(args.get("task_id"))
         if task is None:
             return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
+        _ABOUT.set((task.target, task.title))
         answer, whole = await self._answer(task)
         if not whole and answer:
             return {"status": task.status, "text": fence(answer, 300), "note": ONLY_START}
@@ -1209,4 +1357,5 @@ class Orchestrator:
             rows = self._by_urgency(await self._crew.list_slots())
             return {"error": "no such task, Bot or session; use a name from these lists if one fits", "bots": [b["name"] for b in self.bots],
                     "sessions": fence("\n".join(self._row_name(r) for r in rows if not r.get("bot"))[:1500], 1500)}
+        _ABOUT.set(self.line_topic())
         return {"status": "connected", "rule": self._direct_rule()}
