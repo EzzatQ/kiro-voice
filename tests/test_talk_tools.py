@@ -118,7 +118,7 @@ class Basics(Case):
     def test_tool_list(self):
         self.assertEqual([t["name"] for t in TOOLS if t["async"]], ["list_sessions", "get_status", "read_latest"])
         self.assertEqual({t["name"]: set(t["parameters"]["properties"]) for t in TOOLS}, {
-            "list_sessions": set(), "get_status": {"session"}, "read_latest": {"session", "part"},
+            "list_sessions": set(), "get_status": {"session"}, "read_latest": {"session", "next", "part"},
             "send_instruction": {"session", "text"}, "relay_user_request": {"message"},
             "cancel_pending": {"pendingId"}, "set_language": {"bcp47"}, "stop_listening": set()})
 
@@ -274,7 +274,7 @@ class Finding(Case):
         self.crew.rows[0]["last_message"] = self.crew.rows[0]["latest_reply"] = answer
         first = await self.run_tool("read_latest")
         self.assertIn("part 1 of 4", first["note"])
-        heard = [first] + [await self.run_tool("read_latest", part=n) for n in (2, 3.0, "4")]
+        heard = [first] + [await self.run_tool("read_latest", part=n) for n in (2, 3.0)] + [await self.run_tool("read_latest", next=True)]
         for i in range(8):
             self.assertEqual(sum(f"Cause {i}:" in x["last_assistant"] for x in heard), 1)
         self.assertNotIn("last_assistant", await self.run_tool("read_latest", part=5))

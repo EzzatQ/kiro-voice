@@ -33,9 +33,22 @@ class Notes(unittest.TestCase):
         reading, text = Reading(), "word " * 1500
         self.assertEqual(reading.give("a", "short")[1], "")
         self.assertIn("part 1 of 3", reading.give("a", text)[1])
-        self.assertIn("read part 3", reading.give("a", text, 2)[1])
+        self.assertIn("part 2 of 3", reading.give("a", text, 2)[1])
         self.assertIn("the last one", reading.give("a", text, 3)[1])
         self.assertEqual(reading.give("a", text, 4)[0], "")
+
+    def test_the_app_knows_where_the_voice_stopped(self):
+        reading, text = Reading(), " ".join(f"w{i}" for i in range(2500))
+        heard = [reading.give("a", text)[0], reading.give("a", text, 1, True)[0], reading.give("a", text, None, "true")[0]]
+        reading.give("b", text)
+        heard.append(reading.give("a", text, 1, True)[0])
+        words = [w for t in heard for w in t.split() if w.startswith("w")]
+        self.assertEqual(words, text.split()[:len(words)])
+        for _ in range(3):
+            text_, note = Reading().give("c", "short", 9)
+            self.assertEqual((text_, "this was all" in note), ("", True))
+        self.assertIn("w0 ", reading.give("new", text, 1, True)[0], "nothing read yet: the start")
+        self.assertIn("newer answer", reading.give("a", "New. " + text, 1, True)[1])
 
     def test_an_answer_longer_than_what_is_kept_does_not_pass_for_whole(self):
         text = ("word " * MAX_ANSWER)[:MAX_ANSWER]

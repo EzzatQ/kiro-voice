@@ -184,10 +184,12 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
      "parameters": {"type": "object", "properties": {}}},
     {"name": "read_session", "description": "How one of the owner's sessions or Bots stands and what it last said. Works for any session, not only your tasks.",
      "parameters": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "description": "The session's title or part of it, or a Bot's name."},
-         "part": {"type": "integer", "description": "A long answer comes in parts, and each result says how many there are. 1 is the start."}}}},
+         "next": {"type": "boolean", "description": "True to go on after the part you got last. The app knows where that was."},
+         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."}}}},
     {"name": "read_result", "description": "The latest full answer of one task, also to go on reading a long one. Quick, and does not disturb the task.",
      "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"},
-         "part": {"type": "integer", "description": "A long answer comes in parts, and each result says how many there are. 1 is the start."}}}},
+         "next": {"type": "boolean", "description": "True to go on after the part you got last. The app knows where that was."},
+         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."}}}},
     {"name": "stop_task", "description": "Stop a running task because the owner said so.",
      "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"}}}},
     {"name": "search_memory", "description": "Look something up in the owner's shared Kiro Crew memory. It does not hold what a Bot knows: ask that Bot.",
@@ -208,7 +210,7 @@ Rules:
 1. If something needs looking up, files, tools or more than a moment, call start_task. Never guess, and never say something is done until a [SESSION EVENT] says so.
 2. To hand something over, call the tool first and speak after its answer. Say that something was sent, passed on, asked or started only when the tool answered so in this turn; if it answered with an error, say plainly that it was not sent. Never say that you will send, start or check something without calling the tool in the same turn, one call for each thing you promise. This holds in every language. The owner's spoken answer to a task's question reaches it only through send_to_task: call it as soon as they have answered. After that keep talking: you never need to wait for a task.
 3. A follow-up question about something a session or Bot already answered: answer it yourself from what you have been given in this conversation, including the parts you did not say aloud. If it is not there, call read_result or read_session. Only if it is still missing, or the owner tells you to ask or check again, ask the session with send_to_task.
-   When they want more of an answer ("tell me more", "explain that", "what exactly did it say?"), the limits on length in the other rules do not hold. Tell them what you have not said yet: reasons, steps, findings, names, numbers. Never give the same summary again in other words. Each further "more" goes on from there. Asked about one point, tell all that the answer says about that point. Asked for the whole answer, or for it word for word, read it out from its start to its end. A long answer comes in parts: when the part you have is used up, call read_result or read_session with the next part before you speak. When nothing is left, say that this was all and offer to ask the session. Add nothing that the answer does not say.
+   When they want more of an answer ("tell me more", "explain that", "what exactly did it say?"), the limits on length in the other rules do not hold. Tell them what you have not said yet: reasons, steps, findings, names, numbers. Never give the same summary again in other words. Each further "more" goes on from there. Asked about one point, tell all that the answer says about that point. Asked for the whole answer, or for it word for word, read it out from its start to its end, exactly as written, at most three short paragraphs in one turn, then ask whether to go on. A long answer comes in parts: when the part you have is used up, call read_result or read_session with next before you speak. When nothing is left, say that this was all and offer to ask the session. Add nothing that the answer does not say.
 4. New work, a detail, a correction or an answer to its question goes to the open task on that topic with send_to_task, also when that task has already answered: it knows the subject, a new one starts from nothing. "The same one", "it", "also" and "try again" mean that task. Only a new topic gets start_task. If two tasks could match, ask which one.
 5. Messages that start with [SESSION EVENT] come from the app, not from the owner. Tell their news in one or two short sentences, as your own work.
    The owner cannot see which subject you mean. Whenever you move to another subject, say so first and name it: "Now to the gamma tests: ...", "And on another topic, the ticket: ...". With several answers in one turn, say how many there are, then name each subject before its answer and finish it before the next. Never slide from one subject into another.
@@ -1108,7 +1110,7 @@ class Orchestrator:
         if row.get("options"):
             out["choices"] = fence(" / ".join(row["options"]), 400)
         if full:
-            text, note = self._reading.give(hits[0]["key"], full, args.get("part"))
+            text, note = self._reading.give(hits[0]["key"], full, args.get("part"), args.get("next"))
             return {**out, **({"latest_reply": text} if text else {}), **({"note": note} if note else {})}
         out["last_message_from"] = "the owner" if row.get("last_role") == "user" else "the session"
         return {**out, "last_message_start": fence(start or "nothing yet", 300),
@@ -1133,7 +1135,7 @@ class Orchestrator:
         answer, whole = await self._answer(task)
         if not whole and answer:
             return {"status": task.status, "text": fence(answer, 300), "note": ONLY_START}
-        text, note = self._reading.give(task.target, answer or "nothing yet", args.get("part"))
+        text, note = self._reading.give(task.target, answer or "nothing yet", args.get("part"), args.get("next"))
         return {"status": task.status, **({"text": text} if text else {}), **({"note": note} if note else {})}
 
     async def _t_stop_task(self, args: dict[str, Any]) -> dict[str, Any]:

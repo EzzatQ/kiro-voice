@@ -54,9 +54,9 @@ TOOLS = [
     _tool("get_status", "Tells what one session is doing now, with the start of its last reply.",
           {"session": _SESSION}, background=True),
     _tool("read_latest", "Reads the last reply of one session, a long one part by part.",
-          {"session": _SESSION, "part": {"type": "integer", "minimum": 1,
-                                         "description": "Which part; 1, the start, if left out. Each result says how "
-                                                        "many there are."}},
+          {"session": _SESSION, "next": {"type": "boolean", "description": "True to go on after the part you got last."},
+           "part": {"type": "integer", "minimum": 1,
+                    "description": "Only to jump to one part; 1, the start, if left out."}},
           background=True),
     _tool("send_instruction", "Prepares a message that you worded for a session, on the owner's explicit wish. It does "
                               "not send: the owner must confirm it on the screen.",
@@ -282,7 +282,7 @@ class TalkTools:
         key = await self._find(args.get("session"))
         row = await self._crew.get_slot(key)
         last, full = row.get("last_assistant") or "", row.get("latest_reply") or ""
-        text, note = self.reading.give(key, last or full, args.get("part"))
+        text, note = self.reading.give(key, last or full, args.get("part"), args.get("next"))
         if last and last != full and only_start(last):       # the session list has only the start of a reply
             text, note = fence(last, STATUS_READ), ONLY_START
         return _summary(row) | ({"last_assistant": text} if text else {}) | ({"note": note} if note else {})

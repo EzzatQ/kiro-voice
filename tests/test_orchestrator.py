@@ -677,8 +677,8 @@ def causes(text):
 async def rest(desk, name, args, key):
     """What the voice reads after the first part, until nothing is left."""
     texts = []
-    for part in range(2, 20):
-        out = await desk.execute(name, {**args, "part": part})
+    for _ in range(20):
+        out = await desk.execute(name, {**args, "next": True})
         if key not in out:
             assert "this was all" in out["note"], out
             return texts

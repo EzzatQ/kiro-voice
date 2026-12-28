@@ -37,25 +37,27 @@ def part_number(value: Any) -> int:
 
 
 class Reading:
-    """Which answer was read last, per session: part 2 of a newer answer would make no sense after part 1 of the old one."""
+    """Where the voice is in each session's answer. Kept here, not by the voice: it may forget, and its connection is renewed."""
 
     def __init__(self) -> None:
-        self._begun: dict[str, str] = {}
+        self._at: dict[str, tuple[str, int]] = {}     # the start of the answer, and the part given last
 
-    def give(self, key: str, text: str, part: Any = 1) -> tuple[str, str]:
-        """The fenced part, "" when there is none, and what the voice must know about it."""
-        found, number = parts(text), part_number(part)
+    def give(self, key: str, text: str, part: Any = 1, onward: Any = False) -> tuple[str, str]:
+        """The fenced part, "" when there is none, and what the voice must know about it. *onward*: the one after the last."""
+        found = parts(text)
         start = found[0][:_KNOWN_BY]
-        changed = number > 1 and self._begun.get(key, start) != start
-        self._begun[key] = start
+        known, last = self._at.get(key, (start, 0))
+        number = last + 1 if onward is True or onward == "true" else part_number(part)
+        changed = number > 1 and known != start
         if changed:
             number = 1
+        self._at[key] = start, min(number, len(found))
         if number > len(found):
-            return "", (f"There is no part {number}: the answer ends with part {len(found)}. If you have told all of it, say that this was "
+            return "", (f"There is nothing after part {len(found)}, the last one. If you have told all of it, say that this was "
                         "all and offer to ask the session itself for more.")
         notes = ["This is a newer answer than the one you read from before, so it starts again with part 1."] if changed else []
         if number < len(found):
-            notes.append(f"This is part {number} of {len(found)}. When the owner wants more than it holds, read part {number + 1}.")
+            notes.append(f"This is part {number} of {len(found)}. When the owner wants more than it holds, read on with next.")
         elif len(text) >= MAX_ANSWER:
             notes.append("The answer goes on, but only the session's own chat has the rest.")
         elif number > 1:
