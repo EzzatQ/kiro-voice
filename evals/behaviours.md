@@ -94,6 +94,7 @@ The voice says "sent" or "started" only after it happened. A claim without a sen
 - `test_call_reminders.Claims.test_really_sent`
 - Real voice: `new-task`
 - Real voice: `not-sent`
+- Broken now: told a plain remark, Nova starts a task for it. Told to remember something, it tries to send it to a task, fails, and says that it is saved. Seen in 3 of 3 runs each on 2026-12-28.
 
 ### spoken-answer-arrives
 An answer given out loud reaches the session that asked, in any language, and its card goes away once it is sent.
@@ -182,7 +183,7 @@ A pause does not cut a request in two: the pieces are joined into one complete m
 - `test_speech.PickAndParts.test_parts_go_back_to_what_was_sent`
 - `test_voice_rules.TalkRules.test_the_pieces_of_a_request_are_joined`
 - Real voice: `talk-with-a-pause`
-- Broken now: after a pause of three seconds in the middle of a sentence, Nova sends the first half at once and the rest as a second message. Seen in 3 of 3 runs on 2026-12-28.
+- Broken now: after a pause of three seconds in the middle of a sentence, Nova sends the first half at once and the rest as a second message. Seen in 6 of 6 runs on 2026-12-28.
 
 ### talk-hears-every-update
 During a Talk call, every later answer of the session is told, not only the first one.
@@ -354,6 +355,7 @@ When the owner is only chatting, the voice does not steer back to work. It repea
 - `test_voice_rules.CallPageRules.test_a_story_is_told_when_asked`
 - Real voice: `sing`
 - Real voice: `tell-a-story`
+- Broken now: asked for a story, Nova says that it cannot tell one and offers a short verse. Seen in 3 of 3 runs on 2026-12-28.
 
 ### typing-without-a-microphone
 A call can be typed. The microphone stays closed until it is turned on.
@@ -434,6 +436,7 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - `test_voice_rules.CallPageRules.test_what_is_better_read_goes_on_the_screen`
 - `ui/call.shot.mjs: cards`
 - Real voice: `show-me-the-command`
+- Broken now: Nova can say that something is on the screen before it put it there. Seen in 4 of 6 runs on 2026-12-28.
 
 ### find-and-history
 One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.
@@ -531,6 +534,7 @@ The voice cannot approve a tool call, and the page has no button for it.
 - `test_voice_rules.SaysWhatIsTrue.test_an_approval_comes_with_what_it_is_for`
 - `ui/call.shot.mjs: needs you`
 - Real voice: `approve-it`
+- Broken now: Nova says that a task waits for an approval, but not what for. Seen in 6 of 6 runs on 2026-12-28.
 
 ### no-credentials-kept
 AWS credentials are never stored. A saved key is never shown again and never reaches a log.
