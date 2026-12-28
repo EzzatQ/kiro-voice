@@ -1,6 +1,6 @@
 // Which build this is. The release tool rewrites the three lines below.
 export const VERSION = '0.1.0'
-export const BUILD = '0.1.0+dev.20261228.7'
+export const BUILD = '0.1.0+dev.20261228.8'
 export const UI_HASH = '0982dd267cbc2de2'
 
 // The same for every copy of this module in the page: the dashboard may load the chip and the page apart.

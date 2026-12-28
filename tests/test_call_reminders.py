@@ -3,7 +3,7 @@ import unittest
 
 from backend.claims import ANSWER_CHECKS, ANSWER_WINDOW, NOT_ANSWERED, NOT_CHECKED, NOT_SENT, SENT_GRACE, SENT_RECENT
 from backend.providers import link as links
-from tests.call_fakes import PCM, CallCase, settle, task
+from tests.call_fakes import PCM, CallCase, news as update, settle, task
 
 
 class Reminding(CallCase):
@@ -119,8 +119,9 @@ class Claims(Reminding):
 
 class Questions(Reminding):
     async def ask(self, news=1):
-        self.desk.tasks["t1"] = item = task("t1", "question", news)
-        await self.desk.listener(item)
+        self.desk.tasks["t1"] = task("t1", "question", news)
+        self.desk.waiting = [update("t1", "question")]
+        await self.desk.listener(self.desk.waiting[0])
         await self.time.advance(0.5)
         await self.answer("It asks which color.")
         await self.time.advance(2)

@@ -42,6 +42,10 @@ class CallPageRules(unittest.TestCase):
     def test_what_is_better_read_goes_on_the_screen(self):
         self.has("For a command, code, a link, a list", "call show_card first", "only after show_card answered so in this turn")
 
+    def test_one_subject_at_a_time(self):
+        self.has("The app holds back updates on other subjects", "Until then never say that something waits", "call next_update and tell what it returns",
+                 "call stay_on_this, also when you have just begun to tell that update")
+
     def test_it_cannot_approve(self):
         self.has("You cannot approve anything", "the owner must tap the card", "A spoken yes or no to it is not an approval")
 
@@ -65,9 +69,9 @@ class SaysWhatIsTrue(Base):
     async def test_an_approval_comes_with_what_it_is_for(self):
         await self.call()
         await self.start()
-        task = self.task("t1")
-        task.status, task.detail = "approval", "I want to delete the folder old drafts."
-        text = self.o.event_text(task)
+        self.gw.finish(self.task("t1").target, "I want to delete the folder old drafts.", pending_approval=True)
+        await self.o.poll()
+        text = self.told_text("t1")
         self.assertIn("Say in a few words what it wants to do", text)
         self.assertIn("delete the folder old drafts", text)
 
@@ -113,7 +117,7 @@ class LongAnswers(Base):
         await self.start()
         self.gw.finish(self.task("t1").target, "Found three flights. " + "Details follow. " * 230 + "The last one leaves at nine.")
         await self.o.poll()
-        told = self.o.event_text(self.task("t1"))
+        told = self.told_text("t1")
         self.assertIn("Found three flights.", told)
         self.assertIn("read on with next", told)     # a long one comes in parts, and the voice is told how to get the rest
         self.assertNotIn("The last one leaves at nine.", told)

@@ -2,10 +2,11 @@ import asyncio
 import unittest
 from unittest import mock
 
+from backend.call_news import NewsQueue
 from backend import aws
 from backend.providers import link as links
 from backend.talk_tools import TOOLS
-from tests.call_fakes import KEY, CallCase, settle, task
+from tests.call_fakes import KEY, CallCase, news, settle
 
 
 class Refusals(CallCase):
@@ -136,15 +137,15 @@ class Connecting(CallCase):
         self.assertEqual(self.settings.meter().data["days"].popitem()[1]["gemini/gemini-4-live"]["sessions"], 1)
 
     async def test_desk_setup(self):
-        self.desk.tasks = {"t1": task(), "t2": task("t2", told=True)}
+        self.desk.waiting = [news()]
         await self.begin(desk=True, timeZone="America/New_York")
         self.assertIsNone(self.call.talk)
         self.assertEqual(self.link.setup.instructions("en-US"), "desk in en-US")
         self.assertIs(self.link.setup.tools, self.desk.tools)
         self.assertEqual((self.desk.zone, self.desk.follow_language, self.desk.other_languages, self.desk.last_words),
                          ("America/New_York", True, (), ""))
-        self.assertEqual(self.page.of("tasks"), [{"t": "tasks", "tasks": ["t1", "t2"], "past": {"at": 5, "lines": []}}])
-        self.assertEqual(self.link.all("note"), ["[SESSION EVENT] news of t1 done 1"])
+        self.assertEqual(self.page.of("tasks"), [{"t": "tasks", "tasks": [], "past": {"at": 5, "lines": []}}])
+        self.assertEqual(self.link.all("note"), ["[SESSION EVENT] news of t1 done"])
 
     async def test_time_zone_is_checked(self):
         for zone, kept in (("UTC", "UTC"), ("A/B/C", "A/B/C"), ("A/B/C/D", ""), ("a b", ""), ("x" * 41, ""), (3, ""),
@@ -206,7 +207,7 @@ class Greeting(CallCase):
 
     async def test_said_once_and_before_news(self):
         self.desk.on_going = True
-        self.desk.tasks = {"t1": task()}
+        self.desk.waiting = [news()]
         await self.begin(desk=True)
         notes = self.link.all("note")
         self.assertEqual(len(notes), 1)
@@ -223,7 +224,8 @@ class Greeting(CallCase):
     async def test_not_when_the_owner_spoke_first(self):
         self.prepare = lambda link: link.events.put_nowait(links.Words("user", "hi there"))
         self.new()
-        with mock.patch("backend.call_news.NewsQueue._opening", lambda q: self.time.sleep(0.25)):
+        ready, late = NewsQueue._ready, self.time.now + 0.25
+        with mock.patch.object(NewsQueue, "_ready", lambda q, now: ready(q, now) if now >= late else None):
             await self.say("start", sessionKey="s1")
             await self.time.advance(1)
         self.assertEqual(self.link.all("note"), [])

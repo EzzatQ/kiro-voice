@@ -1,10 +1,10 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.7'
-import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261228.7'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261228.7'
-import { trouble } from './trouble.mjs?v=0.1.0+dev.20261228.7'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.8'
+import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261228.8'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261228.8'
+import { trouble } from './trouble.mjs?v=0.1.0+dev.20261228.8'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
