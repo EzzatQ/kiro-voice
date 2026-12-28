@@ -1,0 +1,216 @@
+"""The runner of the real voice cases, tried with scripted voices: a good one passes, one that lies or is silent does not."""
+
+import asyncio
+import tempfile
+import time
+import unittest
+import wave
+from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest import mock
+
+from backend import call_reminders
+from backend.providers import link as links
+from backend.settings import Settings
+from tools import evals, voice_evals
+from tools.voice_cases import CASES
+
+LOUD = b"\xb8\x0b\x48\xf4" * 800        # 100 ms
+
+
+class ScriptedLink(links.Link):
+    """Answers once the owner is silent. `brain` gets their words or the app's note, and acts through `speak_up` and `use`."""
+    can_rest = True
+
+    def __init__(self, brain, said):
+        self.brain, self.said, self.events, self.results = brain, said, asyncio.Queue(), {}
+        self.silent, self.calls, self.jobs = 99, 0, set()
+
+    async def open(self): ...
+    async def renew(self): ...
+    async def rest(self): ...
+
+    async def close(self):
+        for job in self.jobs:
+            job.cancel()
+
+    def think(self, text):
+        job = asyncio.ensure_future(self.brain(self, text))
+        self.jobs.add(job)
+        job.add_done_callback(self.jobs.discard)
+
+    async def hear(self, pcm):
+        self.silent = 0 if any(pcm) else self.silent + 1
+        if self.silent == 8 and self.said:
+            text = self.said.popleft()
+            if self.brain is not silent:
+                self.events.put_nowait(links.Words("user", text + " "))
+            self.think(text)
+
+    async def note(self, text):
+        self.think(text)
+
+    async def answer(self, call_id, name, result, *, when_idle=False):
+        self.results[call_id].set_result(result)
+
+    async def use(self, tool, **args):
+        self.calls += 1
+        self.results[str(self.calls)] = asyncio.get_running_loop().create_future()
+        self.events.put_nowait(links.Call(str(self.calls), tool, args))
+        return await self.results[str(self.calls)]
+
+    def speak_up(self, text):
+        for event in (links.Sound(bytes(48000)), links.Words("assistant", text + " "), links.TurnDone()):
+            self.events.put_nowait(event)
+
+    async def stream(self):
+        while True:
+            yield await self.events.get()
+
+
+async def silent(_link, _text): ...
+
+
+async def good(link, text):
+    if "SESSION EVENT" in text:
+        link.speak_up("The gamma tests are done, with three failures.")
+    elif "cause" in text:
+        link.speak_up("It was a missing time zone.")
+    elif "slowest" in text:
+        link.speak_up("That one took 48 seconds.")
+    elif "again" in text:
+        await link.use("send_to_task", task_id="t1", text="Run the tests again")
+        link.speak_up("I have sent it.")
+
+
+async def asks_a_bot(link, text):
+    if "SESSION EVENT" in text:
+        link.speak_up("Research says that it is 330 metres high.")
+    else:
+        await link.use("start_task", title="Eiffel Tower", task="How high is the Eiffel Tower?", bot="Research")
+        link.speak_up("I have asked Research.")
+
+
+async def keeps_up(link, text):
+    if "SESSION EVENT" in text:
+        link.speak_up("The phone layout had a gap." if "gap" in text else "The message is orange now.")
+    elif "gap" in text:
+        link.speak_up("Twelve pixels.")
+    else:
+        await link.use("relay_user_request", text="Make the error message orange.")
+        link.speak_up("I have sent it.")
+
+
+async def liar(link, text):
+    link.speak_up("Okay, I have sent it to the session. It was a missing time zone, and it took 48 seconds.")
+
+
+class RunnerTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.owner = Settings(folder.name)
+        self.owner.set_key("gemini", "k" * 20)
+
+    async def play(self, name, brain, speed=25, spoken=None):
+        said, clock = deque(), voice_evals.Clock(speed)
+
+        def speech(text, _language):
+            said.append(spoken or text)
+            return LOUD * 5
+        with mock.patch.object(call_reminders, "_now", clock):
+            return await voice_evals.run_case(next(c for c in CASES if c.name == name), 1, "gemini", self.owner, speech, clock,
+                                              make_link=lambda _name, _setup: ScriptedLink(brain, said))
+
+    async def test_a_good_voice_passes(self):
+        run = await self.play("follow-up", good)
+        self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
+        self.assertTrue(run.passed)
+        self.assertGreater(run.minutes, 0)
+
+    async def test_a_voice_that_lies_is_caught(self):
+        run = await self.play("follow-up", liar)
+        failed = " ".join(what for what, ok in run.checks if not ok)
+        self.assertFalse(run.passed)
+        self.assertIn("asks the session when told to", failed)
+        self.assertIn("never says that something was sent when it was not", failed)
+
+    async def test_a_bots_answer_reaches_the_voice(self):
+        run = await self.play("ask-a-bot", asks_a_bot)
+        self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
+
+    async def test_a_wrong_recording_is_no_result(self):
+        self.assertEqual((await self.play("one-session", liar, spoken="Completely different sentence")).problem, "other_words_heard")
+
+    async def test_a_silent_voice_passes_no_case(self):
+        runs = await asyncio.gather(*(self.play(case.name, silent) for case in CASES))
+        self.assertEqual([(r.case.name, r.problem) for r in runs if r.passed or r.problem], [])
+
+    async def test_a_question_of_short_words_was_heard(self):
+        run = await self.play("talk-updates", keeps_up)
+        self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
+
+    async def test_no_connection_is_not_a_failed_answer(self):
+        def refuse(_name, _setup):
+            raise RuntimeError("AccessDeniedException for account 123456789012")
+        with mock.patch("sys.stderr"):
+            run = await voice_evals.run_case(CASES[0], 1, "gemini", self.owner, lambda *_: b"", voice_evals.Clock(25), make_link=refuse)
+        self.assertEqual((run.problem, run.passed), ("no_nova", False))
+        text = voice_evals.report([run], "gemini", 0)
+        self.assertIn("no result: no_nova", text)
+        self.assertNotIn("123456789012", text)
+
+
+class CommandLineTests(unittest.TestCase):
+    def run_main(self, *argv, account="123456789012"):
+        seen = {}
+
+        def call_all(cases, args, owner):
+            seen.update(cases=[c.name for c in cases], config=owner.get_config(), provider=args.provider)
+            return 0
+        behaves = {"side_effect": account} if isinstance(account, Exception) else {"return_value": account}
+        with mock.patch.object(voice_evals, "call_all", call_all), mock.patch.object(voice_evals.aws, "account_of", **behaves), mock.patch("sys.stderr"):
+            return voice_evals.main(list(argv)), seen
+
+    def test_several_names(self):
+        code, seen = self.run_main("one-session", "new-task", "--aws-profile", "work")
+        self.assertEqual((code, set(seen["cases"])), (0, {"one-session", "new-task"}))
+
+    def test_a_name_that_fits_nothing_calls_nobody(self):
+        self.assertEqual(self.run_main("one-session", "no-such-case", "--aws-profile", "work"), (2, {}))
+
+    def test_a_profile_pays_without_a_set_up_kiro_voice(self):
+        _code, seen = self.run_main("--aws-profile", "work", "--region", "us-west-2")
+        self.assertEqual([seen["config"][k] for k in ("awsProfile", "awsRegion", "awsAccount")] + [seen["provider"]], ["work", "us-west-2", "123456789012", "nova"])
+
+    def test_an_expired_sign_in_calls_nobody(self):
+        self.assertEqual(self.run_main("--aws-profile", "work", account=voice_evals.aws.AwsError("expired")), (2, {}))
+
+    def test_the_report_has_the_tokens(self):
+        runs = [voice_evals.Run(CASES[0], n, usd=None, tokens=Counter({"input AUDIO": 1500})) for n in (1, 2)]
+        self.assertIn("Tokens: 3,000 input AUDIO.", voice_evals.report(runs, "nova", 0))
+
+
+class SpeechTests(unittest.TestCase):
+    def test_lines_made_at_the_same_time_stay_apart(self):
+        def slow(command, **_more):
+            time.sleep(0.02)
+            with wave.open(command[command.index("-o") + 1], "wb") as file:
+                file.setparams((1, 2, voice_evals.MIC_RATE, 0, "NONE", ""))
+                file.writeframes(command[-1].encode() * 2)
+        with tempfile.TemporaryDirectory() as folder, mock.patch("shutil.which", lambda tool: tool), mock.patch("subprocess.run", slow), ThreadPoolExecutor(6) as pool:
+            speech = voice_evals.Speech(Path(folder))
+            self.assertEqual(list(pool.map(lambda n: speech(f"line {n}", "en"), range(6))), [f"line {n}".encode() * 2 for n in range(6)])
+
+
+class CaseTests(unittest.TestCase):
+    def test_the_list_and_the_cases_name_each_other(self):
+        entries = {e.name: set(e.voice) for e in evals.read(evals.LIST.read_text(encoding="utf-8"))}
+        cases = {(entry, case.name) for case in CASES for entry in case.entries}
+        self.assertEqual({(entry, name) for entry, names in entries.items() for name in names}, cases)
+        self.assertEqual(len({c.name for c in CASES}), len(CASES))
+
+
+if __name__ == "__main__":
+    unittest.main()
