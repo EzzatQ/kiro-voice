@@ -1,16 +1,17 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.9'
-import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.9'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.9'
-import { GROUPS, asText, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.9'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.13'
+import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.13'
+import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.13'
+import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261228.13'
+import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.13'
 
 const h = React.createElement
 const LIVE_MS = 1000
 const LIST_MS = 5000
 const SHOWN = 500
 const gone = (e) => !!e && e.status === 404
-const address = (id, start, share) => `${apiBase}/debug/${encodeURIComponent(id)}?start=${start}${share ? '&share=1' : ''}`
+const address = (id, start) => `${apiBase}/debug/${encodeURIComponent(id)}?start=${start}`
 
 // Asks again after `ms` for as long as `fn` says so.
 function useAgain(fn, ms, deps) {
@@ -45,45 +46,6 @@ export function Logs({ api, go }) {
     !d ? !err && h('p', { role: 'status' }, 'Loading') : !logs.length ? h('p', { className: 'kv-dbg-none' }, 'There are no logs yet.')
       : h('ul', { className: 'kv-list', 'aria-label': 'Logs' }, logs.map((x) => h('li', { key: x.id, className: 'kv-row' }, h('button', { type: 'button', className: 'kv-dbg-log', onClick: () => go('debug', x.id) },
         h('strong', null, callName(x)), h('small', null, [when(x.at), clock(x.seconds * 1000), serviceName(x), sizeOf(x.bytes)].filter(Boolean).join(' · ')), x.live && h('span', { className: 'kv-rec' }, 'Being written')))))))
-}
-
-function save(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-// The copy to give away is read again from the backend, which hides more in it than on this page.
-async function shareable(api, id) {
-  const rows = []
-  for (let start = 0, more = true; more;) {
-    const x = await api.get(address(id, start, true))
-    rows.push(...x.events)
-    start = x.next
-    more = x.more
-  }
-  return asText(rows.find((e) => !e.kind) || {}, named(rows.filter((e) => e.kind)))
-}
-
-function Share({ api, id }) {
-  const [say, setSay] = useState('')
-  const [err, setErr] = useState('')
-  const [text, setText] = useState('')
-  const name = `kiro-voice-debug-${id}.txt`
-  const make = async () => { setErr(''); setSay('Preparing'); try { setText(await shareable(api, id)); setSay('') } catch (e) { setSay(''); setErr(errText(e)) } }
-  const copy = async () => { try { await navigator.clipboard.writeText(text); setSay('Copied') } catch (_) { setSay('Copying is blocked here. Download it instead.') } }
-  const file = () => new File([text], name, { type: 'text/plain' })
-  const phone = text && typeof File !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file()] })
-  const send = () => navigator.share({ files: [file()] }).catch(() => { /* closed without choosing */ })
-  return h(React.Fragment, null,
-    !text && h('button', { type: 'button', className: 'kv-b', disabled: say === 'Preparing', onClick: make }, 'Share'), say && h('small', { role: 'status' }, say), err && h('span', { role: 'alert', className: 'kv-err' }, err),
-    text && h('div', { className: 'kv-dbg-share', role: 'region', 'aria-label': 'Share this log' },
-      h('p', null, 'Saved keys, known kinds of keys, e-mail addresses, network addresses and your user name in paths are hidden. What was said, session names and session text are still in it, and so is a password that you said or typed. Read it before you give it to anybody.'),
-      h('div', { className: 'kv-acts' }, phone && h('button', { type: 'button', className: 'kv-b', onClick: send }, 'Send'), h('button', { type: 'button', className: 'kv-b', onClick: () => save(name, text) }, 'Download'),
-        h('button', { type: 'button', className: 'kv-b', onClick: copy }, 'Copy'), h('button', { type: 'button', className: 'kv-b text', onClick: () => { setText(''); setSay('') } }, 'Close')),
-      h('pre', { tabIndex: 0, role: 'region', 'aria-label': 'What you share' }, text.length > 20000 ? text.slice(0, 20000) + '\n(The rest is in the file.)' : text)))
 }
 
 const Timeline = memo(function Timeline({ rows, chosen, follow, onPick }) {
@@ -185,7 +147,7 @@ export function Log({ api, id, go }) {
 
 export const Debug = ({ api, id, go }) => (id ? h(Log, { key: id, api, id, go }) : h(Logs, { api, go }))
 
-export const CSS = `
+export const CSS = SHARE + `
 .kv-rec{display:inline-flex;align-items:center;gap:7px}
 .kv-rec::before{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--danger,#c33)}
 .kv-dbg-list{flex:1;min-height:0;overflow-y:auto;padding:4px 24px 24px}
@@ -199,7 +161,6 @@ export const CSS = `
 .kv-dbg-top{flex:none;max-height:55%;overflow-y:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:4px}
 .kv-dbg-top>:first-child{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
 .kv-dbg-top>.kv-acts{min-width:0}
-.kv-dbg-share{flex:1 1 100%;order:9;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 14px;border:1px solid var(--border,#8886);border-radius:12px}
 .kv-dbg-pick{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:0 4px}
 .kv-dbg-pick .kv-select{flex:0 1 260px;width:auto}
 .kv-dbg-tabs{display:none}

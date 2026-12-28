@@ -40,7 +40,9 @@ everyLook((theme, size, look) => {
   test(`share and delete, ${look}`, async ({ page, open, problems }) => {
     await open({ theme, tab: 'debug' }, { size, call: call() })
     await openLog(page)
-    await page.getByRole('button', { name: 'Share' }).click()
+    await page.getByRole('button', { name: 'Share', exact: true }).click()
+    await allRules(page, problems, 'ways to share')
+    await page.getByRole('button', { name: 'Share everything' }).click()
     await expect(page.getByRole('region', { name: 'What you share' })).toContainText('Kiro Voice debug log')
     expect(await page.evaluate(() => window.__backend.calls.some((c) => /share=1/.test(c.path)))).toBe(true)
     for (const rule of [nothingSideways, axe, scrollersReached, readable]) await rule(page, 'share')
@@ -59,6 +61,47 @@ everyLook((theme, size, look) => {
     await expect(page.getByText('There are no logs yet.')).toBeVisible()
     await noErrors(problems, 'deleted')
   })
+})
+
+test('personal details become labels, and the person has the last word', async ({ page, open, problems }) => {
+  for (const size of [{ width: 390, height: 844 }, { width: 1100, height: 480 }]) {
+    await open({ tab: 'debug', theme: 'dark' }, { size, call: { ...call(), personal: { waits: true, found: [{ kind: 'project', texts: ['Changelog week', 'changelog'] }] } } })
+    await openLog(page)
+    await page.getByRole('button', { name: 'Share', exact: true }).click()
+    await page.getByRole('button', { name: 'Hide personal details' }).click()
+    await expect(page.getByText('The session waits for you.')).toBeVisible()
+    const file = page.getByRole('region', { name: 'What you share' })
+    await expect(file).toContainText('[project 1]')
+    await expect(file).toContainText('call listening provider=gemini') // the diagnostics
+    await expect(file).not.toContainText(/Login page|changelog/i)
+    await allRules(page, problems, 'details hidden')
+    await page.getByRole('checkbox', { name: /Login page/ }).uncheck()
+    await expect(file).toContainText('Login page')
+    await page.getByLabel('Hide another word or name').fill('goodbye')
+    await page.getByRole('button', { name: 'Hide', exact: true }).click()
+    await expect(file).toContainText('[hidden 1]')
+    await expect(file).not.toContainText(/goodbye/i)
+    const sent = await page.evaluate(() => window.__backend.calls.find((c) => c.path === '/personal' && c.method === 'POST').body.parts.join())
+    expect(sent).toContain('Login page')
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click()
+    await page.getByRole('button', { name: 'Leave out what was said' }).click()
+    await expect(file).toContainText('characters)')
+    await expect(file).not.toContainText(/Login page/)
+  }
+})
+
+test('a check that fails or is cancelled gives no file', async ({ page, open }) => {
+  await open({ tab: 'debug' }, { call: { ...call(), personal: { error: 'The session took too long.' } } })
+  await openLog(page)
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  await page.getByRole('button', { name: 'Hide personal details' }).click()
+  await expect(page.getByRole('alert')).toContainText('The session took too long.')
+  await expect(page.getByRole('region', { name: 'What you share' })).toHaveCount(0)
+  await page.evaluate(() => { window.__callFixture.personal = { found: [] } })
+  await page.getByRole('button', { name: 'Hide personal details' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect.poll(() => page.evaluate(() => window.__backend.calls.filter((c) => c.path === '/personal' && c.method === 'DELETE').length)).toBe(1)
+  await expect(page.getByRole('button', { name: 'Share everything' })).toBeVisible()
 })
 
 test('turned on in Settings, the call page shows it', async ({ page, open }) => {

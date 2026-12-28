@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 import aiohttp
 from aiohttp import web
 
-from . import aws, support
+from . import aws, personal, support
 from .crew import Crew, CrewError
 from .gate import SUBPROTOCOL, Claim, Gate
 from .live import MAX_FRAME, LiveReplies
@@ -77,12 +77,13 @@ class Services:
                                  transport=self.transport)
         self.scrubber = scrubber or Scrubber(saved_secrets(self.settings.all_keys))
         self.recorder = Recorder(self.settings, self.scrubber)
-        self.crew.on_sent = self.recorder.to_session
         self.make_link = make_link or _make_link
         self.make_call = make_call or _make_call
         self.aws_account = aws_account or aws.account_of
         self.aws_profiles = aws_profiles or aws.list_profiles
         self.desk = desk or _make_desk(self.crew, self.settings)
+        self.finder = personal.Finder(self.crew)
+        self.crew.on_sent = self._sent
         self.live = live
         if live is None and self.gateway_origin and self.secret and self.transport is http_transport:
             self.live = LiveReplies(self.gateway_origin, self.crew.app_token, live_frames,
@@ -93,6 +94,11 @@ class Services:
         self.chips = ChipLog()
         self.stop_reason = "shutdown"
         self.expiring: asyncio.Task[None] | None = None
+
+
+    def _sent(self, to: str, text: str) -> None:
+        if to != self.finder.key:       # an old log on its way to be checked is not part of the call that runs now
+            self.recorder.to_session(to, text)
 
 
 def read_port(text: str) -> int:
@@ -723,6 +729,29 @@ async def diagnostics(request: web.Request) -> dict[str, Any]:
     return await asyncio.to_thread(support.report, s.settings, s.scrubber)
 
 
+# Personal details in what the owner wants to share
+
+@route("GET", "/api/personal", Check.OWNER)
+async def personal_state(request: web.Request) -> dict[str, Any]:
+    return request.app[SERVICES].finder.view()
+
+
+@route("POST", "/api/personal", Check.OWNER, limit=MAX_CALL_BODY)
+async def find_personal(request: web.Request) -> dict[str, Any]:
+    parts = _object(request).get("parts")
+    if (not isinstance(parts, list) or not 0 < len(parts) <= personal.MAX_PARTS
+            or not all(isinstance(p, str) and 0 < len(p) <= personal.MAX_PART for p in parts)):
+        raise Refused(400, "invalid_parts", "This text cannot be checked.")
+    return await request.app[SERVICES].finder.start(parts)
+
+
+@route("DELETE", "/api/personal", Check.OWNER)
+async def stop_personal(request: web.Request) -> dict[str, Any]:
+    finder = request.app[SERVICES].finder
+    await finder.stop()
+    return finder.view()
+
+
 # Debug mode: the logs of calls
 
 async def _logs(recorder: Recorder) -> dict[str, Any]:
@@ -884,6 +913,7 @@ async def _stop(app: web.Application) -> None:
     s = app[SERVICES]
     if s.expiring:
         s.expiring.cancel()
+    await s.finder.stop()
     try:
         if s.live:
             await s.live.close()

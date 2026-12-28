@@ -1,5 +1,5 @@
 // Reads the debug log of a call: a title for each event, and what the voice knew at any moment. No page here.
-import { clock } from './parts.mjs?v=0.1.0+dev.20261228.9'
+import { clock } from './parts.mjs?v=0.1.0+dev.20261228.13'
 
 export const GROUPS = [['all', 'Everything'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
 const SERVICE = { nova: 'Amazon Nova', gemini: 'Gemini', grok: 'Grok', openai: 'OpenAI', test: 'Test tone' }
@@ -112,9 +112,9 @@ export function contextAt(events, n) {
 export const contextSize = (c) => (c.instructions ? c.instructions.text.length : 0) + (c.tools ? c.tools.text.length : 0) + c.items.reduce((sum, x) => sum + x.text.length, 0)
 
 export const when = (at) => new Date(at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
-export function asText(head, events) {
+export function asText(head, events, note = 'Keys, e-mail addresses, network addresses and user names in paths are hidden.') {
   const top = [`Kiro Voice debug log`, `Call: ${callName(head)}`, `Started: ${new Date(head.at * 1000).toISOString()}`, `Voice service: ${serviceName(head)} ${head.model || ''}`.trim(), `Language: ${head.language || ''}`,
-    '', 'Each event has a number and the time since the start. "Because of" names the event that led to it.', '"To the voice" is the exact text that was sent. Keys, e-mail addresses, network addresses and user names in paths are hidden.']
+    '', 'Each event has a number and the time since the start. "Because of" names the event that led to it.', '"To the voice" is the text that was sent.', note]
   return [...top, ...events.map((e) => {
     const { title, text } = describe(e)
     return `\n#${e.n}  ${clock(e.t * 1000)}  ${title}${e.conn ? `  [connection ${e.conn}]` : ''}${e.because ? `  (because of #${e.because})` : ''}${text ? '\n' + text.split('\n').map((l) => '    ' + l).join('\n') : ''}`

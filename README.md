@@ -169,7 +169,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 **Settings, Check for problems** tests your account, the service and the connection. Then [open an issue](https://github.com/EzzatQ/kiro-voice/issues/new/choose), without keys or private text.
 
-**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows, step by step, what the voice was sent, what it did, what was said, and everything it knew at any moment. During a call, **Show live log** opens it on the call page. You can delete it, or share it as a text file. The shared copy hides keys, e-mail and network addresses, but it still has what was said, and a password that you said or typed cannot be recognised: read it before you give it to anybody, and do not put it in a public issue.
+**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows, step by step, what the voice was sent, what it did, what was said, and everything it knew at any moment. During a call, **Show live log** opens it on the call page. You can delete it, or press **Share** to get one text file with the log and the diagnostics. **Hide personal details** lets a session on your own Kiro Crew find names, companies, projects and the like, and puts a label such as `[person 1]` in place of each. **Leave out what was said** keeps only steps, times, sizes and errors. Keys, e-mail and network addresses are always hidden. A model can miss something, for example a password that you said: read the file before you give it to anybody, and do not put it in a public issue.
 
 ## Develop
 
@@ -182,6 +182,8 @@ cd tests/ui && npm ci && npx playwright install chromium && npx playwright test
 ```
 
 After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try your copy, run `kirocrew app install <folder>`. [RELEASING.md](RELEASING.md) explains releases and how the pictures are made.
+
+`python3 tools/personal_cases.py` prints a test request for **Hide personal details**, with invented details. Give it to a model, save the answer, and `python3 tools/personal_cases.py answer.txt` says what was missed.
 
 <details>
 <summary>Where things are</summary>
@@ -198,6 +200,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `ui/dist/call.mjs`, `ui/dist/board.mjs` | The call page: the call, Needs you, Working, Find and History |
 | `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
 | `ui/dist/debug.mjs`, `ui/dist/debug-log.mjs` | The debug logs, and what the voice knew at any moment |
+| `backend/personal.py`, `ui/dist/share.mjs` | A debug log to give away, without personal details |
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |

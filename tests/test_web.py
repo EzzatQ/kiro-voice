@@ -245,6 +245,24 @@ class DebugLogs(WebCase):
             job.cancel()
 
 
+class PersonalDetails(WebCase):
+    async def test_start_look_and_stop(self):
+        self.assertEqual((await self.ask("GET", "/api/personal"))[1], {"id": 0, "state": "idle"})
+        for bad in ({}, {"parts": []}, {"parts": [""]}, {"parts": [1]}, {"parts": ["x"] * 13}, {"parts": ["x" * 45_001]}):
+            await self.assert_code(400, "invalid_parts", "POST", "/api/personal", bad)
+        self.crew.create_session = mock.AsyncMock(side_effect=asyncio.Event().wait)
+        status, body = await self.ask("POST", "/api/personal", {"parts": ["You: hello"]})
+        self.assertEqual((status, body["id"], body["state"]), (200, 1, "working"))
+        self.assertEqual((await self.ask("DELETE", "/api/personal"))[1], {"id": 1, "state": "idle"})
+
+    async def test_the_text_to_check_does_not_go_into_the_log_of_a_running_call(self):
+        self.services.recorder.to_session = mock.Mock()
+        self.services.finder.key = "check"
+        self.crew.on_sent("check", "an old log")
+        self.crew.on_sent("s1", "please build")
+        self.services.recorder.to_session.assert_called_once_with("s1", "please build")
+
+
 class Admission(WebCase):
     def prepare(self):
         async def forgotten(_request):
@@ -257,7 +275,7 @@ class Admission(WebCase):
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.SIGNED}, SIGNED_ONLY)
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.OPEN}, {("GET", "/health")})
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.TICKET}, {("GET", "/ws")})
-        self.assertEqual(len(self.api), 27)
+        self.assertEqual(len(self.api), 30)
         self.assertTrue(all(path.startswith("/api/") for _, path in self.api))
 
     async def test_no_signature(self):
@@ -306,6 +324,8 @@ class Admission(WebCase):
     async def test_body_limit(self):
         for method, path in self.api:
             limit = {"/api/call/up": 512 * 1024, "/api/clientlog": 4096}.get(path, 64 * 1024)
+            if (method, path) == ("POST", "/api/personal"):
+                limit = 512 * 1024
             status = 400 if path == "/api/clientlog" else 413
             with self.subTest(route=(method, path)):
                 await self.assert_code(status, "too_large", method, path, raw=b"x" * (limit + 1), headers={})

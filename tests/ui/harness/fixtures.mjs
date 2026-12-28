@@ -81,6 +81,10 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     }),
     'GET /diagnostics': () => ({ text: Array.from({ length: 40 }, (_, i) => `12:00:${String(i).padStart(2, '0')} call listening provider=gemini`).join('\n'), logPath: '/home/owner/.kirocrew/logs/kiro-voice.log', logPathShort: '~/.kirocrew/logs/kiro-voice.log' }),
     'POST /clientlog': () => ({ ok: true }),
+    // The first look finds it working, the next one finished.
+    'POST /personal': ({ parts }) => { call().personal = { looks: 0, parts: parts.length, ...call().personal }; return { id: 1, state: 'working', part: 1, parts: parts.length, waits: false } },
+    'GET /personal': () => { const p = call().personal; if (p.error) return { id: 1, state: 'failed', error: p.error }; return p.looks++ ? { id: 1, state: 'done', found: p.found || [] } : { id: 1, state: 'working', part: 1, parts: p.parts, waits: !!p.waits } },
+    'DELETE /personal': () => ({ id: 1, state: 'idle' }),
     'GET /debug': () => ({ on: !!state.config.debugMode, days: state.config.debugDays, logs: debug().logs }),
     'DELETE /debug': () => { debug().logs = []; return { on: !!state.config.debugMode, days: state.config.debugDays, logs: [] } },
   }
