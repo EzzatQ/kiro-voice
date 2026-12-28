@@ -4,6 +4,8 @@
 
 ### Added
 
+- **What the call is about, and when to move on.** One line on the call page and on the small control names the topic, counts what is new elsewhere and shows when an approval waits. When it is quiet, "Stay on this" and "Next" pop up. The cards under Needs you say what is new, next, heard but still open, or not confirmed.
+- A soft tick when an update waits for its turn, with a switch in Settings, and a clearer sound when an approval waits.
 - The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
 
 ### Changed

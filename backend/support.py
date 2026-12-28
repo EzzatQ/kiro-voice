@@ -34,6 +34,7 @@ SHARED_SETTINGS = (
     "idleMinutes",
     "dailyCapMinutes",
     "soundCues",
+    "heldTick",
     "greeting",
 )
 

@@ -76,7 +76,7 @@ class Config(Case):
         self.assertEqual(self.s.get_config(), {
             "provider": "nova", "awsProfile": "", "awsRegion": "us-east-1", "awsAccount": "", "patience": "patient",
             "workAgent": "", "geminiTier": "free", "language": "en-US", "transcriptionLanguages": [],
-            "followSpokenLanguage": True, "soundCues": True, "greeting": True, "improvePrompts": True,
+            "followSpokenLanguage": True, "soundCues": True, "heldTick": True, "greeting": True, "improvePrompts": True,
             "confirmBeforeSending": False, "allowOtherSessions": False, "audioOutput": "headset", "voice": "",
             "voiceName": {"nova": "", "gemini": "", "grok": "", "openai": ""}, "outputDeviceId": "",
             "idleMinutes": 3, "dailyCapMinutes": 60})
@@ -105,7 +105,7 @@ class Config(Case):
         "awsRegion": ["", "eu-west-1", "us-east-1\n"], "patience": ["slow"], "workAgent": ["a b", "x" * 121, "a\n", "ą"],
         "geminiTier": ["", True], "language": ["", "e", "engl", "en_US", "en-US-x", "en-US-aa-bb", "en-US\n", None],
         "transcriptionLanguages": ["pl", ["pl", ""], [1], ["pl", "en", "de", "fr", "it"], None],
-        "followSpokenLanguage": [1], "soundCues": [0], "greeting": ["true"], "improvePrompts": [None],
+        "followSpokenLanguage": [1], "soundCues": [0], "heldTick": ["no"], "greeting": ["true"], "improvePrompts": [None],
         "confirmBeforeSending": [1], "allowOtherSessions": [1], "audioOutput": ["phone"],
         "voice": ["x" * 65, "a b", "a\n"], "voiceName": ["Puck", {"nova": "Puck"}, {"other": ""}, {"gemini": 1}, None],
         "outputDeviceId": ["x" * 257, "a b", "a\n"], "idleMinutes": [0, 31, 3.0, True, "3"],

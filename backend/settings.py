@@ -127,6 +127,7 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "transcriptionLanguages": ([], _languages),
     "followSpokenLanguage": (True, _yes_no),
     "soundCues": (True, _yes_no),
+    "heldTick": (True, _yes_no),
     "greeting": (True, _yes_no),
     "improvePrompts": (True, _yes_no),
     "confirmBeforeSending": (False, _yes_no),

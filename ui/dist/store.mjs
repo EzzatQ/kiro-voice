@@ -1,21 +1,21 @@
 // The one call of the page. It lives here and not in a view, because it goes on while the person looks elsewhere.
-import { Line } from './line.mjs?v=0.1.0+dev.20261228.4'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.4'
-import { declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261228.4'
-import { chime } from './chimes.mjs?v=0.1.0+dev.20261228.4'
-import { keepAwake, onPhone } from './awake.mjs?v=0.1.0+dev.20261228.4'
-import { clientLog } from './report.mjs?v=0.1.0+dev.20261228.4'
-import { BUILD } from './build.mjs?v=0.1.0+dev.20261228.4'
-import { Comeback } from './comeback.mjs?v=0.1.0+dev.20261228.4'
-import { EMPTY, NO_PAST, OVER, isActive as active, reduce } from './reduce.mjs?v=0.1.0+dev.20261228.4'
-import { config, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261228.4'
-import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.1.0+dev.20261228.4'
-import { watchPage } from './place.mjs?v=0.1.0+dev.20261228.4'
+import { Line } from './line.mjs?v=0.1.0+dev.20261228.7'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.7'
+import { declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261228.7'
+import { chime } from './chimes.mjs?v=0.1.0+dev.20261228.7'
+import { keepAwake, onPhone } from './awake.mjs?v=0.1.0+dev.20261228.7'
+import { clientLog } from './report.mjs?v=0.1.0+dev.20261228.7'
+import { BUILD } from './build.mjs?v=0.1.0+dev.20261228.7'
+import { Comeback } from './comeback.mjs?v=0.1.0+dev.20261228.7'
+import { EMPTY, NO_PAST, OVER, isActive as active, reduce } from './reduce.mjs?v=0.1.0+dev.20261228.7'
+import { config, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261228.7'
+import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.1.0+dev.20261228.7'
+import { watchPage } from './place.mjs?v=0.1.0+dev.20261228.7'
 
 export { BUILD }
-export { SHORTCUTS, placeOf } from './place.mjs?v=0.1.0+dev.20261228.4'
-export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261228.4'
-export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.1.0+dev.20261228.4'
+export { SHORTCUTS, placeOf } from './place.mjs?v=0.1.0+dev.20261228.7'
+export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261228.7'
+export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.1.0+dev.20261228.7'
 
 const PAGE = '/apps/kiro-voice'
 const ANSWER_MS = 45000 // from a started line to the backend's `listening`
@@ -101,6 +101,7 @@ function hear(e) {
       return
     case 'transcript': if (e.text && (e.role === 'user' || document.visibilityState === 'hidden')) c.back.heard(); break
     case 'tasks': e = keepDirect(e); break
+    case 'held': heldSound(e.kind); return
     default:
   }
   if (e.t === 'state' && e.state === 'listening' && c.wait) { listening(e); return }
@@ -109,6 +110,14 @@ function hear(e) {
   set(reduce(state, e))
   if (e.t === 'chip' || e.t === 'state') tellHost()
   if (e.t === 'error') refreshChip()
+}
+
+// An update that waits its turn. The person's own words are never cut off for it.
+function heldSound(kind) {
+  const c = call
+  if (!cues() || (kind !== 'approval' && config().heldTick === false)) return
+  const ms = chime(kind === 'approval' ? 'approval' : 'held', c.output)
+  if (ms && state.chip !== 'hearing') c.line.muteUplink(ms + DEAF_MS)
 }
 
 function tellHost() {
@@ -252,6 +261,9 @@ export function sendText(text) {
 
 const send = (message) => { if (call && call.line) call.line.sendJson(message) }
 export function attach(kind, name, body) { send({ t: 'attach', kind, name, body }) }
+
+export const next = () => send({ t: 'next' })
+export const stayOn = () => send({ t: 'stay' })
 
 export function connect(to) {
   if (!call) return

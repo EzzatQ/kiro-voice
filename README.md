@@ -64,7 +64,7 @@ There is one call at a time.
 - **Ask your Bots.** "Have Research compare a few laser projectors." The answer comes back into the call.
 - **Be put through.** "Put me through to Research." Now you talk to that Bot or session directly, until you say "Back."
 - **Ask "What needs me?"** It goes through every session that waits for you. Say the answer, or press one of the buttons.
-- **Hear news when it matters.** The voice tells you when a task is done or has a question, and waits for a quiet moment to say it.
+- **Hear news when it matters.** News on another subject waits until you are done with this one. A line on the page shows what waits. When it is quiet, say or press "Next", or "Stay on this".
 - **See it instead of hearing it.** Commands, code and lists go on your screen.
 - **Give it files.** Paste or attach a file or a long text, and it goes to the right session.
 - **Hang up and call again.** Work goes on without you. The conversation is kept, and the next call starts with what changed.

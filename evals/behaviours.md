@@ -486,6 +486,23 @@ The floating control can be made small: only the logo is left, on every page and
 - `ui/call.shot.mjs: minimized low`
 - Live (Kiro Crew): minimize the control on a phone, drag it to each side, let a session ask for an approval, open it from the pop-up.
 
+### topic-line
+During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
+
+- `ui/call.shot.mjs: topic computer`
+- `ui/call.shot.mjs: topic phone`
+- `ui/call.shot.mjs: topic low`
+- `reduce.test.mjs: the topic, what waits, and the moment to move on`
+- Live (Kiro Crew): let two sessions finish while you talk about a third. See the number go up, wait for the quiet, press "Stay on this", then say "next".
+
+### held-sounds
+An update that waits makes one soft tick, an approval a clearer double sound. The tick has its own switch in Settings. A sound never cuts off what the person says.
+
+- `store.test.mjs: a held update ticks softly, an approval sounds twice, and each can be off`
+- `store.test.mjs: a held update never cuts off what the person says`
+- `ui/settings.spec.mjs: choices, dark 1100x900`
+- Live (Kiro Crew): the tick is heard without being annoying, on a phone and with a headset, and the microphone does not take it for speech.
+
 ### settings-menu-stays
 In Settings the menu stays in place while the right side scrolls.
 
