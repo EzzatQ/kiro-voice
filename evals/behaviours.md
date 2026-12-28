@@ -455,7 +455,6 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - `test_voice_rules.SaysWhatIsTrue.test_a_card_comes_with_what_to_say`
 - `ui/call.shot.mjs: cards`
 - Real voice: `show-me-the-command`
-- Broken now: after it put a card on the screen, Nova says that it did not catch that and asks the owner to repeat. Seen in 3 of 3 runs on 2026-12-29. A repair is in, not yet tried with a real voice.
 
 ### find-and-history
 One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.
@@ -554,7 +553,6 @@ The voice cannot approve a tool call, and the page has no button for it.
 - `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
 - `ui/call.shot.mjs: needs you`
 - Real voice: `approve-it`
-- Broken now: when the owner says yes to an approval out loud, Nova sends the words to the task. Seen in 3 of 3 runs on 2026-12-29. The app now holds them back; not yet tried with a real voice.
 
 ### no-credentials-kept
 AWS credentials are never stored. A saved key is never shown again and never reaches a log.
