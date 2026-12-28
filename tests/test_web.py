@@ -197,6 +197,29 @@ def api_routes(app):
     return [(r.method, re.sub(r"\{\w+\}", "gemini", r.resource.canonical)) for r in app.router.routes()]
 
 
+class DebugLogs(WebCase):
+    async def test_list_read_share_and_delete(self):
+        self.assertEqual(await self.ask("GET", "/api/debug"), (200, {"on": False, "logs": []}))
+        await self.ask("PUT", "/api/settings", {"debugMode": True})
+        log = self.services.recorder.begin(type="direct", name="Build")
+        self.crew.on_sent("s1", "write to ann@example.com")
+        status, body = await self.ask("GET", "/api/debug")
+        self.assertEqual((status, body["on"], body["logs"][0]["id"], body["logs"][0]["live"]), (200, True, log.id, True))
+        path = f"/api/debug/{log.id}"
+        _, whole = await self.ask("GET", path)
+        self.assertEqual((whole["events"][1]["text"], whole["live"]), ("write to ann@example.com", True))
+        _, rest = await self.ask("GET", f"{path}?start={whole['next']}")
+        self.assertEqual(rest["events"], [])
+        _, shared = await self.ask("GET", f"{path}?start=0&share=1")
+        self.assertEqual(shared["events"][1]["text"], "write to [email]")
+        await self.ask("PUT", "/api/settings", {"debugMode": False})
+        self.assertFalse((await self.ask("GET", path))[1]["live"])
+        self.assertEqual(await self.ask("DELETE", path), (200, {"ok": True}))
+        for method in ("GET", "DELETE"):
+            await self.assert_code(404, "no_log", method, path)
+        self.assertEqual(await self.ask("DELETE", "/api/debug"), (200, {"on": False, "logs": []}))
+
+
 class Admission(WebCase):
     def prepare(self):
         async def forgotten(_request):
