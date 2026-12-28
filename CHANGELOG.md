@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
+
 ### Changed
 
 - A new logo: the purple call card with its eyes and waves.
+- The call page, the small control and the Voice tab show the new logo: its waves move with the sound, and buttons, links, ticks and highlights have the same purple. The app no longer takes the accent colour of the dashboard, which is green by default.
 - The README has a short demo video and a table of contents.
 - **"Tell me more" gives you more.** The first telling of an answer stays short. When you ask for more, the voice goes on with what it has not said yet, part by part, up to the end of a long answer. You can also ask about one point or for the whole text. This works in a call from the Kiro Voice page and in Talk on a session. The app now keeps up to 40,000 characters of an answer, not 8,000.
 - **One subject at a time.** In a call from the Kiro Voice page, news from other sessions no longer comes in between. It waits until you say "next", ask what is new, go to that session, or are silent for 20 seconds. Say "stay on this" to keep it waiting. An update that was cut off is told once more, and one you heard is not repeated.

@@ -1,8 +1,8 @@
 // Does everything answer? One plain line for each part, and a report the owner can read before giving it to anybody.
 import React, { useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.1'
-import { Icon, errCode, errText } from './parts.mjs?v=0.1.0+dev.20261228.1'
-import { signIn, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.1'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.4'
+import { Icon, errCode, errText } from './parts.mjs?v=0.1.0+dev.20261228.4'
+import { signIn, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.4'
 
 const h = React.createElement
 const FILE = 'kiro-voice-diagnostics.txt'
@@ -82,7 +82,7 @@ export const CSS = `
 .kv-checks li{display:flex;gap:10px;align-items:flex-start;overflow-wrap:anywhere}
 .kv-checks li>div{min-width:0}
 .kv-checks li .kv-ic{margin-top:1px;width:18px;height:18px;stroke-width:2.4}
-.kv-checks .ok .kv-ic{color:var(--accent,inherit)}
+.kv-checks .ok .kv-ic{color:var(--accent-ink,inherit)}
 .kv-checks .bad .kv-ic{color:var(--danger-text,color-mix(in srgb,var(--danger,#c33) 55%,var(--text,#000)))}
 .kv-checks strong{font-weight:500;color:var(--text-strong,inherit)}
 .kv-checks summary{font-size:13px;color:var(--muted,inherit);cursor:pointer}
