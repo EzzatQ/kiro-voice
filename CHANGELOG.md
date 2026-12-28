@@ -6,6 +6,7 @@
 
 - A new logo: the purple call card with its eyes and waves.
 - The README has a short demo video and a table of contents.
+- An evaluation set, in `evals`: what must keep working, each with its tests. It runs in CI.
 
 ### Fixed
 

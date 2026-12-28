@@ -1,0 +1,67 @@
+"""The rules the voice is given. How well a model keeps them only a call shows; that they are there is checked here."""
+
+import unittest
+
+from backend.orchestrator import INSTRUCTION
+from backend.prompts import talk_instructions
+from tests.test_orchestrator import Base
+
+
+class CallPageRules(unittest.TestCase):
+    def has(self, *parts):
+        for part in parts:
+            self.assertIn(part, INSTRUCTION)
+
+    def test_the_tool_comes_before_the_words(self):
+        self.has("call the tool first and speak after its answer", "only when the tool answered so in this turn", "This holds in every language")
+
+    def test_follow_ups_are_answered_from_what_is_known(self):
+        self.has("answer it yourself from what you have been given in this conversation", "If it is not there, call read_result or read_session",
+                 "Only if it is still missing, or the owner tells you to ask or check again, ask the session")
+
+    def test_a_new_subject_is_named_first(self):
+        self.has("Whenever you move to another subject, say so first and name it", "say how many there are, then name each subject before its answer")
+
+    def test_chatting_is_left_alone(self):
+        self.has("When the owner is just chatting", "do not end your turns with an offer to go back to work")
+
+    def test_a_complaint_is_repeated_and_songs_are_not_made_up(self):
+        self.has("say in one sentence what you understood", "never present made-up lines as a real song")
+
+    def test_every_session_is_in_reach(self):
+        self.has("You can see all of the owner's sessions and Bots", "also when you did not start it", "Never say you cannot see them without trying")
+
+    def test_what_is_better_read_goes_on_the_screen(self):
+        self.has("For a command, code, a link, a list", "call show_card")
+
+    def test_it_cannot_approve(self):
+        self.has("You cannot approve anything", "the owner must tap the card")
+
+
+class TalkRules(unittest.TestCase):
+    def setUp(self):
+        self.text = talk_instructions("en-US", attached=True, locked=True)
+
+    def test_follow_ups_are_answered_from_what_is_known(self):
+        first, then, last = (self.text.index(part) for part in (
+            "First check whether what the session said in this conversation already answers the question", "call read_latest and answer from that",
+            "Only if that does not answer it, or the owner tells you to ask or check again, pass the question on"))
+        self.assertTrue(first < then < last)
+
+    def test_the_pieces_of_a_request_are_joined(self):
+        for part in ("Send the whole request", "join the pieces", "If the request is cut off or unclear, send nothing and ask one short question"):
+            self.assertIn(part, self.text)
+
+
+class LongAnswers(Base):
+    async def test_the_voice_gets_the_whole_of_a_long_answer(self):
+        await self.call()
+        await self.start()
+        self.gw.finish(self.task("t1").target, "Found three flights. " + "Details follow. " * 230 + "The last one leaves at nine.")
+        await self.o.poll()
+        self.assertIn("The last one leaves at nine.", self.o.event_text(self.task("t1")))
+        self.assertIn("The last one leaves at nine.", str(await self.o.execute("read_result", {"task_id": "t1"})))
+
+
+if __name__ == "__main__":
+    unittest.main()
