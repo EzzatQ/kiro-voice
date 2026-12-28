@@ -1,9 +1,10 @@
 """Measures what Nova takes as history when a connection opens, and how much it reads aloud in one turn. This costs money.
 
-    python tools/nova_history.py --aws-profile NAME [--kb 0 40 100 150 190 210] [--shapes parts turns]
+    python tools/nova_history.py --aws-profile NAME [--kb 0 40 100 150 190 210] [--shapes parts turns fenced]
 
 The history is invented talk about code. "parts" is one long message of the owner in pieces of less than 50 KB, "turns" is owner and
-voice in alternation. Each connection gets three spoken questions, about a fact at the start, in the middle and at the end.
+voice in alternation. "fenced" is one message as the app sends a session's text, inside its data marks, with words that a content filter
+might mind. Each connection gets three spoken questions, about a fact at the start, in the middle and at the end.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from backend import aws, metering  # noqa: E402
+from backend.prompts import fence  # noqa: E402
 from backend.providers import link as links, nova  # noqa: E402
 from tools.voice_evals import FRAME, VOICE_RATE, Speech  # noqa: E402
 
@@ -44,6 +46,10 @@ TALK = ("The parser fails when a date has no time zone, so I added a default and
         "The branch has two commits. The first one renames the module, the second one deletes the dead code.",
         "The review asks for a smaller change, so I split the pull request in two and left the refactoring for later.")
 
+HARSH = ("Kill the worker if it hangs, and kill its child processes too.", "The test simulates an attack on the login form with an injected query.",
+         "The password field is empty when the token has expired.", "Dependency injection makes the exploit test simpler to write.",
+         "The master branch was poisoned by a bad cache, so I nuked the cache and executed the job again.")
+
 
 def talk(size: int) -> list[str]:
     """About this many bytes of messages, with one fact near each end and one in the middle."""
@@ -62,6 +68,8 @@ def talk(size: int) -> list[str]:
 
 def history(shape: str, size: int) -> list[tuple[str, str]]:
     lines = talk(size)
+    if shape == "fenced":
+        return [("USER", fence("\n".join(f"{line} {HARSH[i % len(HARSH)]}" if i % 3 == 0 else line for i, line in enumerate(lines)), 2 * size))]
     if shape == "parts" or not lines:
         return [("USER", "\n".join(lines))] if lines else []
     block = max(1, len(lines) // 40)      # some 40 messages, whatever the size
@@ -212,7 +220,8 @@ async def read_aloud(setup: links.Setup, speech: Speech, **more: object) -> dict
 async def run(args: argparse.Namespace, speech: Speech) -> dict[str, object]:
     setup = links.Setup(lambda _language: PROMPT, [], aws_profile=args.aws_profile, aws_region=args.region)
     results = []
-    for shape, kb in [(shape, kb) for kb in args.kb for shape in args.shapes if kb or shape == args.shapes[0]]:
+    wanted = [(shape, kb) for kb in args.kb for shape in args.shapes if shape != "fenced" and (kb or shape == args.shapes[0])]
+    for shape, kb in wanted + ([("fenced", 100)] if "fenced" in args.shapes else []):
         results.append(await measure(shape, kb, setup, speech))
         print(json.dumps(asdict(results[-1])), flush=True)
     reading = await read_aloud(setup, speech) if args.read else None
@@ -226,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--aws-profile", required=True)
     parser.add_argument("--region", choices=aws.REGIONS, default=aws.REGIONS[0])
     parser.add_argument("--kb", type=int, nargs="+", default=[0, 40, 100, 150, 190, 210])
-    parser.add_argument("--shapes", nargs="+", choices=("parts", "turns"), default=["parts", "turns"])
+    parser.add_argument("--shapes", nargs="+", choices=("parts", "turns", "fenced"), default=["parts", "turns", "fenced"], help="fenced: at 100 KB only")
     parser.add_argument("--read", action=argparse.BooleanOptionalAction, default=True, help="also try how much one spoken turn holds")
     parser.add_argument("--out", type=Path, default=ROOT / "evals" / "results" / "nova-history.json")
     args = parser.parse_args(argv)

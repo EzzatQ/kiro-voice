@@ -57,6 +57,13 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(len(roles), 30)
         self.assertIs(nova.trim_history, trim)
 
+    async def test_session_text_goes_in_its_marks(self):
+        _result, stream = await self.measure("fenced", 100)
+        told = "".join(t for role, _i, t in stream.texts() if role == "USER")
+        self.assertTrue(told.startswith("<<<SESSION_DATA") and told.endswith("END_SESSION_DATA>>>"))
+        self.assertIn(nova_history.HARSH[0], told)
+        self.assertEqual([told.count(fact) for _w, fact, _q, _a in nova_history.FACTS], [1, 1, 1])
+
     async def test_a_refusal_is_the_result(self):
         result, _stream = await self.measure("parts", 210)
         self.assertIn("history too long", result.refused)
