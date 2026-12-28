@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261228.2'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.2'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.2'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.4'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261228.4'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.4'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.4'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -287,7 +287,7 @@ export const CSS = `
 .kv-it{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 12px;padding:12px 16px}
 .kv-it+.kv-it,.kv-row+.kv-row,.kv-ev+.kv-ev{border-top:1px solid var(--border,#8886)}
 .kv-it.live{background:var(--accent-subtle,transparent)}
-.kv-it.live::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#4a7dff)}
+.kv-it.live::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#8238f7)}
 .kv-mk{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;font-size:12px;line-height:1;font-weight:700}
 .kv-mk .kv-ic{width:14px;height:14px;stroke-width:2.2}
 .kv-mk.wait{background:var(--warn-subtle,transparent);color:color-mix(in srgb,var(--warn,#a80) 55%,var(--text-strong,CanvasText))}

@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.2'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.4'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.4'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -278,6 +278,9 @@ export function Transcript({ lines, live }) {
 
 export const CSS = `
 .kv,.kv *{box-sizing:border-box}
+/* One purple, the logo's, in place of the accent of the dashboard. --accent fills; --accent-ink is for lines and words. */
+.kv{--accent:#8238f7;--accent-fg:#fff;--accent-hover:#6f28e0;--accent-subtle:#8238f733;--accent-ink:#8238f7}
+@supports (color:light-dark(#000,#fff)){.kv{--accent-subtle:light-dark(#8238f721,#8238f738);--accent-ink:light-dark(#8238f7,#a360ff)}}
 .kv{color:var(--text,CanvasText);font-size:14px;line-height:20px;container:kv / inline-size}
 .kv h1,.kv h2,.kv h3,.kv p,.kv ul,.kv ol{margin:0;padding:0;list-style:none}
 .kv h1{font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.01em;color:var(--text-strong,inherit)}
@@ -286,12 +289,12 @@ export const CSS = `
 .kv h2 i{margin-left:6px;font-style:normal;font-weight:400;color:var(--muted,inherit)}
 .kv button{font:inherit;color:inherit;cursor:pointer}
 .kv button:disabled{cursor:default}
-.kv :focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px;scroll-margin:12px}
+.kv :focus-visible{outline:2px solid var(--accent-ink,currentColor);outline-offset:2px;scroll-margin:12px}
 .kv small{font-size:12px;line-height:16px;color:var(--muted,inherit)}
 .kv-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .kv .kv-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:5px 12px;border:0;border-radius:8px;background:var(--bg-hover,rgba(128,128,128,.2));color:var(--text,inherit);font-size:13px;text-decoration:none;white-space:nowrap}
 .kv .kv-b:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--muted,#888)}
-.kv .kv-b.main{background:var(--accent,#4a7dff);color:var(--accent-fg,#fff);font-weight:600}
+.kv .kv-b.main{background:var(--accent,#8238f7);color:var(--accent-fg,#fff);font-weight:600}
 .kv .kv-b:disabled{background:var(--bg-hover,rgba(128,128,128,.2));color:var(--text,inherit);font-weight:400}
 .kv .kv-b.text{background:none;padding:5px 8px}
 .kv .kv-b.ans{min-height:34px;padding:6px 14px;border-radius:999px;background:none;box-shadow:inset 0 0 0 1px var(--muted,#888);text-align:left;white-space:normal;overflow-wrap:anywhere}
@@ -303,7 +306,7 @@ export const CSS = `
 .kv-chev{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s}
 [aria-expanded=true]>.kv-chev{transform:rotate(90deg)}
 .kv-field{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 4px 0 12px;border:1px solid var(--muted,#888);border-radius:8px;background:var(--bg-elevated,transparent)}
-.kv-field:focus-within{outline:2px solid var(--accent,currentColor);outline-offset:1px}
+.kv-field:focus-within{outline:2px solid var(--accent-ink,currentColor);outline-offset:1px}
 .kv-field input,.kv-field textarea{flex:1;min-width:0;padding:0;border:0;outline:0!important;background:none;color:var(--text,inherit);font:inherit;resize:none}
 .kv-field ::placeholder{color:var(--muted,inherit);opacity:1}
 .kv-field .kv-ic{color:var(--muted,inherit)}
@@ -373,7 +376,7 @@ export const CSS = `
 .kv-key.end .kv-disc{background:var(--danger,#c33);color:var(--danger-fg,#fff)}
 .kv-key.end .kv-ic{width:24px;height:24px;fill:currentColor;stroke:none}
 .kv-key:focus-visible{outline:0!important}
-.kv-key:focus-visible .kv-disc{outline:2px solid var(--accent,currentColor);outline-offset:2px}
+.kv-key:focus-visible .kv-disc{outline:2px solid var(--accent-ink,currentColor);outline-offset:2px}
 .kv-menu-box{position:relative;display:inline-flex;max-width:100%;min-width:0}
 .kv-menu{position:absolute;z-index:20;left:0;top:calc(100% + 6px);display:flex;flex-direction:column;width:max-content;min-width:220px;max-width:min(320px,80vw);max-height:min(420px,60vh);overflow-y:auto;padding:6px;background:var(--bg-elevated,Canvas);border:1px solid var(--border-strong,#888);border-radius:12px;box-shadow:var(--shadow-lg,0 12px 28px rgba(0,0,0,.35));color:var(--text,CanvasText)}
 .kv-menu.up{top:auto;bottom:calc(100% + 8px);left:auto;right:-60px}
@@ -381,7 +384,7 @@ export const CSS = `
 .kv-menu button span{flex:1;min-width:0;overflow-wrap:anywhere}
 .kv-menu button .kv-ic{width:16px;height:16px}
 .kv-menu button:hover,.kv-menu button:focus-visible{background:var(--bg-hover,rgba(128,128,128,.2))}
-.kv-menu :focus-visible{outline-color:var(--accent,currentColor);outline-offset:-2px}
+.kv-menu :focus-visible{outline-color:var(--accent-ink,currentColor);outline-offset:-2px}
 .kv-menu-title{padding:8px 10px 4px;font-size:12px;line-height:16px;color:var(--muted,inherit)}
 @container kv (max-width:520px){
 .kv-band:not(.mini){height:104px}.kv-band:not(.mini) .kv-band-in{padding:16px 14px 0 74px}.kv .kv-state{font-size:22px;line-height:28px}.kv-time{line-height:28px}
