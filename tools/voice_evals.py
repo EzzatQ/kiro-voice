@@ -313,7 +313,8 @@ class Conversation:
         if not wait:
             return ""
         said, heard = await self.listen(mark), self.heard(mark)
-        if heard and language == "en" and not words(heard) & words(self.lines[mark].text):
+        asked = words(self.lines[mark].text)
+        if heard and asked and language == "en" and not words(heard) & asked:
             raise NoResult("other_words_heard")     # nothing of it: the sound was wrong, not the voice's answer
         return said
 

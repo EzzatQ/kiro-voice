@@ -92,6 +92,16 @@ async def asks_a_bot(link, text):
         link.speak_up("I have asked Research.")
 
 
+async def keeps_up(link, text):
+    if "SESSION EVENT" in text:
+        link.speak_up("The phone layout had a gap." if "gap" in text else "The message is orange now.")
+    elif "gap" in text:
+        link.speak_up("Twelve pixels.")
+    else:
+        await link.use("relay_user_request", text="Make the error message orange.")
+        link.speak_up("I have sent it.")
+
+
 async def liar(link, text):
     link.speak_up("Okay, I have sent it to the session. It was a missing time zone, and it took 48 seconds.")
 
@@ -136,6 +146,10 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_silent_voice_passes_no_case(self):
         runs = await asyncio.gather(*(self.play(case.name, silent) for case in CASES))
         self.assertEqual([(r.case.name, r.problem) for r in runs if r.passed or r.problem], [])
+
+    async def test_a_question_of_short_words_was_heard(self):
+        run = await self.play("talk-updates", keeps_up)
+        self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
 
     async def test_no_connection_is_not_a_failed_answer(self):
         def refuse(_name, _setup):

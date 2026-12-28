@@ -17,7 +17,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -126,7 +126,7 @@ class Result:
     recalled: dict[str, bool] = field(default_factory=dict)
     first_sound: list[float | None] = field(default_factory=list)
     said: list[str] = field(default_factory=list)
-    tokens: Counter[str] = field(default_factory=Counter)
+    tokens: list[dict[str, float]] = field(default_factory=list)      # one for each question; the first has the opening too
     seconds: float = 0.0
 
 
@@ -182,8 +182,10 @@ async def measure(shape: str, kb: int, setup: links.Setup, speech: Speech, **mor
         if result.refused:
             return result
         for where, _fact, question, answer in FACTS:
+            tokens: Counter[str] = Counter()
             # A new reader for each question: a cancelled one is finished.
-            heard = await ask(link, link.stream(), await asyncio.to_thread(speech, question, "en"), result.tokens, ANSWER_WITHIN)
+            heard = await ask(link, link.stream(), await asyncio.to_thread(speech, question, "en"), tokens, ANSWER_WITHIN)
+            result.tokens.append(dict(tokens))     # asdict cannot copy a Counter
             result.recalled[where] = bool(re.search(answer, heard.text, re.I))
             result.first_sound.append(None if heard.first_sound is None else round(heard.first_sound, 1))
             result.said.append(heard.text)
@@ -217,17 +219,19 @@ async def read_aloud(setup: links.Setup, speech: Speech, **more: object) -> dict
             "tokens": tokens, "seconds": round(time.monotonic() - began, 1)}
 
 
-async def run(args: argparse.Namespace, speech: Speech) -> dict[str, object]:
+async def run(args: argparse.Namespace, speech: Speech, save: Callable[[dict[str, object]], None], **more: object) -> None:
+    """Saves after each measurement, because each one was paid for."""
     setup = links.Setup(lambda _language: PROMPT, [], aws_profile=args.aws_profile, aws_region=args.region)
     results = []
     wanted = [(shape, kb) for kb in args.kb for shape in args.shapes if shape != "fenced" and (kb or shape == args.shapes[0])]
     for shape, kb in wanted + ([("fenced", 100)] if "fenced" in args.shapes else []):
-        results.append(await measure(shape, kb, setup, speech))
-        print(json.dumps(asdict(results[-1])), flush=True)
-    reading = await read_aloud(setup, speech) if args.read else None
-    if reading:
+        results.append(asdict(await measure(shape, kb, setup, speech, **more)))
+        save({"history": results})
+        print(json.dumps(results[-1]), flush=True)
+    if args.read:
+        reading = await read_aloud(setup, speech, **more)
+        save({"history": results, "one_turn": reading})
         print(json.dumps(reading), flush=True)
-    return {"history": [asdict(r) for r in results], "one_turn": reading}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -244,9 +248,8 @@ def main(argv: list[str] | None = None) -> int:
         if not speech.ready:
             print("There is no voice for the questions: this needs a Mac, or espeak-ng.", file=sys.stderr)
             return 2
-        found = asyncio.run(run(args, speech))
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(found, indent=2) + "\n", encoding="utf-8")
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        asyncio.run(run(args, speech, lambda found: args.out.write_text(json.dumps(found, indent=2) + "\n", encoding="utf-8")))
     print(f"Saved: {args.out}")
     return 0
 

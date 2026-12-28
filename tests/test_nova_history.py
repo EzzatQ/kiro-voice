@@ -1,6 +1,8 @@
 """The history measurement against a scripted Nova."""
 
+import argparse
 import base64
+import json
 import unittest
 from unittest import mock
 
@@ -46,7 +48,7 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((len(told), max(len(t.encode()) for t in told) < 50_000), (3, True))
         self.assertEqual("".join(told), "\n".join(nova_history.talk(100_000)))
         self.assertEqual((result.refused, result.recalled), ("", {"start": True, "middle": False, "end": True}))
-        self.assertEqual(result.tokens, {"input TEXT": 3000, "input AUDIO": 60})
+        self.assertEqual(result.tokens, [{"input TEXT": 1000, "input AUDIO": 20}] * 3)
         self.assertEqual(len(result.first_sound), 3)
 
     async def test_turns_alternate_and_the_app_trims_as_before(self):
@@ -63,6 +65,16 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(told.startswith("<<<SESSION_DATA") and told.endswith("END_SESSION_DATA>>>"))
         self.assertIn(nova_history.HARSH[0], told)
         self.assertEqual([told.count(fact) for _w, fact, _q, _a in nova_history.FACTS], [1, 1, 1])
+
+    async def test_the_whole_run_is_saved_step_by_step(self):
+        async def opener():
+            return Answering(200_000)
+        args, saved = argparse.Namespace(aws_profile="work", region="us-east-1", kb=[0, 1], shapes=["parts", "turns"], read=True), []
+        with mock.patch.object(nova, "VERDICT_SECONDS", 0.05), mock.patch.object(nova_history, "QUIET", 0.3):
+            await nova_history.run(args, lambda _t, _l: b"\1\1" * 1600, lambda found: saved.append(json.loads(json.dumps(found))), opener=opener)
+        self.assertEqual([len(found["history"]) for found in saved], [1, 2, 3, 3])
+        self.assertEqual([(r["shape"], r["kb"]) for r in saved[-1]["history"]], [("parts", 0), ("parts", 1), ("turns", 1)])
+        self.assertEqual((saved[0]["history"][0]["tokens"][0]["input TEXT"], saved[-1]["one_turn"]["tokens"]["input TEXT"]), (1000, 1000))
 
     async def test_a_refusal_is_the_result(self):
         result, _stream = await self.measure("parts", 210)
