@@ -5,16 +5,29 @@
 ### Added
 
 - Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. For any moment, the log shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
+- The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
 
 ### Changed
 
 - A new logo: the purple call card with its eyes and waves.
+- The call page, the small control and the Voice tab show the new logo: its waves move with the sound, and buttons, links, ticks and highlights have the same purple. The app no longer takes the accent colour of the dashboard, which is green by default.
 - The README has a short demo video and a table of contents.
+- **"Tell me more" gives you more.** The first telling of an answer stays short. When you ask for more, the voice goes on with what it has not said yet, part by part, up to the end of a long answer. You can also ask about one point or for the whole text. This works in a call from the Kiro Voice page and in Talk on a session. The app now keeps up to 40,000 characters of an answer, not 8,000.
+- **One subject at a time.** In a call from the Kiro Voice page, news from other sessions no longer comes in between. It waits until you say "next", ask what is new, go to that session, or are silent for 20 seconds. Say "stay on this" to keep it waiting. An update that was cut off is told once more, and one you heard is not repeated.
+- Questions and approvals of sessions that you never used through Kiro Voice are now announced in a call too.
+- An evaluation set, in `evals`: what must keep working, each with its tests. It runs in CI. `tools/voice_evals.py` also tries the voice's behaviour with a real voice model, by hand.
 
 ### Fixed
 
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
 - A single "Needs you" card is no longer cut off in a low window.
+- The voice is told to say what a task wants when it waits for your approval, not only that it waits.
+- The voice is told not to start work for a plain remark, not to call something saved that was not, and to put a card on your screen before it says so.
+- Asked for a story, the voice is told to tell one.
+- A question for one of your Bots goes to that Bot. The voice could start an ordinary session and still say that it had asked the Bot.
+- The voice is told the dates of the coming days: it could give a task the wrong date for "tomorrow".
+- Asked how your sessions stand, the voice is told to begin with the one that waits for you.
+- A spoken "yes" to an approval is no longer sent to the session: the voice says that you must tap the card.
 
 ## [0.1.0] - 2026-12-27
 

@@ -1,9 +1,9 @@
 // Giving a debug log to somebody else: one file with the diagnostics and the log. Personal details become labels, or
 // what was said stays out altogether. The person sees the whole file before anything leaves the page.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.13'
-import { errText } from './parts.mjs?v=0.1.0+dev.20261228.13'
-import { asText, lengthOf, named } from './debug-log.mjs?v=0.1.0+dev.20261228.13'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.41'
+import { errText } from './parts.mjs?v=0.1.0+dev.20261228.41'
+import { asText, lengthOf, named } from './debug-log.mjs?v=0.1.0+dev.20261228.41'
 
 const h = React.createElement
 const POLL_MS = 2000
@@ -211,7 +211,7 @@ export const CSS = `
 .kv .kv-share-found ul{display:grid;gap:2px;max-height:180px;overflow-y:auto}
 .kv-share-found label{display:flex;align-items:center;gap:10px;min-height:32px;overflow-wrap:anywhere}
 .kv-share-found label>span{min-width:0}
-.kv-share-found input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent,#4a7dff)}
+.kv-share-found input[type=checkbox]{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent,#8238f7)}
 .kv-share-add{display:flex;gap:8px}
 .kv-share-add .kv-field{flex:1;min-width:0;max-width:340px}
 `

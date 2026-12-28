@@ -1,10 +1,10 @@
 // Talking to one session: the panel beside it, and the card that asks before anything is sent.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.13'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.13'
-import { Band, CallBand, Ghost, Icon, Keys, Transcript, errText, inCall, nameOf, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.13'
-import { startOptions } from './call.mjs?v=0.1.0+dev.20261228.13'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.13'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.41'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.41'
+import { Band, CallBand, Ghost, Icon, Keys, Transcript, errText, inCall, nameOf, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.41'
+import { startOptions } from './call.mjs?v=0.1.0+dev.20261228.41'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.41'
 
 const h = React.createElement
 export const PAGE = '/apps/kiro-voice'
@@ -124,7 +124,7 @@ export function VoiceControls({ api, sessionKey, navigate }) {
 }
 
 export const CSS = `
-.kv-confirm{flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 16px 12px;padding:12px 14px 14px;border:1.5px solid var(--accent,#4a7dff);border-radius:12px;background:var(--bg-elevated,transparent);overflow-wrap:anywhere}
+.kv-confirm{flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 16px 12px;padding:12px 14px 14px;border:1.5px solid var(--accent-ink,#8238f7);border-radius:12px;background:var(--bg-elevated,transparent);overflow-wrap:anywhere}
 .kv-confirm h3{font-size:15px;line-height:21px;font-weight:600;color:var(--text-strong,inherit)}
 .kv-confirm h3 small{font-weight:400}
 .kv .kv-confirm-about{font-size:13px;line-height:18px;color:var(--muted,inherit)}
@@ -132,6 +132,6 @@ export const CSS = `
 .kv .kv-confirm-warn{padding:8px 12px;border:1px solid var(--warn,#a80);border-radius:8px;background:var(--warn-subtle,transparent);font-size:13px;line-height:18px}
 .kv-panel{flex:1}
 .kv .kv-panel-say{display:grid;gap:12px;justify-items:start;padding:24px 20px;overflow-wrap:anywhere}
-.kv-panel-say .kv-ghost{width:64px;height:67px}
+.kv-panel-say .kv-ghost{width:64px;height:64px}
 .kv-panel-hint{text-align:center}
 `

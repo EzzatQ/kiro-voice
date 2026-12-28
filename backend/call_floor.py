@@ -9,6 +9,7 @@ from collections.abc import Callable
 LOUD = 700
 OWNER_PAUSE = 1.2      # shorter than this, the owner may only be taking a breath
 HEARING = 0.8
+NOISE_AFTER, NOISE_GAP = 60.0, 5.0     # loud for this long without one word heard: a street, not the owner
 
 
 def is_speech(pcm: bytes) -> bool:
@@ -20,20 +21,52 @@ class Floor:
     def __init__(self, clock: Callable[[], float]) -> None:
         self._clock = clock
         self.paused = False
-        self.audible = False       # the page still plays the voice
-        self.answering = False     # from the first sound of an answer until the turn ends
+        self._audible = self._answering = False
         self.owner_came = False    # the owner said or typed something in this call
-        self._spoke_at = -math.inf
+        self._spoke_at = self._loud_since = self._words_at = -math.inf
+        self._busy_at = clock()    # when the voice, a tool or a pause last held the floor
         self.active_at = clock()   # the last sign of life from either side
+
+    @property
+    def audible(self) -> bool:
+        """The page still plays the voice."""
+        return self._audible
+
+    @audible.setter
+    def audible(self, on: bool) -> None:
+        if self._audible:
+            self.busy()
+        self._audible = on
+
+    @property
+    def answering(self) -> bool:
+        """From the first sound of an answer until the turn ends."""
+        return self._answering
+
+    @answering.setter
+    def answering(self, on: bool) -> None:
+        if self._answering:
+            self.busy()
+        self._answering = on
 
     def touch(self) -> None:
         self.active_at = self._clock()
 
+    def busy(self) -> None:
+        self._busy_at = self._clock()
+
     def owner_spoke(self, *, active: bool = True) -> None:
+        now = self._clock()
+        if now - self._spoke_at >= NOISE_GAP:
+            self._loud_since = now
         self.owner_came = True
-        self._spoke_at = self._clock()
+        self._spoke_at = now
         if active:
             self.touch()
+
+    def owner_words(self) -> None:
+        self.owner_came = True
+        self._words_at = self._clock()
 
     def voice_sounds(self) -> None:
         self.answering = self.audible = True
@@ -46,3 +79,16 @@ class Floor:
     @property
     def silent(self) -> bool:
         return not self.answering and not self.audible and self._clock() - self._spoke_at >= OWNER_PAUSE
+
+    @property
+    def _noise(self) -> bool:
+        return self._spoke_at - max(self._loud_since, self._words_at) > NOISE_AFTER
+
+    @property
+    def free(self) -> bool:
+        """As `silent`, but noise around the owner does not count as speech."""
+        return not self.answering and not self.audible and (self._noise or self.silent)
+
+    @property
+    def resting_since(self) -> float:
+        return max(self._busy_at, self._words_at, -math.inf if self._noise else self._spoke_at)

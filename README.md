@@ -64,7 +64,7 @@ There is one call at a time.
 - **Ask your Bots.** "Have Research compare a few laser projectors." The answer comes back into the call.
 - **Be put through.** "Put me through to Research." Now you talk to that Bot or session directly, until you say "Back."
 - **Ask "What needs me?"** It goes through every session that waits for you. Say the answer, or press one of the buttons.
-- **Hear news when it matters.** The voice tells you when a task is done or has a question, and waits for a quiet moment to say it.
+- **Hear news when it matters.** The voice tells you when a task is done or has a question. News on another subject waits until you say "next" or are silent for a while; "stay on this" keeps it waiting.
 - **See it instead of hearing it.** Commands, code and lists go on your screen.
 - **Give it files.** Paste or attach a file or a long text, and it goes to the right session.
 - **Hang up and call again.** Work goes on without you. The conversation is kept, and the next call starts with what changed.
@@ -73,7 +73,7 @@ There is one call at a time.
 
 ### The call follows you around
 
-Open any other page of the dashboard and the call comes along as a small control. It shows the last words and the question that waits, with its answers as buttons. Mute, pause, go back to the call or hang up from there. Drag it wherever you like.
+Open any other page of the dashboard and the call comes along as a small control. It shows the last words and the question that waits, with its answers as buttons. Mute, pause, go back to the call or hang up from there. Drag it wherever you like, or minimize it to the logo: then only what needs you pops up out of it.
 
 <img alt="The small call control on the Sessions page, with a question and two answer buttons" src="assets/everywhere.png">
 
@@ -179,7 +179,10 @@ The UI is plain JavaScript modules in `ui/dist`; there is no build. The backend 
 pip install -r tests/requirements.txt
 python -m unittest discover -s tests
 cd tests/ui && npm ci && npx playwright install chromium && npx playwright test
+cd ../.. && python tools/evals.py
 ```
+
+The last line runs the [evaluation set](evals/README.md): the behaviours that must keep working, each with its tests. A fix or feature comes with an entry there.
 
 After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try your copy, run `kirocrew app install <folder>`. [RELEASING.md](RELEASING.md) explains releases and how the pictures are made.
 
@@ -193,6 +196,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `backend/orchestrator.py` | Task list, watcher and the tools the voice may use. Runs with or without a call |
 | `backend/call.py` | Audio, interruptions, and saying news at a quiet moment |
 | `backend/trace.py`, `backend/providers/wire.py` | Debug mode: writes the log of a call, and says what each message to a voice service means |
+| `backend/call_news.py`, `backend/updates.py` | When an update is told, and whether it was heard |
 | `backend/providers/` | One file for each voice service |
 | `backend/board.py`, `backend/live.py` | State, latest answer and activity of every session |
 | `backend/briefing.py` | What the voice knows about your earlier work |

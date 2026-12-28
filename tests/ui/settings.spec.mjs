@@ -3,7 +3,7 @@ import { everyLook, expect, test } from './lib/base.mjs'
 
 const config = (page) => page.evaluate(() => window.__backend.state.config)
 const unreadable = (page, where) => page.evaluate((inside) => window.__see.unreadable('now', false, inside), where)
-const accent = (page) => page.evaluate(() => { const s = window.__see; return s.rgba(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()).slice(0, 3).map(Math.round) })
+const accent = (page) => page.evaluate(() => { const s = window.__see; return s.rgba(getComputedStyle(document.querySelector('.kv')).getPropertyValue('--accent').trim()).slice(0, 3).map(Math.round) })
 const background = (button) => button.evaluate((el) => window.__see.rgba(getComputedStyle(el).backgroundColor).slice(0, 3).map(Math.round))
 const contrast = (button) => button.evaluate((el) => window.__see.contrastOf(el).ratio)
 

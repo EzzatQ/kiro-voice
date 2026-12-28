@@ -17,7 +17,7 @@ from backend.providers.openai import OpenAILink
 from backend.settings import Settings
 from backend.trace import Recorder
 from tests.call_fakes import KEY as SAVED_KEY
-from tests.call_fakes import PCM, CallCase, settle, task
+from tests.call_fakes import PCM, CallCase, news
 from tests.fakes import Dialer, FakeSocket, soon
 from tests.test_nova import FakeStream
 
@@ -368,17 +368,16 @@ class InACall(CallCase):
 
     async def test_an_update_and_what_the_voice_was_told_belong_together(self):
         await self.start()
-        self.desk.tasks["t1"] = news = task()
-        news.title, news.detail, news.kind, news.target = "Fix it", "It works.", "session", "s1"
         told = []
 
         async def note(text):
             told.append(self.call._trace.cause())
         self.link.note = note
-        self.call._put_task(news)
-        await settle()
-        self.time.now += 1
-        await settle()
+        self.desk.waiting.append(new := news("s1"))
+        new.title, new.text = "Fix it", "It works."
+        await self.desk.listener(new)
+        await self.desk.listener(new)       # the same one again is one event
+        await self.time.advance(1)
         [update] = self.events("update")
         self.assertEqual((update["name"], update["status"], update["text"]), ("Fix it", "done", "It works."))
         self.assertEqual(told[:1], [update["n"]])

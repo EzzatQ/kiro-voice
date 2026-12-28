@@ -1,10 +1,10 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.13'
-import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.13'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261228.13'
-import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.13'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.41'
+import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.41'
+import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261228.41'
+import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.41'
 
 const h = React.createElement
 const LIVE_MS = 1000
@@ -171,7 +171,7 @@ export const CSS = SHARE + `
 .kv .kv-dbg-ev{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;width:100%;padding:8px 12px;border:0;border-left:3px solid transparent;background:none;text-align:left}
 .kv-dbg-ev+.kv-dbg-ev{border-top:1px solid var(--border,#8886)}
 .kv .kv-dbg-ev:hover{background:var(--bg-hover,rgba(128,128,128,.2))}
-.kv .kv-dbg-ev[aria-current]{background:var(--bg-hover,rgba(128,128,128,.2));border-left-color:var(--accent,#4a7dff)}
+.kv .kv-dbg-ev[aria-current]{background:var(--bg-hover,rgba(128,128,128,.2));border-left-color:var(--accent-ink,#8238f7)}
 .kv-dbg-ev.trouble b::before{content:'! ';color:var(--danger-text,inherit)}
 .kv-dbg-t{font-size:12px;color:var(--muted,inherit);font-variant-numeric:tabular-nums}
 .kv-dbg-ev[aria-current] .kv-dbg-t,.kv-dbg-ev[aria-current] small,.kv-dbg-ev:hover .kv-dbg-t,.kv-dbg-ev:hover small{color:var(--text,inherit)}
@@ -185,7 +185,7 @@ export const CSS = SHARE + `
 .kv-dbg summary{cursor:pointer;overflow-wrap:anywhere}
 .kv .kv-dbg-ctx{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .kv-dbg-ctx li{min-width:0;padding-left:10px;border-left:3px solid var(--border,#8886)}
-.kv-dbg-ctx li.new,.kv-dbg details.new{border-left:3px solid var(--accent,#4a7dff);padding-left:10px}
+.kv-dbg-ctx li.new,.kv-dbg details.new{border-left:3px solid var(--accent-ink,#8238f7);padding-left:10px}
 .kv-dbg-ctx b{margin-right:8px;font-weight:600;color:var(--text-strong,inherit)}
 .kv-dbg-ctx p{overflow-wrap:anywhere;white-space:pre-wrap}
 .kv-dbg em{margin-left:8px;font-size:12px;font-style:normal;font-weight:600;color:var(--text-strong,inherit)}

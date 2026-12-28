@@ -1,5 +1,5 @@
 // Reads the debug log of a call: a title for each event, and what the voice knew at any moment. No page here.
-import { clock } from './parts.mjs?v=0.1.0+dev.20261228.13'
+import { clock } from './parts.mjs?v=0.1.0+dev.20261228.41'
 
 export const GROUPS = [['all', 'Everything'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
 const SERVICE = { nova: 'Amazon Nova', gemini: 'Gemini', grok: 'Grok', openai: 'OpenAI', test: 'Test tone' }

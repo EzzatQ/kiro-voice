@@ -1,19 +1,19 @@
 // The page of Kiro Voice: the call, the first set-up, and Settings.
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.13'
-import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.13'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as PARTS, errText, inCall, read, showFocused, write } from './parts.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.13'
-import { CSS as DEBUG, Debug, Live } from './debug.mjs?v=0.1.0+dev.20261228.13'
-import { setHome } from './float.mjs?v=0.1.0+dev.20261228.13'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.41'
+import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.41'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as PARTS, errText, inCall, read, showFocused, write } from './parts.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.41'
+import { CSS as DEBUG, Debug, Live } from './debug.mjs?v=0.1.0+dev.20261228.41'
+import { setHome } from './float.mjs?v=0.1.0+dev.20261228.41'
 
 const h = React.createElement
 const LS_LIVE = 'kiro-voice.liveLog'
@@ -58,7 +58,7 @@ export default function Page() {
   useEffect(() => { if (active) setFirst(false) }, [active])
 
   const atHome = tab === 'call' && !(err && !settings) // while it loads, too: the small control would only flash
-  useEffect(() => { setHome(atHome, () => latest.current.go('call'), api) }, [atHome, api])
+  useEffect(() => { setHome(atHome, () => latest.current.go('call'), api, (to) => latest.current.navigate(to)) }, [atHome, api])
   useEffect(() => () => setHome(false), [])
 
   const debugging = !!(settings && settings.config.debugMode)

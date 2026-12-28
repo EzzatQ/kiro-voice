@@ -1,12 +1,12 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.13'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261228.13'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.13'
-import { Band, CallBand, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.13'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261228.13'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.13'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.41'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261228.41'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.41'
+import { Band, CallBand, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.41'
+import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261228.41'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.41'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -250,7 +250,7 @@ export const CSS = `
 .kv-shown{flex:none;margin:0 16px 10px;padding:8px 14px 10px;border:1px solid var(--border-strong,var(--border,#888));border-radius:12px;background:var(--bg-elevated,transparent);overflow-wrap:anywhere}
 .kv-shown-top{display:flex;align-items:center;gap:4px}
 .kv-shown h3{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--text-strong,inherit)}
-.kv-shown a{color:var(--accent,inherit)}
+.kv-shown a{color:var(--accent-ink,inherit)}
 .kv-shown-text{max-height:220px;margin:4px 0 2px;overflow-y:auto;white-space:pre-wrap}
 .kv-shown pre{font:13px/20px ui-monospace,monospace}
 .kv .kv-shown .kv-b[aria-pressed=true]{background:var(--bg-hover,rgba(128,128,128,.2))}

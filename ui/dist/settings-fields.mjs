@@ -78,7 +78,7 @@ export const CSS = `
 .kv-select:disabled{color:var(--muted,inherit);opacity:1}
 .kv .kv-switch{position:relative;flex:none;width:44px;height:26px;padding:0;border:0;border-radius:999px;background:var(--bg-hover,rgba(128,128,128,.2));box-shadow:inset 0 0 0 1.5px var(--muted,#888)}
 .kv-switch i{position:absolute;left:5px;top:5px;width:16px;height:16px;border-radius:50%;background:var(--muted,#888);transition:transform .16s}
-.kv .kv-switch[aria-checked=true]{background:var(--accent,#4a7dff);box-shadow:none}
+.kv .kv-switch[aria-checked=true]{background:var(--accent,#8238f7);box-shadow:none}
 .kv-switch[aria-checked=true] i{background:var(--accent-fg,#fff);transform:translateX(18px)}
 .kv-choice{display:flex;width:100%;padding:3px;border:1px solid var(--muted,#888);border-radius:10px;background:var(--bg-elevated,transparent)}
 .kv-choice label{position:relative;flex:1 1 auto;display:flex;min-width:0}
@@ -86,7 +86,7 @@ export const CSS = `
 .kv-choice span{flex:1;display:grid;place-items:center;min-height:28px;padding:4px 10px;border-radius:7px;font-size:13px;line-height:18px;text-align:center}
 .kv-choice input:hover+span{background:var(--bg-hover,rgba(128,128,128,.2))}
 .kv-choice input:checked+span{background:var(--bg-hover,rgba(128,128,128,.2));box-shadow:inset 0 0 0 1.5px var(--text-strong,currentColor);color:var(--text-strong,inherit);font-weight:600}
-.kv-choice input:focus-visible+span{outline:2px solid var(--accent,currentColor);outline-offset:2px}
+.kv-choice input:focus-visible+span{outline:2px solid var(--accent-ink,currentColor);outline-offset:2px}
 .kv-key-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
 .kv-key-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .kv-key-line .kv-field{flex:1 1 220px;min-width:0}

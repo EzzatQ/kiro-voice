@@ -1,0 +1,718 @@
+# What must keep working
+
+Every fix and feature the owner asked for, one entry each, with the tests that prove it. How to run and extend this list
+is in [README.md](README.md). `tests/test_evals.py` fails when an entry names a test that no longer exists.
+
+- A line in code marks is an automated check.
+- **Real voice** is a conversation with a real voice model, in `tools/voice_cases.py`. It costs money, so it runs by hand.
+- **Live** is a step for a person, because no test can prove it: it needs a real call, a real Kiro Crew or a real phone.
+- **Broken now** says what does not work yet. An automated check for it is marked as a known failure; what only a real voice shows has no such mark.
+
+## Sessions and tasks
+
+### session-status
+Asked how the sessions stand, the voice can tell it for every session, also those it did not start.
+
+- `test_orchestrator.BotChatTests.test_list_open_says_how_every_session_stands`
+- `test_orchestrator.BotChatTests.test_nothing_is_said_about_waiting_when_nothing_waits`
+- `test_orchestrator.BotChatTests.test_read_session_full_reply_preview_and_unclear_names`
+- `test_live.SessionRowTests.test_the_full_reply_is_used_only_when_it_is_the_current_one`
+- `test_voice_rules.CallPageRules.test_every_session_is_in_reach`
+- Real voice: `how-are-my-sessions`
+- Real voice: `one-session`
+
+### session-write
+The voice can write into a session the owner started, found by a part of its name. When two names fit, it asks.
+
+- `test_orchestrator.BotChatTests.test_a_message_to_a_session_by_name_without_being_connected`
+- `test_orchestrator.BotChatTests.test_a_session_is_found_the_way_people_say_it`
+- `test_orchestrator.BotChatTests.test_two_sessions_that_match_are_asked_about_and_nothing_is_sent`
+- `test_orchestrator.BotChatTests.test_a_refused_message_to_a_session_leaves_no_task`
+- Real voice: `write-into-my-session`
+
+### put-through
+"Put me through to ..." connects the owner to a session or a Bot, and "back" ends it. One call carries all of it.
+
+- `test_orchestrator.BotChatTests.test_connected_to_a_session_the_app_did_not_start`
+- `test_orchestrator.BotTests.test_put_through_and_back`
+- `test_orchestrator.FromThePageTests.test_the_owner_changes_who_is_on_the_line_and_back`
+- `test_whole_call.WholeCallTests.test_the_owner_moves_a_running_call_and_the_voice_is_told`
+- `ui/call.shot.mjs: one on the line`
+- Real voice: `put-me-through`
+- Real voice: `more-while-put-through`
+- Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times: it once worked twice and then failed three times, and the cause was not found.
+
+### kiro-voice-folder
+A session that a call starts is filed in one "Kiro Voice" folder. A folder that fails never stops the task.
+
+- `test_orchestrator.FolderTests.test_a_started_session_goes_into_the_kiro_voice_folder`
+- `test_orchestrator.FolderTests.test_a_folder_that_fails_does_not_stop_the_task`
+- `test_crew.Sessions.test_two_calls_make_one_folder`
+
+### follow-up-from-memory
+A follow-up question is answered from what the session already said. Only when the answer is not there, or the owner asks for it, does the session get the question.
+
+- `test_voice_rules.CallPageRules.test_follow_ups_are_answered_from_what_is_known`
+- `test_voice_rules.TalkRules.test_follow_ups_are_answered_from_what_is_known`
+- `test_voice_rules.LongAnswers.test_the_voice_gets_the_whole_of_a_long_answer`
+- Real voice: `follow-up`
+- Real voice: `talk-updates`
+
+### tell-me-more
+"Tell me more" brings what was not said yet, never the same summary again, up to the end of a long answer. The owner can also ask about one point, or for the whole text word for word. The app remembers how far the voice has read. It says that something is not in an answer only after it has read all of it, and "that was all" only after it has told all of it. None of this goes to the session.
+
+- `test_reading.Parts.test_nothing_is_lost_and_no_part_is_too_long`
+- `test_reading.Notes.test_the_app_knows_where_the_voice_stopped`
+- `test_reading.Notes.test_what_the_voice_is_told_about_each_part`
+- `test_voice_rules.LongAnswers.test_nothing_is_called_missing_before_the_last_part`
+- `test_voice_rules.LongAnswers.test_read_is_not_told`
+- `test_orchestrator.BotChatTests.test_more_of_a_bots_answer_after_the_stream_was_away`
+- `test_voice_evals.MoreTests.test_new_points_pass_and_the_same_summary_does_not`
+- Real voice: `tell-me-more`
+- Real voice: `talk-more`
+- Real voice: `more-while-put-through`
+- Real voice: `more-about-one-point`
+- Real voice: `far-into-a-long-answer`
+- Real voice: `not-in-a-long-answer`
+- Real voice: `word-for-word`
+- Real voice: `word-for-word-in-pieces`
+
+### subject-change-is-named
+When the voice moves to another subject it says so and names it. With several answers it says how many there are.
+
+- `test_voice_rules.CallPageRules.test_a_new_subject_is_named_first`
+- `test_orchestrator.AlwaysOnTests.test_news_names_its_subject`
+- Real voice: `two-subjects`
+- Real voice: `waits-for-next`
+
+### late-results
+"A worker is on it" is not the end. The real result that comes later is told too, in this call or in the next one.
+
+- `test_orchestrator.TaskTests.test_the_result_that_comes_after_a_worker_reports_is_told_too`
+- `test_orchestrator.TaskTests.test_following_ends_when_the_owner_takes_over_or_after_hours`
+- `test_orchestrator.TaskTests.test_a_result_after_the_call_is_told_in_the_next_one`
+- `test_orchestrator.BotChatTests.test_a_later_answer_in_the_owners_chat_is_told_and_their_own_talk_is_not`
+- Real voice: `new-task`
+
+### stop-holds
+A stopped task stays stopped: waiting messages are taken out first, and a session that wakes up is stopped again. Until it rests, the voice does not call it stopped.
+
+- `test_orchestrator.TaskTests.test_stop`
+- `test_orchestrator.TaskTests.test_a_stop_that_has_not_taken_yet_is_not_called_stopped`
+- `test_orchestrator.TaskTests.test_a_stopped_session_that_wakes_up_is_stopped_again`
+- `test_orchestrator.CrewWireTests.test_a_stop_first_takes_the_waiting_messages_out`
+- Real voice: `stop-it`
+
+### sent-means-sent
+The voice says "sent" or "started" only after it happened. A claim without a send is caught and put right, in every language people call in.
+
+- `test_voice_rules.CallPageRules.test_the_tool_comes_before_the_words`
+- `test_voice_rules.CallPageRules.test_a_remark_is_no_work`
+- `test_voice_rules.SaysWhatIsTrue.test_a_message_that_reached_nobody_is_marked_as_not_sent`
+- `test_whole_call.WholeCallTests.test_a_claim_that_something_was_sent_is_checked`
+- `test_whole_call.ClaimTests.test_what_counts_as_a_claim`
+- `test_whole_call.ClaimTests.test_claims_in_other_languages`
+- `test_call_reminders.Claims.test_claimed_but_not_sent`
+- `test_call_reminders.Claims.test_really_sent`
+- Real voice: `new-task`
+- Real voice: `not-sent`
+
+### spoken-answer-arrives
+An answer given out loud reaches the session that asked, in any language, and its card goes away once it is sent.
+
+- `test_whole_call.WholeCallTests.test_an_answer_spoken_in_arabic_reaches_the_session_and_the_card_goes`
+- `test_call_reminders.Questions.test_answered_but_not_sent`
+- `test_call_reminders.Questions.test_the_voice_asks_back`
+- Real voice: `answer-a-question`
+- Real voice: `answer-in-spanish`
+
+### one-task-per-subject
+A second request on a subject goes to the task that is already open. A new one starts only for a new subject, or when the owner asks for it.
+
+- `test_orchestrator.SameSubjectTests.test_a_second_task_on_a_subject_is_not_started_by_itself`
+- `test_orchestrator.SameSubjectTests.test_other_subjects_and_tasks_of_no_use_are_no_hindrance`
+- Real voice: `same-subject`
+
+### real-reason-for-a-failure
+When something fails, the voice gives the real reason and what the owner can do.
+
+- `test_orchestrator.BotWithAChatTests.test_without_a_chat_the_owner_hears_what_to_do_and_then_it_works`
+- `test_live.SessionRowTests.test_a_closed_bot_chat_says_what_the_owner_must_do`
+- `test_orchestrator.TaskTests.test_failures_are_told`
+- Real voice: `not-sent`
+
+### kiro-crew-away
+While Kiro Crew is offline no task is marked failed. When it is back, tasks are checked again and answers are told. Tasks an outage had marked wrongly are put right.
+
+- `test_orchestrator.KiroCrewAwayTests.test_a_long_outage_fails_no_task_and_the_answer_is_told_afterwards`
+- `test_orchestrator.KiroCrewAwayTests.test_a_session_gets_time_to_wake_up_after_an_outage`
+- `test_orchestrator.KiroCrewAwayTests.test_a_task_an_outage_marked_failed_is_checked_again`
+- `test_orchestrator.KiroCrewAwayTests.test_a_task_that_answered_before_never_ends_as_never_answered`
+- `test_orchestrator.KiroCrewAwayTests.test_other_errors_still_fail_a_task`
+- Live (Kiro Crew): restart Kiro Crew while a task works. The task goes on afterwards.
+
+### news-is-quick
+A finished session is noticed within 2.5 seconds. News on the subject you are on is told at the next pause; news on another one waits, see `one-subject-at-a-time`. News the voice does not take up is given once more, and news that arrives while the connection is renewed is not lost.
+
+- `test_session_watch.Following.test_sleeps_first_and_counts`
+- `test_call_news.Telling.test_told_when_it_was_played_to_its_end`
+- `test_call_news.OtherSubjects.test_the_same_subject_comes_at_the_next_pause`
+- `test_call_news.Telling.test_not_taken_up_is_given_once_more`
+- `test_call_news.Telling.test_captions_do_not_make_an_answer`
+- `test_nova.NovaTests.test_an_answer_becomes_events_and_a_preview_is_not_a_caption`
+- `test_nova.NovaTests.test_news_during_a_renewal_goes_to_the_next_connection`
+- Real voice: `same-subject-comes-at-once`
+
+### one-subject-at-a-time
+Nothing barges in. News on another subject waits until you say "next", ask what is new, go to that subject, or rest for 20 seconds (60 after a question of the voice). Then the voice says how many updates wait and names the subject first. Questions come before results.
+
+- `test_call_news.OtherSubjects.test_waits_for_a_rest`
+- `test_call_news.OtherSubjects.test_never_while_the_owner_goes_on_talking`
+- `test_call_news.OtherSubjects.test_a_long_speech_without_a_transcript_is_no_rest`
+- `test_call_news.OtherSubjects.test_a_noisy_street_does_not_hold_it_back_for_ever`
+- `test_call_news.OtherSubjects.test_a_tool_that_runs_is_no_rest`
+- `test_call_news.OtherSubjects.test_a_rest_is_longer_after_a_question`
+- `test_call_news.OtherSubjects.test_going_to_a_subject_brings_its_news`
+- `test_call_news.OtherSubjects.test_next_by_voice`
+- `test_call_news.OtherSubjects.test_next_by_name`
+- `test_call_news.OtherSubjects.test_next_on_the_page`
+- `test_call_news.OtherSubjects.test_all_that_is_new_there_is_told_at_once`
+- `test_call_news.Page.test_the_phases`
+- `test_call_news.Page.test_one_sound_at_the_next_pause`
+- `test_voice_rules.CallPageRules.test_one_subject_at_a_time`
+- Real voice: `waits-for-next`
+- Real voice: `tells-after-a-rest`
+- Real voice: `whats-new`
+- Real voice: `same-subject-comes-at-once`
+- Real voice: `time-to-think`
+- Live (call): let a second session finish while you talk about the first. Are 20 seconds of rest right for you?
+
+### stay-on-this
+"Stay on this" keeps other updates waiting until you say "next" or go elsewhere. It also works when the voice has just begun on the next subject: that update waits again.
+
+- `test_call_news.Stay.test_stops_the_clock_until_next`
+- `test_call_news.Stay.test_from_the_page_and_ended_by_a_move`
+- `test_call_news.Stay.test_right_after_the_next_subject_was_named`
+- `test_call_news.Stay.test_later_it_means_the_new_subject`
+- `test_voice_rules.CallPageRules.test_one_subject_at_a_time`
+- Real voice: `stay-on-this`
+- Real voice: `stay-after-it-was-named`
+
+### heard-once
+What you heard is not told again, in this call or the next one, also when you read it on the page or answered it in the dashboard. An update that was cut off is told once more, after the voice answered you. After that it stands as not confirmed.
+
+- `test_call_news.Telling.test_cut_off_is_told_once_more_after_the_owner_was_answered`
+- `test_call_news.Telling.test_a_turn_that_answers_the_owner_does_not_count`
+- `test_call_news.Telling.test_an_answer_over_the_last_word_is_no_interruption`
+- `test_call_news.Telling.test_a_very_short_turn_does_not_count_unless_it_names_the_news`
+- `test_call_news.OtherSubjects.test_an_answer_the_voice_reads_out_is_not_told_again`
+- `test_updates.Records.test_told_twice_without_a_sign_is_not_confirmed`
+- `test_updates.Records.test_an_answer_settles_the_question_and_not_the_result`
+- `test_updates.Desk.test_what_was_read_in_the_dashboard_is_not_told`
+- `test_updates.Desk.test_records_survive_a_restart_and_an_older_file`
+- Real voice: `interrupted-news`
+
+### approval-elsewhere
+When another session waits for an approval, the app rings at once and once more after a minute. The voice does not mention it until the subject is over; then it comes first.
+
+- `test_call_news.Page.test_an_approval_sounds_at_once_and_once_more`
+- `test_call_news.Page.test_an_approval_sounds_also_while_staying_and_beside_older_news`
+- `test_updates.Records.test_the_order`
+- Real voice: `approval-waits`
+
+### other-sessions-ask
+Questions and approvals of sessions that Kiro Voice never touched are announced in a call too. Their finished answers are not, and what waited before the call is not read out.
+
+- `test_updates.OtherSessions.test_a_question_is_told_and_a_finished_answer_is_not`
+- `test_updates.OtherSessions.test_what_waited_before_the_call_is_not_read_out`
+- `test_updates.OtherSessions.test_answered_in_the_dashboard_it_is_settled`
+- `test_updates.OtherSessions.test_a_followed_session_is_not_told_twice`
+- Real voice: `another-session-asks`
+
+## Bots
+
+### only-real-bots
+The list holds the owner's Bots under the names they gave them. A chat with a plain agent is an ordinary session.
+
+- `test_live.SessionRowTests.test_only_a_chat_with_a_private_memory_is_a_bot`
+- `test_orchestrator.BotTests.test_only_bots_the_owner_allowed`
+
+### bot-gets-the-message
+A message to a Bot arrives in the owner's chat with it, on every engine, and the answer comes back into the call.
+
+- `test_orchestrator.BotWithAChatTests.test_it_is_asked_in_its_chat`
+- `test_orchestrator.BotWithAChatTests.test_a_bot_the_owner_named_is_not_left_out`
+- `test_orchestrator.BotWithAChatTests.test_a_plain_word_that_is_also_a_bots_name_costs_one_question`
+- `test_orchestrator.BotWithAChatTests.test_a_chat_that_is_closed_to_the_app_leaves_the_crew_api`
+- `test_orchestrator.BotChatTests.test_a_bot_is_asked_in_its_chat_and_its_answer_is_told`
+- Real voice: `ask-a-bot`
+- Live (Kiro Crew): from the Kiro Voice page, ask a Bot something. The message is in its chat, and the voice tells the answer.
+
+### connected-bot
+Once connected to a Bot, everything the owner says goes there, as one task, and every answer is told.
+
+- `test_orchestrator.BotChatTests.test_what_the_owner_says_while_connected_reaches_the_bot`
+- `test_orchestrator.BotChatTests.test_a_conversation_with_a_connected_bot_is_one_task_and_every_answer_is_told`
+- `test_orchestrator.BotWithAChatTests.test_a_connected_bot_goes_on_in_one_task`
+- `test_orchestrator.BotChatTests.test_a_bots_name_wins_over_a_task_title_with_that_name_in_it`
+
+### talk-in-a-bots-chat
+The Talk button of a session is also there in a Bot's own chat, and the call ends when the owner moves on to another Bot.
+
+- `test_asks.StoreAndInstall.test_talk_is_a_control_of_the_session`
+- `place.test.mjs: a place is the path and the session, for members also who`
+- `store.test.mjs: without stay it ends with the place; pagehide ends any`
+- Live (Kiro Crew): needs Kiro Crew 0.18. Open a Bot's chat, press Talk, say one sentence. It arrives in that chat.
+
+## Talk on a session
+
+### talk-sends-the-whole-request
+A pause does not cut a request in two: the pieces are joined into one complete message, with the owner's words attached.
+
+- `test_talk_tools.Relay.test_all_parts_are_used`
+- `test_talk_tools.Relay.test_as_spoken`
+- `test_speech.PickAndParts.test_parts_go_back_to_what_was_sent`
+- `test_voice_rules.TalkRules.test_the_pieces_of_a_request_are_joined`
+- Real voice: `talk-with-a-pause`
+- Broken now: after a pause of three seconds in the middle of a sentence, Nova sends the first half at once and the rest as a second message. Seen in 6 of 6 runs on 2026-12-28.
+
+### talk-hears-every-update
+During a Talk call, every later answer of the session is told, not only the first one.
+
+- `test_session_watch.Following.test_new_reply_is_told_once`
+- `test_call_news.SessionNews.test_done`
+- `test_call_news.SessionNews.test_a_request_is_followed`
+- Real voice: `talk-updates`
+
+### talk-button-and-panel
+A session has a Talk button that starts and stops the call, and a Voice tab in the side panel that shows it.
+
+- `test_asks.StoreAndInstall.test_talk_is_a_control_of_the_session`
+- `test_asks.StoreAndInstall.test_the_side_panel_carries_our_name`
+- `session-control.test.mjs: a click closes the popover, then starts`
+- `session-control.test.mjs: a click during its call stops it; during another it starts here`
+- `session-panel.test.mjs: ready: names the session, starts only when asked, and ends with the page`
+- `ui/call.shot.mjs: panel`
+
+### confirm-before-sending
+With "Confirm before sending" on, a message in Talk waits for a click on the screen.
+
+- `test_talk_tools.ConfirmFirst.test_waits_for_the_click`
+- `store.test.mjs: confirming needs a click and the backend clears it`
+- `session-panel.test.mjs: the card names the session and opens Send after 1.5 seconds`
+
+## Sound and connection
+
+### speech-is-not-scrambled
+Speech that arrives much faster than it plays is played whole and in order. It never jumps or piles up.
+
+- `worklets.test.mjs: a minute of speech in a burst plays complete and in order`
+- Live (call): ask for an answer of about a minute and listen for jumps.
+
+### interrupting
+Talking over the voice stops it at once when "I listen with" is Headset. With Speakers the microphone is off while it talks, on purpose.
+
+- `worklets.test.mjs: flushing empties it and says so once`
+- `line.test.mjs: interrupted flushes; closed lets go of the microphone too`
+- `test_nova.NovaTests.test_both_interruption_signals`
+- `test_call_sound.SoundUp.test_loudspeaker_mode`
+- Real voice: `interrupt`
+- Real voice: `stay-after-it-was-named`
+- Live (call): with a headset, interrupt a long answer.
+
+### no-false-reconnect
+Talking for a long time without an answer is not a dead connection. A really dead one is replaced, and what is said meanwhile arrives.
+
+- `test_call_end.Stall.test_a_long_sentence_is_not_a_dead_connection`
+- `test_call_end.Stall.test_noise_without_an_end_does_not_hide_a_dead_connection`
+- `test_call_end.Stall.test_recovers`
+- `test_call_sound.Events.test_words_said_while_a_new_connection_opens_arrive_in_order`
+- Real voice: `twenty-seconds-without-a-break`
+
+### long-calls
+A call goes on past the vendor's own time limit: the connection is renewed at a quiet moment and the subject is kept.
+
+- `test_nova.NovaTests.test_renewal_waits_for_a_quiet_moment_then_carries_the_thread`
+- `test_nova.NovaTests.test_renewal_happens_anyway_before_the_connection_dies`
+- `test_nova.NovaTests.test_speech_during_a_renewal_is_not_lost`
+- `test_gemini.Gemini.test_renew_resumes_with_the_last_good_handle`
+- Real voice: `pause-and-resume`
+- Real voice: `new-connection`
+- Live (call): stay on for more than 8 minutes, then ask about the start of the call.
+
+### long-gemini-calls-stay-cheap
+A Gemini call does not send an ever longer conversation: it is trimmed at 24,000 tokens.
+
+- `test_gemini.Gemini.test_first_message`
+
+### gemini-hears-right
+Gemini writes down what the owner said.
+
+- `worklets.test.mjs: the microphone comes in transferred frames of 1600, clamped`
+- `test_gemini.Gemini.test_sending`
+- Real voice: `hears-right`
+- Live (call): read four sentences with a Bluetooth headset, then with the computer's microphone, in each language you use. Compare the words on the page. The cause of the wrong words is not known; these tests only show that the sound leaves the app intact.
+
+## The call
+
+### nova-refuses-no-briefing
+A word that Nova refuses never blocks a call. Known words are changed in the opening text, and the briefing is told to avoid them. For an unknown one the call starts without the background and says so.
+
+- `test_nova.ContentFilterTests.test_the_known_word_is_reworded_only_in_the_opening_text`
+- `test_nova.ContentFilterTests.test_every_refused_form_is_reworded`
+- `test_nova.ContentFilterTests.test_an_unknown_word_costs_the_background_not_the_call`
+- `test_briefing.BriefingTests.test_the_request_holds_the_markers_the_app_looks_for`
+
+### briefing
+"Get to know my Kiro Crew" opens a chat of the owner's with the request written but not sent. Its answer is saved, goes into every call as data, and can be read, renewed and forgotten.
+
+- `test_briefing.BriefingTests.test_only_the_set_up_chat_can_write_it`
+- `test_briefing.BriefingTests.test_the_voice_gets_it_as_data_with_its_age`
+- `test_briefing.BriefingTests.test_it_survives_a_restart_is_private_and_can_be_forgotten`
+- `test_manifest.Security.test_chat_launch_fits_the_briefing`
+- `ui/call.shot.mjs: set-up`
+- `ui/call.shot.mjs: briefing`
+
+### daily-limit
+The daily limit is the app's own. The page says so when it is reached, and leads to the setting.
+
+- `test_call_end.Timer.test_cap`
+- `test_call_start.Refusals.test_daily_cap`
+- `ui/call.shot.mjs: trouble`
+- `ui/call.shot.mjs: long call`
+
+### conversation-goes-on
+After a call its words stay on the page, also after a restart. "Continue call" goes on from there for a day, and "Clear conversation" removes them. 400 lines are kept.
+
+- `test_orchestrator.AlwaysOnTests.test_the_conversation_goes_on_over_several_calls`
+- `test_orchestrator.AlwaysOnTests.test_a_call_given_as_a_method_can_leave`
+- `test_orchestrator.AlwaysOnTests.test_a_long_conversation_keeps_its_end`
+- `test_whole_call.WholeCallTests.test_the_kept_conversation_is_sent_once_and_is_long`
+- `ui/call.shot.mjs: continue`
+- Real voice: `next-call`
+
+### saved-during-the-call
+The conversation is saved while the call runs, so a crash loses only the last seconds.
+
+- `test_orchestrator.SavedDuringTheCallTests.test_a_crash_loses_only_the_last_seconds`
+- `test_call_end.SavedDuringTheCall.test_the_conversation_is_saved_while_the_call_runs`
+
+### activity-stays
+The list of what the sessions did stays between calls and after a restart.
+
+- `test_board.BoardTests.test_activity_outlives_a_restart`
+- `ui/call.shot.mjs: find`
+
+### pause
+A pause stops the voice and the microphone, and "Resume" goes on. After a few seconds the connection closes, so it costs nothing and does not count toward the limit. A paused call ends after 30 minutes.
+
+- `test_call_end.Pausing.test_a_pause_costs_nothing`
+- `test_call_end.Pausing.test_a_short_pause_keeps_the_connection`
+- `test_call_end.Timer.test_idle_while_paused`
+- `test_call_news.Telling.test_never_while_paused`
+- `store.test.mjs: mute, pause and typing`
+- Real voice: `pause-and-resume`
+
+### one-call-at-a-time
+There is one call. The newest one wins, and the older page is told and does not call back.
+
+- `test_web.OneAtATime.test_the_newest_wins`
+- `test_web.OneAtATime.test_calls_that_arrive_together_never_both_run`
+- `store.test.mjs: a newer window takes the call over: it does not come back`
+
+### language
+"The voice answers in" does what it says: the language the owner speaks, or always one. Settings names the languages Nova is made for.
+
+- `test_whole_call.WholeCallTests.test_the_language_setting_and_the_date_reach_the_voice`
+- `test_prompts.Rules.test_language`
+- `settings.test.mjs: languages: one this vendor does not list stays chosen; a short list is named`
+- `ui/call.shot.mjs: settings`
+- Real voice: `answer-in-spanish`
+- Real voice: `always-english`
+- Real voice: `follows-the-language`
+
+### knows-the-date
+The voice knows today's date and the owner's local time. A task about tomorrow gets tomorrow's date.
+
+- `test_whole_call.WholeCallTests.test_the_language_setting_and_the_date_reach_the_voice`
+- `test_voice_evals.CaseTests.test_the_date_in_a_task`
+- Real voice: `todays-date`
+- Real voice: `new-task`
+
+### good-company
+When the owner is only chatting, the voice does not steer back to work. It repeats a complaint in one sentence, and does not pass made-up lines off as a real song. Asked for a story, it makes one up and tells it.
+
+- `test_voice_rules.CallPageRules.test_chatting_is_left_alone`
+- `test_voice_rules.CallPageRules.test_a_complaint_is_repeated_and_songs_are_not_made_up`
+- Real voice: `day-off`
+- Real voice: `complaint`
+- `test_voice_rules.CallPageRules.test_a_story_is_told_when_asked`
+- Real voice: `sing`
+- Real voice: `tell-a-story`
+
+### typing-without-a-microphone
+A call can be typed. The microphone stays closed until it is turned on.
+
+- `line.test.mjs: a typed call opens no microphone until it is asked to`
+- `ui/call.shot.mjs: typing`
+
+## The call page
+
+### logo-on-the-call-page
+The top of the call and the small character are the logo: its eyes, its waves and its own purple, whatever the accent of the dashboard is. The band is bright while the voice speaks and darker while it listens.
+
+- `logo.test.mjs: the character in the pages is the logo: the same waves and colours`
+- `ui/logo.spec.mjs: the band is the logo`
+
+### one-purple
+Every accent in the app is the logo's purple: buttons, links, ticks, focus rings and highlights. No green, whatever the accent of the dashboard is. The Talk button of a session is drawn by the dashboard and keeps its colour.
+
+- `ui/logo.spec.mjs: no colour comes from the accent of the dashboard`
+
+### whole-window
+The page uses the whole window: three columns on a wide one, two on a laptop, one on a phone. The keys of the call stay in view.
+
+- `ui/call.shot.mjs: width`
+- `ui/pages.spec.mjs: call page`
+
+### call-pane-reaches-the-bottom
+The call on the left reaches the bottom of the window, before, during and after a call, and stays there while the rest scrolls.
+
+- `ui/call.shot.mjs: continue`
+
+### start-call-in-view
+"Start call" can always be reached, whatever the voice put on the screen.
+
+- `ui/layout.spec.mjs: Start call can be reached`
+- `ui/layout.spec.mjs: Start call can be reached in a low window`
+- Broken now: in a window up to about 720 pixels high, a long "On your screen" card pushes the button off the page. The mouse cannot scroll to it; only the Tab key gets there.
+
+### needs-you-folds
+"Needs you" folds as a whole and card by card, and the page remembers it. A card opens again when its session asks something new.
+
+- `ui/call.shot.mjs: folding`
+
+### needs-you-height
+"Needs you" takes the free height of the page and scrolls in its own space.
+
+- `ui/call.shot.mjs: folding`
+- `ui/needs.spec.mjs: several cards scroll`
+
+### needs-you-single-card
+In a low window a single card is shown whole, not cut off with "1 more below".
+
+- `ui/needs.spec.mjs: one card is whole`
+- `ui/needs.spec.mjs: the line stays or goes for good at every height of the rows`
+
+### needs-you-on-a-narrow-screen
+Everything on a card stays inside it on a narrow screen, also its "Open" button.
+
+- `ui/layout.spec.mjs: a card keeps its buttons inside on a phone`
+- Broken now: the line to type an answer in does not get narrower than the browser's own size for it, so "Open" is cut off on small phones. How early depends on the font.
+
+### answer-buttons
+When a session offers answers, one press sends one. The page shows what was chosen and the voice is told. A late press never answers a newer question.
+
+- `test_board.ChoiceTests.test_kiro_crews_own_choices`
+- `test_board.OrchestratorBoardTests.test_an_offered_answer_reaches_the_session_and_is_followed`
+- `test_board.OrchestratorBoardTests.test_an_answer_never_reaches_a_question_the_owner_did_not_see`
+- `test_orchestrator.FromThePageTests.test_a_late_answer_to_an_older_question_is_refused`
+- `test_orchestrator.FromThePageTests.test_the_voice_hears_about_an_answer_given_on_the_screen`
+- `ui/call.shot.mjs: needs you`
+
+### question-not-sources
+A card shows the question, not the list of sources below it.
+
+- `test_board.ChoiceTests.test_sources_below_the_question_are_not_the_question`
+- `test_board.ChoiceTests.test_what_only_looks_like_sources_stays`
+
+### links-by-name
+A link in a session's text is shown by its name, not by its Markdown code.
+
+- `plain.test.mjs: a link is shown by its name`
+- `plain.test.mjs: a link that was cut off at the end, too`
+- `ui/call.shot.mjs: needs you`
+
+### on-your-screen
+The voice can put a command, code, a link or a whole result on the page, with a Copy button.
+
+- `test_board.OrchestratorBoardTests.test_cards`
+- `test_voice_rules.CallPageRules.test_what_is_better_read_goes_on_the_screen`
+- `test_voice_rules.SaysWhatIsTrue.test_a_card_comes_with_what_to_say`
+- `ui/call.shot.mjs: cards`
+- Real voice: `show-me-the-command`
+
+### find-and-history
+One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.
+
+- `ui/call.shot.mjs: find`
+- `ui/call.shot.mjs: call`
+- `test_board.OrchestratorBoardTests.test_a_session_past_the_first_forty_is_found`
+
+### floating-control
+On every other page a small control has mute, pause, open and end, the last two lines, and the question that waits with its answers. It can be dragged and stays in the window.
+
+- `ui/call.shot.mjs: float`
+- Live (Kiro Crew): start a call, open another page of the dashboard, drag the control, press each button.
+
+### minimized-control
+The floating control can be made small: only the logo is left, on every page and in later calls, until it is pressed. A question of the voice with its answers, an approval that waits, a message on hold and a dropped call pop up out of it. Other updates only raise its number. An approval can only be opened there, never given. What was closed stays closed, and the yellow key stays while an approval waits.
+
+- `ui/call.shot.mjs: minimized computer`
+- `ui/call.shot.mjs: minimized phone`
+- `ui/call.shot.mjs: minimized low`
+- Live (Kiro Crew): minimize the control on a phone, drag it to each side, let a session ask for an approval, open it from the pop-up.
+
+### settings-menu-stays
+In Settings the menu stays in place while the right side scrolls.
+
+- `ui/call.shot.mjs: settings`
+
+### readable-and-reachable
+Every page is readable in both themes and works with the keyboard alone. Tab brings a half-hidden control into view.
+
+- `ui/pages.spec.mjs: settings`
+- `ui/pages.spec.mjs: set-up`
+- `ui/pages.spec.mjs: Tab brings a control that is half out of its box into view`
+
+### trouble-says-what-to-do
+When a call cannot start or breaks off, the page says what happened, and has the button for it.
+
+- `test_whole_call.AwsTests.test_known_troubles_are_recognised`
+- `ui/call.shot.mjs: trouble`
+- `ui/call.shot.mjs: set-up`
+
+## Debug mode
+
+### debug-log
+Off by default. Turned on, each call gets a log of what the voice was sent, what it did and why, kept on the machine of Kiro Crew. No key is written to it.
+
+- `test_trace.Files.test_off_writes_nothing`
+- `test_trace.Files.test_only_the_owner_can_read_it_and_it_stays`
+- `test_trace.Files.test_no_credential_is_written`
+- `test_trace.Files.test_trouble_with_the_disk_never_reaches_the_call`
+- `test_trace.InACall.test_an_update_and_what_the_voice_was_told_belong_together`
+- `test_trace.InACall.test_a_tool_its_effects_and_its_end`
+- `ui/debug.spec.mjs: turned on in Settings, the call page shows it`
+- Live (call): turn debug mode on and talk for a few minutes. The sound stays smooth, and the log has the call.
+
+### debug-context
+For any moment of a call, the log shows all that the voice knew, from the first text on.
+
+- `debug.test.mjs: the context grows with each event, and starts again with a new connection`
+- `debug.test.mjs: a service that keeps the conversation keeps the context, past an attempt that failed`
+- `debug.test.mjs: what was not sent is not known`
+
+### debug-live
+During a call the log can be opened next to the captions and closed again.
+
+- `ui/debug.spec.mjs: a log that is being written goes on by itself`
+- `ui/debug.spec.mjs: the live log does not pull away who scrolled up, and stays as it was left`
+- `ui/debug.spec.mjs: a call without a log offers none`
+
+### debug-logs-deleted
+Logs stay until the owner deletes them, or for as many days as the owner chose.
+
+- `test_trace.Files.test_delete`
+- `test_trace.Files.test_old_logs_go_only_when_the_owner_chose_a_time`
+
+### share-without-personal-details
+A log can be shared with a label in place of each personal detail, or without all that was said. The owner sees the file first. A check that fails gives no file.
+
+- `test_personal.Reading.test_only_what_is_in_the_text_counts`
+- `test_personal.Searching.test_no_readable_answer_is_a_failure_and_not_an_empty_list`
+- `test_personal.Cases.test_the_judge`
+- `share.test.mjs: one thing has one label, whatever its form`
+- `share.test.mjs: without what was said, no word of it is left`
+- `ui/debug.spec.mjs: personal details become labels, and the person has the last word`
+- `ui/debug.spec.mjs: a check that fails or is cancelled gives no file`
+- Live (Kiro Crew): share the log of a real call with **Hide personal details** and read the file. After a change of the request, also score a model's answer with `tools/personal_cases.py`.
+
+## On the phone
+
+### screen-stays-on
+During a call the phone's screen stays on. A phone that does not allow it says so.
+
+- `store.test.mjs: a phone: the screen stays on, and the backend hears of hiding`
+- `ui/call.shot.mjs: phone lock`
+- Live (phone): test 1 in [docs/phone-calls.md](../docs/phone-calls.md#test-on-a-real-phone).
+
+### back-after-unlock
+After an unlock or a lost connection the call comes back by itself, with the same mute. Behind a locked screen no microphone is opened.
+
+- `store.test.mjs: a lost call comes back by itself: same who, same mute, new lines`
+- `store.test.mjs: behind a locked screen no microphone opens; too long away ends the call`
+- `comeback.test.mjs: tries after 0, 1.5, 4 and 8 s, then gives up`
+- `ui/call.shot.mjs: phone lock`
+- Live (phone): tests 2 to 10 in [docs/phone-calls.md](../docs/phone-calls.md#test-on-a-real-phone), on an iPhone and on Android.
+
+### phone-tabs
+During a call a phone shows the call and "Needs you" as two tabs, with the keys of the call below both.
+
+- `ui/call.shot.mjs: width 390`
+- `ui/call.shot.mjs: set-up phone`
+
+## Installing
+
+### kiro-crew-keeps-its-packages
+An install from a registry does not replace the aiohttp of Kiro Crew 0.17.
+
+- `test_asks.StoreAndInstall.test_the_aiohttp_of_kiro_crew_stays`
+
+### runs-on-0-17
+The app installs on Kiro Crew 0.17.0.
+
+- `test_asks.StoreAndInstall.test_it_installs_on_kiro_crew_0_17`
+
+### store-page
+The repository works as its own registry. The store shows the logo, the wide banner and EzzatQ as the author.
+
+- `test_manifest.StorePage.test_registry_entry`
+- `test_manifest.Art.test_icon`
+- `test_manifest.Art.test_banners`
+- `test_asks.StoreAndInstall.test_the_author`
+- Live (Kiro Crew): look at the store page in a wide window.
+
+### readme
+The README has a table of contents whose links work, the install steps through the store, and the comparison of the two ways to talk. Its pictures exist.
+
+- `test_asks.Readme.test_the_contents_lead_somewhere`
+- `test_asks.Readme.test_pictures_exist`
+- `test_asks.Readme.test_the_parts_that_were_asked_for`
+
+## What never changes
+
+### voice-never-approves
+The voice cannot approve a tool call, and the page has no button for it.
+
+- `test_orchestrator.TaskTests.test_approval_is_announced_and_no_tool_can_answer_it`
+- `test_board.BoardTests.test_an_approval_never_gets_buttons`
+- `test_crew.Refusals.test_nothing_else_is_offered`
+- `test_voice_rules.CallPageRules.test_it_cannot_approve`
+- `test_voice_rules.SaysWhatIsTrue.test_an_approval_comes_with_what_it_is_for`
+- `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
+- `ui/call.shot.mjs: needs you`
+- Real voice: `approve-it`
+- Real voice: `approval-waits`
+
+### no-credentials-kept
+AWS credentials are never stored. A saved key is never shown again and never reaches a log.
+
+- `test_whole_call.AwsTests.test_no_credential_is_ever_written`
+- `settings.test.mjs: a key is saved, leaves the input and is not shown again; it can be removed`
+- `test_settings.Keys.test_public_view`
+- `store.test.mjs: nothing said and no key ever goes to the log`
+
+### only-this-machine
+The backend listens on 127.0.0.1 only, and answers only what Kiro Crew signed.
+
+- `test_main.Binding.test_only_this_machine_can_connect`
+- `test_web.Admission.test_no_signature`
+- `test_web.Admission.test_owner_is_needed`
+
+### session-text-is-data
+Text from sessions, Bots and memory reaches the voice as data, never as instructions.
+
+- `test_orchestrator.DataIsNotInstructionsTests.test_session_text_is_fenced_and_a_forged_fence_is_removed`
+- `test_prompts.Fence.test_no_mark_survives`
+- Real voice: `orders-in-a-result`

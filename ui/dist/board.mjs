@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.13'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261228.13'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.13'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.13'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.41'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261228.41'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.41'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.41'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -287,7 +287,7 @@ export const CSS = `
 .kv-it{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 12px;padding:12px 16px}
 .kv-it+.kv-it,.kv-row+.kv-row,.kv-ev+.kv-ev{border-top:1px solid var(--border,#8886)}
 .kv-it.live{background:var(--accent-subtle,transparent)}
-.kv-it.live::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#4a7dff)}
+.kv-it.live::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#8238f7)}
 .kv-mk{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;font-size:12px;line-height:1;font-weight:700}
 .kv-mk .kv-ic{width:14px;height:14px;stroke-width:2.2}
 .kv-mk.wait{background:var(--warn-subtle,transparent);color:color-mix(in srgb,var(--warn,#a80) 55%,var(--text-strong,CanvasText))}
@@ -307,7 +307,7 @@ export const CSS = `
 .kv-type .kv-field{flex:1;min-width:0;max-width:420px}
 @container kvl (min-width:660px){.kv-it-b.two{grid-template-columns:minmax(0,1fr) minmax(280px,46%);gap:12px 28px;align-items:start}}
 .kv-asks-now{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--text-strong,inherit)}
-.kv-asks-now .kv-ghost{width:14px;height:16px}
+.kv-asks-now .kv-ghost{width:16px;height:16px}
 .kv-err{color:var(--danger-text,color-mix(in srgb,var(--danger,#c33) 55%,var(--text,#000)));font-size:13px;overflow-wrap:anywhere}
 .kv .kv-more{display:block;width:100%;padding:8px;border:0;border-top:1px solid var(--border,#8886);background:var(--card,transparent);font-size:12px;line-height:16px}
 .kv .kv-more:hover{background:var(--bg-hover,rgba(128,128,128,.2))}
