@@ -348,7 +348,8 @@ class Call:
         if self._link is not None:
             self._spawn(self._listen(self._link))
         self._spawn(self._timer())
-        await self._send({"t": "state", "state": "listening", "provider": provider})
+        await self._send({"t": "state", "state": "listening", "provider": provider,
+                          **({"debug": self._trace.id} if self._trace.id else {})})
         await self._refresh()
         if self._link is None or not self._live:
             return

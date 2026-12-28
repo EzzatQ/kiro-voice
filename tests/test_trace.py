@@ -340,6 +340,10 @@ class InACall(CallCase):
             heads = [row for row in self.recorder.list() if row["type"] == "direct"]
         self.assertEqual([(row["target"], row["key"], row["name"]) for row in heads], [("session", "s1", "Build")])
 
+    async def test_the_page_is_told_which_log_it_is(self):
+        await self.start()
+        self.assertEqual(self.page.of("state")[-1]["debug"], self.recorder.list()[0]["id"])
+
     async def test_an_update_and_what_the_voice_was_told_belong_together(self):
         await self.start()
         self.desk.tasks["t1"] = news = task()

@@ -84,3 +84,78 @@ test('a log that is being written goes on by itself', async ({ page, open }) => 
   await expect(page.getByRole('group', { name: 'Timeline' }).getByRole('button').last()).toContainText('One more thing.')
   await expect(page.getByRole('group', { name: 'Details' })).toContainText('One more thing.')
 })
+
+// A call on the page, with a backend that only says it listens and which log is written. It makes no sound: the browser
+// fetches audio worklets past the harness.
+const start = async (page, open, { size, theme, log = LOGS[0].id } = {}) => {
+  await page.addInitScript((debug) => {
+    AudioWorklet.prototype.addModule = async () => {}
+    window.AudioWorkletNode = class extends GainNode { constructor(ctx) { super(ctx); this.port = new MessageChannel().port1 } }
+    window.WebSocket = class {
+      constructor() { this.readyState = 0; this.bufferedAmount = 0; window.__sent = []; window.__ws = this; setTimeout(() => { this.readyState = 1; this.onopen() }, 10) }
+      send(d) { if (typeof d === 'string') { window.__sent.push(JSON.parse(d)); if (JSON.parse(d).t === 'start') this.push({ t: 'state', state: 'listening', provider: 'nova', ...(debug ? { debug } : {}) }) } }
+      push(o) { this.onmessage({ data: JSON.stringify(o) }) }
+      close() { this.readyState = 3 }
+    }
+  }, log)
+  await open({ theme, keys: 'saved' }, { size, call: { ...CALL, ...call({ live: true }) } })
+  await page.getByRole('button', { name: 'Type instead' }).click()
+  await expect(page.getByRole('button', { name: 'End call' })).toBeVisible()
+  await push(page, { t: 'tasks', ...CALL, direct: '' }, { t: 'transcript', role: 'user', text: 'Connect me to the login page.' }, { t: 'turn_complete' })
+}
+const push = (page, ...events) => page.evaluate((list) => list.forEach((o) => window.__ws.push(o)), events)
+const live = (page) => page.getByRole('region', { name: 'Live log' })
+const boxOf = (at) => at.boundingBox()
+const apart = (a, b) => a.x + a.width <= b.x + 1 || b.x + b.width <= a.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1
+
+everyLook((theme, size, look) => {
+  test(`live log during a call, ${look}`, async ({ page, open, problems }) => {
+    await start(page, open, { size, theme })
+    await expect(live(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show live log' }).click()
+    const time = live(page).getByRole('group', { name: 'Timeline' })
+    await expect(time.getByRole('button').last()).toBeVisible()
+    await page.evaluate(() => { window.__backend.state.call.debug.events.push({ n: 99, t: 70, kind: 'heard', conn: 2, text: 'One more thing.' }) })
+    await expect(time.getByRole('button').last()).toContainText('One more thing.')
+    await expect(time.getByRole('button').last()).toBeInViewport()
+    for (const name of ['Mute', 'Pause', 'End call', 'Send']) expect(apart(await boxOf(live(page)), await boxOf(page.getByRole('button', { name, exact: true }))), `${name} stays free`).toBe(true)
+    expect(apart(await boxOf(live(page)), await boxOf(page.locator('.kv-pane .kv-band')))).toBe(true)
+    await allRules(page, problems, 'live log')
+    await time.getByRole('button', { name: /result of put_through/ }).click()
+    await expect(live(page).getByRole('group', { name: 'Details' }).getByRole('region', { name: 'Exact text' })).toContainText('The owner is connected to the session Login page')
+    await allRules(page, problems, 'a moment, live')
+    // What needs an OK is never behind it.
+    await push(page, { t: 'pending', pendingId: 'p1', title: 'Login page', text: 'Run the tests again.', nonce: 'n' })
+    await expect(page.getByText('Run the tests again.')).toBeInViewport()
+    if (size.width < 760) await page.getByRole('button', { name: 'Hide live log' }).click()
+    else { await live(page).getByRole('button', { name: 'Follow the call' }).focus(); await page.keyboard.press('Escape') }
+    await expect(live(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Show live log' })).toBeFocused()
+    expect(await page.evaluate(() => window.__sent.filter((m) => ['stop', 'pause'].includes(m.t)))).toEqual([])
+    await expect(page.getByRole('button', { name: 'End call' })).toBeVisible()
+  })
+})
+
+test('the live log does not pull away who scrolled up, and stays as it was left', async ({ page, open }) => {
+  await start(page, open)
+  await page.getByRole('button', { name: 'Show live log' }).click()
+  const time = live(page).getByRole('group', { name: 'Timeline' })
+  await expect(time.getByRole('button').last()).toBeInViewport()
+  await time.evaluate((el) => { el.scrollTop = 0; el.dispatchEvent(new Event('scroll')) })
+  await page.evaluate(() => { window.__backend.state.call.debug.events.push({ n: 99, t: 70, kind: 'heard', conn: 2, text: 'One more thing.' }) })
+  await expect(time.getByRole('button').last()).toContainText('One more thing.')
+  expect(await time.evaluate((el) => el.scrollTop)).toBe(0)
+  await page.getByRole('button', { name: 'End call' }).click()
+  await expect(live(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Type instead' }).click()
+  await expect(live(page)).toBeVisible()
+  await page.getByRole('button', { name: 'Full page' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Debug logs' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to the call' }).click()
+  await expect(live(page)).toBeVisible()
+})
+
+test('a call without a log offers none', async ({ page, open }) => {
+  await start(page, open, { log: '' })
+  await expect(page.getByRole('button', { name: 'Show live log' })).toHaveCount(0)
+})

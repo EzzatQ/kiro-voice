@@ -169,7 +169,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 **Settings, Check for problems** tests your account, the service and the connection. Then [open an issue](https://github.com/EzzatQ/kiro-voice/issues/new/choose), without keys or private text.
 
-**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows, step by step, what the voice was sent, what it did, what was said, and everything it knew at any moment. You can watch it live from another window, delete it, or share it as a text file. The shared copy hides keys, e-mail and network addresses, but it still has what was said, and a password that you said or typed cannot be recognised: read it before you give it to anybody, and do not put it in a public issue.
+**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows, step by step, what the voice was sent, what it did, what was said, and everything it knew at any moment. During a call, **Show live log** opens it on the call page. You can delete it, or share it as a text file. The shared copy hides keys, e-mail and network addresses, but it still has what was said, and a password that you said or typed cannot be recognised: read it before you give it to anybody, and do not put it in a public issue.
 
 ## Develop
 

@@ -51,6 +51,12 @@ test('state, closed, socket_closed, error', () => {
   assert.deepEqual((({ status, error, code }) => [status, error, code])(run(s, { t: 'error', message: 'm', code: 'c' })), ['listening', 'm', 'c'])
   assert.deepEqual((({ status, starting: x }) => [status, x])(run(starting, { t: 'error', message: 'm' })), ['idle', false])
 })
+test('the log of a call is known until the call is over', () => {
+  const s = run({ ...EMPTY, status: 'connecting', starting: true }, { t: 'state', state: 'listening', debug: 'a' }, { t: 'state', state: 'reconnecting' }, { t: 'state', state: 'listening' })
+  assert.equal(s.debugLog, 'a')
+  assert.equal(run(s, { t: 'state', state: 'listening', debug: 'b' }).debugLog, 'b')
+  assert.equal(run(s, { t: 'closed' }).debugLog, '')
+})
 test('what waits for an OK', () => {
   const s = run(live, { t: 'pending', pendingId: 'p', title: 'T' })
   assert.deepEqual([s.pending.title, s.pendingShownAt], ['T', 5000])

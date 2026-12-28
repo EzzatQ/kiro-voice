@@ -1,21 +1,22 @@
 // The page of Kiro Voice: the call, the first set-up, and Settings.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.5'
-import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.5'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as PARTS, errText, inCall, showFocused } from './parts.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.5'
-import { CSS as DEBUG, Debug } from './debug.mjs?v=0.1.0+dev.20261228.5'
-import { setHome } from './float.mjs?v=0.1.0+dev.20261228.5'
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.8'
+import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.8'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as PARTS, errText, inCall, read, showFocused, write } from './parts.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.8'
+import { CSS as DEBUG, Debug, Live } from './debug.mjs?v=0.1.0+dev.20261228.8'
+import { setHome } from './float.mjs?v=0.1.0+dev.20261228.8'
 
 const h = React.createElement
+const LS_LIVE = 'kiro-voice.liveLog'
 const TABS = { settings: 'Settings', debug: 'Debug logs' }
 export const initialTab = (search) => { const tab = new URLSearchParams(search).get('tab'); return Object.hasOwn(TABS, tab) ? tab : 'call' }
 export const sectionOf = (search) => new URLSearchParams(search).get('at') || ''
@@ -61,6 +62,19 @@ export default function Page() {
   useEffect(() => () => setHome(false), [])
 
   const debugging = !!(settings && settings.config.debugMode)
+  const logged = atHome && active ? v.debugLog : '' // debug mode counts from the next call: this one may have no log
+  const [liveOpen, setLiveOpen] = useState(read(LS_LIVE, '') === '1')
+  const showLive = useCallback((on) => {
+    write(LS_LIVE, on ? '1' : '0')
+    setLiveOpen(on)
+    if (!on) requestAnimationFrame(() => { // the button that had the focus may be gone with the log
+      const key = [...document.querySelectorAll('.kv-live-key')].find((el) => el.offsetParent); if (key) key.focus()
+    })
+  }, [])
+  const closeLive = useCallback(() => showLive(false), [])
+  const fullLog = useCallback(() => latest.current.go('debug', latest.current.logged), [])
+  latest.current.logged = logged
+  const liveKey = (tone) => h('button', { type: 'button', className: `kv-b kv-live-key ${tone}`, 'aria-expanded': liveOpen, onClick: () => showLive(!liveOpen) }, liveOpen ? 'Hide live log' : 'Show live log')
 
   const view = () => {
     if (!settings) {
@@ -70,13 +84,14 @@ export default function Page() {
     if (tab === 'settings') return h(Settings, { api, settings, reload, at, openDebug: () => go('debug') })
     if (tab === 'debug') return h(Debug, { api, id: at, go })
     if (first && !active) return h(Setup, { api, settings, reload })
-    return h(Call, { api, settings, navigate, openSettings: (section) => go('settings', section) })
+    return h(Call, { api, settings, navigate, openSettings: (section) => go('settings', section),
+      live: logged && liveOpen ? h(Live, { key: logged, api, id: logged, onFull: fullLog, onClose: closeLive }) : null })
   }
   return h('div', { className: 'kv kv-page', onFocus: showFocused }, h('style', null, STYLE),
     h('header', { className: 'kv-head' + (atHome && active ? ' live' : '') }, h('h1', null, TABS[tab] || 'Kiro Voice'),
-      h('div', { className: 'kv-acts' }, tab !== 'debug' && debugging && h('button', { type: 'button', className: 'kv-b', onClick: () => go('debug') }, h('span', { className: 'kv-rec' }, 'Debug logs')),
+      h('div', { className: 'kv-acts' }, logged && liveKey(''), tab !== 'debug' && debugging && h('button', { type: 'button', className: 'kv-b', onClick: () => go('debug') }, h('span', { className: 'kv-rec' }, 'Debug logs')),
         h('button', { type: 'button', className: 'kv-b', onClick: () => go(tab === 'call' ? 'settings' : 'call') }, tab === 'call' ? 'Settings' : active ? 'Back to the call' : 'Back'))),
-    atHome && active && debugging && h('div', { className: 'kv-debugging' }, h('span', { className: 'kv-rec' }, 'Debug mode is on'), h('button', { type: 'button', className: 'kv-b text', onClick: () => go('debug') }, 'Open logs')), // on a phone the head is away during a call
+    atHome && active && (debugging || logged) && h('div', { className: 'kv-debugging' }, h('span', { className: 'kv-rec' }, logged ? 'This call is logged' : 'Debug mode starts with the next call'), logged ? h('span', { className: 'kv-acts' }, liveOpen && h('button', { type: 'button', className: 'kv-b text', onClick: fullLog }, 'Full page'), liveKey('text')) : h('button', { type: 'button', className: 'kv-b text', onClick: () => go('debug') }, 'Open logs')), // on a phone the head is away during a call
     settings && err && h('p', { className: 'kv-page-say kv-err', role: 'alert' }, `Kiro Voice does not answer. ${err}`, ' ', h('button', { type: 'button', className: 'kv-b', onClick: load }, 'Try again')),
     view())
 }

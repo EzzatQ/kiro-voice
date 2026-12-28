@@ -1,9 +1,9 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
-import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.5'
-import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.5'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.5'
-import { GROUPS, asText, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.5'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.8'
+import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.8'
+import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.8'
+import { GROUPS, asText, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.8'
 
 const h = React.createElement
 const LIVE_MS = 1000
@@ -86,21 +86,24 @@ function Share({ api, id }) {
       h('pre', { tabIndex: 0, role: 'region', 'aria-label': 'What you share' }, text.length > 20000 ? text.slice(0, 20000) + '\n(The rest is in the file.)' : text)))
 }
 
-function Timeline({ rows, chosen, follow, onPick }) {
+const Timeline = memo(function Timeline({ rows, chosen, follow, onPick }) {
   const box = useRef(null)
+  const reading = useRef(false) // scrolled up: new events must not pull the page away
   const [all, setAll] = useState(false)
   const shown = all ? rows : rows.slice(-SHOWN)
-  useBeforePaint(() => { if (follow && box.current) box.current.scrollTop = box.current.scrollHeight }, [follow, rows.length])
-  return h('div', { ref: box, className: 'kv-dbg-time', role: 'group', 'aria-label': 'Timeline', tabIndex: 0 },
+  useBeforePaint(() => { reading.current = false }, [follow])
+  useBeforePaint(() => { if (follow && !reading.current && box.current) box.current.scrollTop = box.current.scrollHeight }, [follow, rows])
+  const scrolled = ({ currentTarget: el }) => { if (el.clientHeight) reading.current = el.scrollHeight - el.scrollTop - el.clientHeight > 40 }
+  return h('div', { ref: box, className: 'kv-dbg-time', role: 'group', 'aria-label': 'Timeline', tabIndex: 0, onScroll: scrolled },
     shown.length < rows.length && h('button', { type: 'button', className: 'kv-b text', onClick: () => setAll(true) }, `Show ${rows.length - shown.length} earlier events`),
     shown.map(({ e, title, group }) => h('button', { key: e.n, type: 'button', className: `kv-dbg-ev ${group}`, 'aria-current': e.n === chosen ? 'true' : undefined, onClick: () => onPick(e.n) },
       h('span', { className: 'kv-dbg-t' }, clock(e.t * 1000)), h('span', { className: 'kv-dbg-what' }, h('b', null, title), h('small', null, describe(e).text.slice(0, 140))))),
     !rows.length && h('p', { className: 'kv-dbg-none' }, 'Nothing of this kind.'))
-}
+})
 
 const Exact = ({ label, children }) => h('pre', { tabIndex: 0, role: 'region', 'aria-label': label }, children)
 
-function Moment({ events, n, provider, onPick }) {
+const Moment = memo(function Moment({ events, n, provider, onPick }) {
   const e = events.find((x) => x.n === n)
   const context = useMemo(() => contextAt(events, n), [events, n])
   if (!e) return h('p', { className: 'kv-dbg-none' }, 'Choose an event.')
@@ -120,16 +123,14 @@ function Moment({ events, n, provider, onPick }) {
         h('ol', { className: 'kv-dbg-ctx', 'aria-label': 'Added since the start' }, context.items.map((x, i) => h('li', { key: i, className: x.n === n ? 'new' : '' }, h('b', null, x.label), h('small', null, clock(x.t * 1000), x.n === n && h('em', null, 'added now')),
           x.text.length > 400 ? h('details', null, h('summary', null, `${x.text.slice(0, 160)}… (${lengthOf(x.text)})`), h(Exact, { label: x.label }, x.text)) : h('p', null, x.text)))),
         !context.items.length && h('p', { className: 'kv-help' }, 'Nothing was added to the starting text yet.'))))
-}
+})
 
-export function Log({ api, id, go }) {
+// The log as far as it is written; while the call runs it goes on.
+function useLog(api, id) {
   const [head, setHead] = useState(null)
   const [events, setEvents] = useState([])
   const [live, setLive] = useState(false)
   const [err, setErr] = useState('')
-  const [picked, setPicked] = useState(0) // 0: the newest
-  const [group, setGroup] = useState('all')
-  const [tab, setTab] = useState('time')
   const next = useRef(0)
   useAgain(async (over) => {
     try {
@@ -143,20 +144,43 @@ export function Log({ api, id, go }) {
       return x.live
     } catch (e) { if (!over()) { setErr(gone(e) ? 'This log was deleted.' : errText(e)); setLive(false) } return !gone(e) }
   }, LIVE_MS, [api, id])
+  return { head, events, live, err, setErr }
+}
+
+// The timeline and the details, side by side or one at a time.
+function Reader({ log: { head, events, live }, children }) {
+  const [picked, setPicked] = useState(0) // 0: the newest
+  const [group, setGroup] = useState('all')
+  const [tab, setTab] = useState('time')
   const known = useMemo(() => named(events), [events])
   const rows = useMemo(() => rowsOf(known, group), [known, group])
   const n = picked || (rows.length ? rows[rows.length - 1].e.n : 0)
-  const pick = (x) => { setPicked(x); setTab('moment') }
+  const pick = useCallback((x) => { setPicked(x); setTab('moment') }, [])
+  return h(React.Fragment, null,
+    h('div', { className: 'kv-dbg-pick' + (picked ? ' picked' : '') }, h('select', { className: 'kv-select', 'aria-label': 'Show', value: group, onChange: (e) => { setGroup(e.target.value); setPicked(0) } }, GROUPS.map(([v, text]) => h('option', { key: v, value: v }, text))),
+      picked > 0 && h('button', { type: 'button', className: 'kv-b', onClick: () => { setPicked(0); setTab('time') } }, live ? 'Follow the call' : 'Go to the end'),
+      h('div', { className: 'kv-dbg-tabs' }, h(Tabs, { label: 'Log', list: [['time', 'Timeline'], ['moment', 'Details']], value: tab, onChange: setTab, panel: 'kv-dbg-body' })), children),
+    h('div', { id: 'kv-dbg-body', className: `kv-dbg-body ${tab}` }, h(Timeline, { rows, chosen: n, follow: !picked, onPick: pick }),
+      h('div', { className: 'kv-dbg-side', role: 'group', 'aria-label': 'Details', tabIndex: 0 }, h(Moment, { events: known, n, provider: head && head.provider, onPick: pick }))))
+}
+
+// The log of the running call, on the call page. It only reads, so the call does not notice it.
+export const Live = memo(function Live({ api, id, onFull, onClose }) {
+  const log = useLog(api, id)
+  return h('section', { className: 'kv-live', 'aria-label': 'Live log', onKeyDown: (e) => { if (e.key === 'Escape') onClose() } }, h('div', { className: 'kv-dbg' },
+    log.err && h('p', { role: 'alert', className: 'kv-err' }, log.err),
+    h(Reader, { log }, h('button', { type: 'button', className: 'kv-b text kv-live-full', onClick: onFull }, 'Full page'))))
+})
+
+export function Log({ api, id, go }) {
+  const log = useLog(api, id)
+  const { head, live, err, setErr } = log
   const remove = async () => { try { await api.del(`${apiBase}/debug/${encodeURIComponent(id)}`); go('debug') } catch (e) { if (gone(e)) go('debug'); else setErr(errText(e)) } }
   return h('div', { className: 'kv-dbg' },
     h('div', { className: 'kv-dbg-top' }, h('div', null, h('h2', { className: 'big' }, head ? callName(head) : 'Log'), head && h('p', { className: 'kv-help' }, [when(head.at), serviceName(head), head.language].filter(Boolean).join(' · '))),
       live && h('span', { className: 'kv-rec', role: 'status' }, 'Being written'), h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b', onClick: () => go('debug') }, 'All logs'), h(Share, { key: id, api, id }), h(Sure, { label: 'Delete', question: 'Delete this log?', yes: 'Delete', onYes: remove }))),
     err && h('p', { role: 'alert', className: 'kv-err' }, err),
-    h('div', { className: 'kv-dbg-pick' }, h('select', { className: 'kv-select', 'aria-label': 'Show', value: group, onChange: (e) => { setGroup(e.target.value); setPicked(0) } }, GROUPS.map(([v, text]) => h('option', { key: v, value: v }, text))),
-      picked > 0 && h('button', { type: 'button', className: 'kv-b', onClick: () => { setPicked(0); setTab('time') } }, live ? 'Follow the call' : 'Go to the end'),
-      h('div', { className: 'kv-dbg-tabs' }, h(Tabs, { label: 'Log', list: [['time', 'Timeline'], ['moment', 'Details']], value: tab, onChange: setTab, panel: 'kv-dbg-body' }))),
-    h('div', { id: 'kv-dbg-body', className: `kv-dbg-body ${tab}` }, h(Timeline, { rows, chosen: n, follow: !picked, onPick: pick }),
-      h('div', { className: 'kv-dbg-side', role: 'group', 'aria-label': 'Details', tabIndex: 0 }, h(Moment, { events: known, n, provider: head && head.provider, onPick: pick }))))
+    h(Reader, { log }))
 }
 
 export const Debug = ({ api, id, go }) => (id ? h(Log, { key: id, api, id, go }) : h(Logs, { api, go }))
@@ -204,6 +228,14 @@ export const CSS = `
 .kv-dbg-ctx b{margin-right:8px;font-weight:600;color:var(--text-strong,inherit)}
 .kv-dbg-ctx p{overflow-wrap:anywhere;white-space:pre-wrap}
 .kv-dbg em{margin-left:8px;font-size:12px;font-style:normal;font-weight:600;color:var(--text-strong,inherit)}
+.kv-live{min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid var(--border,#8886);border-radius:16px;background:var(--card,transparent);container:kv / inline-size}
+.kv-live>.kv-dbg{padding:12px}
+.kv-live .kv-dbg-pick{align-items:center}
+.kv .kv-live-full{margin-left:auto}
+.kv-body.logging{grid-template-rows:minmax(110px,2fr) minmax(0,3fr);row-gap:16px}
+.kv-body.logging>.kv-pane{grid-column:1;grid-row:1 / -1}
+.kv-body.logging>.kv-live{grid-column:2 / -1;grid-row:2}
+.kv-in>.kv-live{flex:1 1 0;min-height:250px;margin:6px 12px 10px}
 @container kv (max-width:759.98px){
 .kv-dbg-list{padding:4px 12px 20px}
 .kv-dbg{gap:8px;padding:0 12px 12px}
@@ -213,5 +245,9 @@ export const CSS = `
 .kv-dbg-pick .kv-select{flex:1 1 150px}
 .kv-dbg-body{grid-template-columns:minmax(0,1fr)}
 .kv-dbg-body.time>.kv-dbg-side,.kv-dbg-body.moment>.kv-dbg-time{display:none}
+.kv-live .kv-dbg-pick .kv-select{flex:1 1 90px;min-width:0}
+.kv-live .kv-dbg-pick.picked .kv-select{display:none}
+.kv-live .kv-dbg-tabs{flex:2 1 170px}
 }
+@container kv (max-width:399.98px){.kv-live>.kv-dbg{padding:8px}.kv-live .kv-live-full{display:none}}
 `

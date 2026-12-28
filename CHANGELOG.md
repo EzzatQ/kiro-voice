@@ -4,7 +4,7 @@
 
 ### Added
 
-- Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. For any moment, the log shows everything the voice knew. Logs stay on your Kiro Crew machine until you delete them, and you can share one as a text file. It is off until you turn it on.
+- Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. For any moment, the log shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, and you can share one as a text file. It is off until you turn it on.
 
 ### Changed
 

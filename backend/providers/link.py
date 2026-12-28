@@ -11,6 +11,8 @@ from typing import Any
 class Trace:
     """Where a call writes down what happens, for debug mode. This one writes nothing; `backend.trace.CallLog` does."""
 
+    id = ""     # of the log, for the page to show it
+
     # From an adapter. It calls `sent` at the last step before the network, with the very message that goes out.
     def opening(self, *, resumed: bool = False) -> int:
         """A connection is being opened; returns its number. `resumed`: the vendor still has the conversation."""
