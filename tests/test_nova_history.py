@@ -76,6 +76,10 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([(r["shape"], r["kb"]) for r in saved[-1]["history"]], [("parts", 0), ("parts", 1), ("turns", 1)])
         self.assertEqual((saved[0]["history"][0]["tokens"][0]["input TEXT"], saved[-1]["one_turn"]["tokens"]["input TEXT"]), (1000, 1000))
 
+    def test_the_port_is_known_however_it_is_said(self):
+        for said in ("It is 4817.", "Port four thousand eight hundred seventeen.", "Forty-eight seventeen."):
+            self.assertRegex(said.lower(), nova_history.FACTS[2][3])
+
     async def test_a_refusal_is_the_result(self):
         result, _stream = await self.measure("parts", 210)
         self.assertIn("history too long", result.refused)
