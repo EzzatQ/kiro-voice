@@ -7,7 +7,7 @@ const accent = (page) => page.evaluate(() => { const s = window.__see; return s.
 const background = (button) => button.evaluate((el) => window.__see.rgba(getComputedStyle(el).backgroundColor).slice(0, 3).map(Math.round))
 const contrast = (button) => button.evaluate((el) => window.__see.contrastOf(el).ratio)
 
-const SWITCHES = [['Start and end sounds', 'soundCues'], ['Spoken greeting', 'greeting'], ['Confirm before sending', 'confirmBeforeSending'], ['Allow other sessions', 'allowOtherSessions'], ['Improve my prompts', 'improvePrompts'], ['Debug mode', 'debugMode']]
+const SWITCHES = [['Tick for updates', 'heldTick'], ['Call sounds', 'soundCues'], ['Spoken greeting', 'greeting'], ['Confirm before sending', 'confirmBeforeSending'], ['Allow other sessions', 'allowOtherSessions'], ['Improve my prompts', 'improvePrompts'], ['Debug mode', 'debugMode']]
 const CHOICES = [['Kind of key', 'geminiTier', { Free: 'free', Paid: 'paid' }], ['I listen with', 'audioOutput', { Headset: 'headset', Speakers: 'speakers' }], ['The voice answers in', 'followSpokenLanguage', { 'The language I speak': true, 'Always English (United States)': false }]]
 const PATIENCE = ['Wait before answering', 'patience', { Long: 'patient', Medium: 'balanced', Short: 'quick' }]
 const KEYS = { gemini: 'Google API key', grok: 'xAI API key', openai: 'OpenAI API key' }

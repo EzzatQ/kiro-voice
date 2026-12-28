@@ -1,9 +1,9 @@
 // Giving a debug log to somebody else: one file with the diagnostics and the log. Personal details become labels, or
 // what was said stays out altogether. The person sees the whole file before anything leaves the page.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.41'
-import { errText } from './parts.mjs?v=0.1.0+dev.20261228.41'
-import { asText, lengthOf, named } from './debug-log.mjs?v=0.1.0+dev.20261228.41'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
+import { errText } from './parts.mjs?v=0.1.0+dev.20261228.42'
+import { asText, lengthOf, named } from './debug-log.mjs?v=0.1.0+dev.20261228.42'
 
 const h = React.createElement
 const POLL_MS = 2000

@@ -25,7 +25,7 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     fail, usage,
     keys: Object.fromEntries(VENDORS.map((v) => [v, saved(v === 'gemini' && keys !== 'none' ? 'wxyz' : '')])),
     config: {
-      provider, language: 'en-US', transcriptionLanguages: ['ar', 'fr'], followSpokenLanguage: false, audioOutput: 'headset', outputDeviceId: '', voiceName: {}, soundCues: true, greeting: true,
+      provider, language: 'en-US', transcriptionLanguages: ['ar', 'fr'], followSpokenLanguage: false, audioOutput: 'headset', outputDeviceId: '', voiceName: {}, soundCues: true, heldTick: true, greeting: true,
       idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '', debugMode: false, debugDays: 0,
     },
     call: {},

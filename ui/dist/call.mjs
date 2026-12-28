@@ -1,12 +1,12 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.41'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261228.41'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.41'
-import { Band, CallBand, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.41'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261228.41'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.41'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261228.42'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
+import { Band, CallBand, MoveOn, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.42'
+import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261228.42'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.42'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -202,14 +202,15 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
   if (active && layout === 'phone') {
     const panel = { id: 'kv-phone-panel', className: 'kv-phone-in', role: 'tabpanel', 'aria-labelledby': `kv-phone-panel-${tab}` }
     return h('div', { ref: box, className: 'kv-body phone live' }, h('section', { className: 'kv-pane', 'aria-label': 'Call' }, band,
+      h(TopicLine, { v, onNeeds: tab === 'call' ? () => setTab('needs') : undefined }),
       h(Tabs, { label: 'Call', className: 'kv-seg wide', list: [['call', 'Call'], ['needs', `Needs you ${waits}`]], value: tab, onChange: setTab, panel: 'kv-phone-panel' }),
       tab === 'call' ? h('div', panel, inner()) : h('div', { ...panel, className: 'kv-work' }, needs, working, side),
-      foot(tab === 'call')))
+      h(MoveOn, { v }), foot(tab === 'call')))
   }
   const wrong = trouble(v, settings.config)
   const goingOn = v.past.lines.length > 0 && Date.now() / 1000 - v.past.at < DAY
   const clear = () => api.del(`${apiBase}/talk`).then(store.forgetTalk).catch(() => store.showError('The conversation could not be cleared. Try again.'))
-  const pane = active ? h('section', { className: 'kv-pane', 'aria-label': 'Call' }, band, inner(), foot(true))
+  const pane = active ? h('section', { className: 'kv-pane', 'aria-label': 'Call' }, band, h(TopicLine, { v }), inner(), h(MoveOn, { v }), foot(true))
     : h('section', { className: 'kv-pane', 'aria-label': 'Call' },
       h(Band, { name: 'idle', tone: wrong ? wrong.tone : undefined }, h('h2', { className: 'kv-state' + (wrong ? ' small' : ''), role: 'status' }, wrong ? wrong.title : 'Ready when you are'), h('span'),
         h('div', { className: 'kv-sub' }, wrong ? '' : v.past.seconds > 0 ? `Last call: ${minutes(v.past.seconds)}.` : v.past.at > 0 ? '' : 'Ask for something, or let it go through what needs you.')),

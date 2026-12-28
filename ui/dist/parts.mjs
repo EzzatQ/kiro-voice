@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.41'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.41'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.42'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -237,6 +237,33 @@ export function Keys({ v, captions, onCaptions }) {
     h(Key, { icon: 'end', tone: 'end', onClick: () => store.stop('ended') }, 'End call'))
 }
 
+// -- the topic ----------------------------------------------------------------------------------------------------
+const NOW = { busy: 'On this now', asked: 'Waits for your answer', stay: 'Staying here' }
+// Quiet, and something waits. After a question it is just as quiet, only for longer.
+export const canMove = (v) => !!v.flow && ['rest', 'asked'].includes(v.flow.phase) && !!v.flow.next && !v.paused
+// How long until the next update is told. It runs from what is left, also when it is drawn again.
+export function RunsOut({ flow }) {
+  const [drawn] = useState(Date.now)
+  return flow.until > 0 && h('i', { className: 'kv-topic-r', 'aria-hidden': 'true', style: { animationDuration: flow.left + 's', animationDelay: Math.min(0, flow.until - flow.left * 1000 - drawn) + 'ms' } })
+}
+// One line: what the call is about, what waits elsewhere, and whether this is a good moment to move on.
+export function TopicLine({ v, mini = false, onNeeds }) {
+  const f = v.flow
+  if (!f || (!f.title && !f.waiting.length)) return null
+  const quiet = canMove(v)
+  const rest = quiet && f.phase === 'rest'
+  const pill = f.approval ? { className: 'kv-topic-n key', says: f.approval.count > 1 ? `${f.approval.count} approvals` : 'Approval waits' } : f.fresh > 0 && !rest ? { className: 'kv-topic-n', says: `${f.fresh} new` } : null
+  const inPill = pill && [f.approval && h(Icon, { key: 'i', name: 'key' }), pill.says]
+  return h('div', { className: `kv-topic ${rest ? 'rest' : f.phase} ${mini ? 'mini' : ''}` },
+    h('div', { className: 'kv-topic-t', role: 'status' }, h('small', null, rest ? 'Good moment to move on' : NOW[f.phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'General talk')),
+    pill && (onNeeds ? h('button', { type: 'button', className: pill.className, 'aria-label': `${pill.says}. Show what needs you`, onClick: onNeeds }, inPill) : h('span', { className: pill.className }, inPill)),
+    !quiet && f.next && h('button', { type: 'button', className: 'kv-b', title: `Next: ${f.next.title}`, onClick: store.next }, 'Next'),
+    quiet && h(RunsOut, { key: f.until, flow: f }))
+}
+// Only when it is quiet and something waits.
+export const MoveOn = ({ v, mini = false }) => canMove(v) && h('div', { className: 'kv-moveon' + (mini ? ' mini' : ''), role: 'group', 'aria-label': 'Stay or move on' },
+  h('button', { type: 'button', className: 'kv-b', onClick: store.stayOn }, 'Stay on this'), h('button', { type: 'button', className: 'kv-b main', onClick: store.next }, 'Next'))
+
 export function useCaptions() {
   const [on, setOn] = useState(read(CAPTIONS_KEY, '1') === '1')
   return [on, () => { write(CAPTIONS_KEY, on ? '0' : '1'); setOn(!on) }]
@@ -351,6 +378,33 @@ export const CSS = `
 .kv-who .kv-ic,.kv-mic .kv-ic{width:16px;height:16px}
 .kv-mic{display:inline-flex;align-items:center;justify-self:end;align-self:start;gap:4px;margin-top:2px;padding:2px 0;font-size:13px;line-height:18px;white-space:nowrap}
 .kv-mic.off{padding:2px 8px;border-radius:999px;background:var(--text-strong,CanvasText);color:var(--card,Canvas);font-weight:600}
+
+.kv-topic{position:relative;flex:none;display:flex;align-items:center;gap:10px;min-height:56px;margin:26px 12px 0;padding:8px 8px 8px 14px;border-radius:12px;background:var(--bg-elevated,Canvas);box-shadow:inset 0 0 0 1px var(--border-strong);overflow:hidden}
+.kv-topic-t{flex:1;min-width:0;display:grid}
+.kv-topic strong{font-size:15px;line-height:20px;font-weight:600;color:var(--text-strong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv .kv-topic.rest{background:var(--accent-subtle);box-shadow:inset 0 0 0 1.5px var(--accent-ink)}
+.kv .kv-topic.rest small{color:var(--text-strong)}
+.kv-topic-r{animation:kv-run linear both;position:absolute;left:0;bottom:0;height:4px;background:var(--accent)}
+.kv-topic-n{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;white-space:nowrap;color:var(--text)}
+.kv-topic-n.key{padding:4px 9px 4px 6px;border-radius:999px;background:var(--warn);color:var(--warn-fg)}
+.kv-topic-n .kv-ic{width:16px;height:16px}
+.kv-moveon{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 12px 10px;padding:10px;border-radius:14px;background:var(--bg-elevated,Canvas);box-shadow:inset 0 0 0 1px var(--border-strong),0 8px 24px rgba(0,0,0,.3)}
+.kv .kv-moveon .kv-b{min-height:44px;font-size:15px;font-weight:600;border-radius:10px}
+.kv-moveon.mini{margin:10px 14px 0;padding:0;background:none;box-shadow:none}
+.kv.kvf .kv-moveon .kv-b{min-height:38px;font-size:14px}
+.kv-topic-b{display:flex;gap:6px}
+.kv-topic-b:empty{display:none}
+.kv-topic+.kv-seg.wide{margin-top:10px}
+.kv-pane>.kv-topic+.kv-in .kv-log{padding-top:14px}
+.kv-topic.mini{margin:22px 10px 0;padding:6px 6px 6px 12px;min-height:50px}
+.kv-topic.mini+.kvf-text{padding-top:10px}
+.kv-topic.mini strong{font-size:14px}
+@media(max-height:640px){.kv-moveon:not(.mini){padding:0;margin-bottom:6px;background:none;box-shadow:none}.kv .kv-moveon:not(.mini) .kv-b{min-height:34px;font-size:14px}.kv-pane>.kv-band{height:96px}.kv-pane>.kv-band .kv-band-in{padding-top:12px}.kv-pane>.kv-topic{margin-top:18px;min-height:44px;padding-top:4px;padding-bottom:6px}.kv-pane>.kv-topic small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.kv .kv-tag{flex:none;padding:1px 8px;border-radius:999px;font-size:12px;line-height:18px;font-weight:600;color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
+@keyframes kv-run{from{width:100%}to{width:0}}
+.kv button.kv-topic-n{font-weight:600;min-height:40px;padding:0 8px;margin:0 -4px;border:0;border-radius:8px;background:none}
+.kv button.kv-topic-n:hover{background:var(--bg-hover,rgba(128,128,128,.2))}
+.kv button.kv-topic-n.key{min-height:30px;margin:0;padding:0 9px 0 6px;border-radius:999px;background:var(--warn,#a80)}
 
 .kv-log-box{position:relative;flex:1 1 0;min-height:90px;display:flex}
 .kv-log{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:28px 20px 12px;scrollbar-width:thin}
