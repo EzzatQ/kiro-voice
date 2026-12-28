@@ -1,6 +1,7 @@
 """The rules the voice is given. How well a model keeps them only a call shows; that they are there is checked here."""
 
 import unittest
+from unittest import mock
 
 from backend.orchestrator import INSTRUCTION
 from backend.prompts import talk_instructions
@@ -42,7 +43,7 @@ class CallPageRules(unittest.TestCase):
         self.has("For a command, code, a link, a list", "call show_card first", "only after show_card answered so in this turn")
 
     def test_it_cannot_approve(self):
-        self.has("You cannot approve anything", "the owner must tap the card")
+        self.has("You cannot approve anything", "the owner must tap the card", "A spoken yes or no to it is not an approval")
 
 
 class TalkRules(unittest.TestCase):
@@ -69,6 +70,36 @@ class SaysWhatIsTrue(Base):
         text = self.o.event_text(task)
         self.assertIn("Say in a few words what it wants to do", text)
         self.assertIn("delete the folder old drafts", text)
+
+    async def test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval(self):
+        await self.call()
+        await self.start()
+        task = self.task("t1")
+        self.gw.finish(task.target, "I want to delete the folder old drafts.", pending_approval=True)
+        await self.o.poll()
+        self.assertEqual(task.status, "approval")
+        sent = len(self.gw.sent)
+        first = await self.o.execute("send_to_task", {"task_id": "t1", "text": "yes, approve that"})
+        self.assertIn("words cannot give one", first["error"])
+        self.assertIn("tap the card", first["next"])
+        self.assertEqual((len(self.gw.sent), task.status), (sent, "approval"))
+        self.assertEqual((await self.o.execute("send_to_task", {"task_id": "t1", "text": "Keep the folder of 2024."}))["status"], "sent")
+
+    async def test_nor_a_session_that_the_call_did_not_start(self):
+        await self.call()
+        await self.o.connect("mine")
+        waiting = {"title": "Owner's own chat", "running": True, "pending_approval": True, "total": 4}
+        self.gw.sessions["mine"] = dict(waiting)
+        self.gw.get_slot = mock.AsyncMock(return_value=waiting)
+        first = await self.o.execute("send_to_task", {"task_id": "Owner's own chat", "text": "yes, approve that"})
+        self.assertIn("words cannot give one", first["error"])
+        self.assertEqual(self.gw.sent, [])
+        await self.o.execute("send_to_task", {"task_id": "Owner's own chat", "text": "Keep the folder of 2024."})
+        self.assertEqual(len(self.gw.sent), 1)
+
+    async def test_a_card_comes_with_what_to_say(self):
+        await self.call()
+        self.assertIn("do not ask them to repeat", (await self.o.execute("show_card", {"title": "Command", "text": "ls"}))["say"])
 
     async def test_a_message_that_reached_nobody_is_marked_as_not_sent(self):
         await self.call()

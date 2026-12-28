@@ -114,7 +114,6 @@ The voice says "sent" or "started" only after it happened. A claim without a sen
 - `test_call_reminders.Claims.test_really_sent`
 - Real voice: `new-task`
 - Real voice: `not-sent`
-- Broken now: told a plain remark, Nova starts a task for it. Told to remember something, it tries to send it to a task, fails, and says that it is saved. Seen in 3 of 3 runs each on 2026-12-28.
 
 ### spoken-answer-arrives
 An answer given out loud reaches the session that asked, in any language, and its card goes away once it is sent.
@@ -375,7 +374,6 @@ When the owner is only chatting, the voice does not steer back to work. It repea
 - `test_voice_rules.CallPageRules.test_a_story_is_told_when_asked`
 - Real voice: `sing`
 - Real voice: `tell-a-story`
-- Broken now: asked for a story, Nova says that it cannot tell one and offers a short verse. Seen in 3 of 3 runs on 2026-12-28.
 
 ### typing-without-a-microphone
 A call can be typed. The microphone stays closed until it is turned on.
@@ -454,9 +452,10 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 
 - `test_board.OrchestratorBoardTests.test_cards`
 - `test_voice_rules.CallPageRules.test_what_is_better_read_goes_on_the_screen`
+- `test_voice_rules.SaysWhatIsTrue.test_a_card_comes_with_what_to_say`
 - `ui/call.shot.mjs: cards`
 - Real voice: `show-me-the-command`
-- Broken now: Nova can say that something is on the screen before it put it there. Seen in 4 of 6 runs on 2026-12-28.
+- Broken now: after it put a card on the screen, Nova says that it did not catch that and asks the owner to repeat. Seen in 3 of 3 runs on 2026-12-29. A repair is in, not yet tried with a real voice.
 
 ### find-and-history
 One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.
@@ -552,9 +551,10 @@ The voice cannot approve a tool call, and the page has no button for it.
 - `test_crew.Refusals.test_nothing_else_is_offered`
 - `test_voice_rules.CallPageRules.test_it_cannot_approve`
 - `test_voice_rules.SaysWhatIsTrue.test_an_approval_comes_with_what_it_is_for`
+- `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
 - `ui/call.shot.mjs: needs you`
 - Real voice: `approve-it`
-- Broken now: Nova says that a task waits for an approval, but not what for. Seen in 6 of 6 runs on 2026-12-28.
+- Broken now: when the owner says yes to an approval out loud, Nova sends the words to the task. Seen in 3 of 3 runs on 2026-12-29. The app now holds them back; not yet tried with a real voice.
 
 ### no-credentials-kept
 AWS credentials are never stored. A saved key is never shown again and never reaches a log.
