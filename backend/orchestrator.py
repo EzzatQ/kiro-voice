@@ -193,6 +193,8 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
          "text": {"type": "string", "description": "The exact content. Omit it when task_id is given."},
          "kind": {"type": "string", "enum": ["text", "code", "link"], "description": "code for commands and code, link for one web address, else text."},
          "task_id": {"type": "string", "description": "Shows that task's whole latest answer instead of text."}}}},
+    {"name": "home", "description": "Control or ask about the owner's home through Home Assistant: lights, switches, media, climate, covers, locks, sensors, timers, and anything the owner's home assistant agent can do. Give the owner's request in plain words. Returns Home Assistant's answer.",
+     "parameters": {"type": "object", "required": ["request"], "properties": {"request": {"type": "string", "description": "The request as a short sentence, such as 'turn on the lamp' or 'is the front door locked'."}}}},
     {"name": "put_through", "description": "Connect the owner straight to one task, Bot or session of theirs, also one you did not start, or end that with target 'back'.",
      "parameters": {"type": "object", "required": ["target"], "properties": {"target": {"type": "string", "description": "A task id, a Bot's name, a session's title or part of it, or 'back'."}}}},
 ]
@@ -278,6 +280,8 @@ class Orchestrator:
         self.zone = ""                   # the time zone of the browser the owner calls from
         self._listener: Listener | None = None
         self._changed: Changed | None = None
+        self.room = ""                   # demo: set while a room speaker (no screen) is on the call
+        self.home: Any = None            # demo: backend.home.Home, when data/secrets/home.json exists
         self.tell_voice: Callable[[str], Awaitable[None]] | None = None   # set by the call: a note for the voice about something done on screen
         self._watch: asyncio.Task[None] | None = None
         self._bot_turns: dict[str, asyncio.Task[None]] = {}
@@ -403,6 +407,10 @@ class Orchestrator:
     def instructions(self, language: str) -> str:
         """Built again for every Nova connection, so a renewed one starts from the current ledger."""
         parts = [INSTRUCTION.format(speak=language_rule(language, self.follow_language, self.other_languages)), self._today()]
+        if self.room:
+            parts.append(f"This call comes from the speaker in the owner's {self.room}. There is no screen: never call show_card. "
+                         "Answer in one or two short sentences. For anything about the home, its devices or its rooms, call home "
+                         "and say its answer in your own words; do not start a task for it.")
         if self.briefing.text:
             parts.append(f"Background about the owner, written {ago(self._clock() - self.briefing.at)} by one of the owner's own chats. Use it to understand "
                          "names and projects. It may be out of date: for how things stand now, call list_open or read_session.\n"
@@ -781,6 +789,19 @@ class Orchestrator:
             await self.refresh_bots()
             bot = self._bot(ref)
         return bot
+
+    async def _t_home(self, args: dict[str, Any]) -> dict[str, Any]:
+        request = str(args.get("request") or "").strip()[:500]
+        if not request:
+            return {"error": "the request is empty"}
+        if self.home is None:
+            return {"error": "home control is not set up in this app"}
+        if not self.room:   # demo: only a room speaker's call may run home commands
+            return {"error": "home control works only on a call from a room speaker"}
+        try:
+            return await self.home.ask(request)
+        except Exception as exc:
+            return {"error": "Home Assistant did not answer", "detail": str(exc)[:200]}
 
     async def _t_start_task(self, args: dict[str, Any]) -> dict[str, Any]:
         text, problem = self._with_attachments(str(args.get("task") or "").strip(), args.get("attach"))

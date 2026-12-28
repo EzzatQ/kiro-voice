@@ -813,6 +813,27 @@ async def _start(app: web.Application) -> None:
     await _done(s.desk.start())
     if s.live:
         s.live.start()
+    await _start_satellite(s)
+
+
+async def _start_satellite(s: Any) -> None:
+    """Demo: a room speaker as a caller, when data/satellite.json says so. A failure leaves the app as it was."""
+    from . import home
+    from .satellite import Config, Satellite
+
+    s.satellite = None
+    try:
+        s.desk.home = home.load(s.settings.root)
+        cfg = Config.load(s.settings.root)
+        if cfg is None:
+            return
+        if s.desk.home is not None:
+            s.desk.home.language = cfg.language
+        s.satellite = Satellite(cfg, calls=s.calls, desk=s.desk, home=s.desk.home)
+        await s.satellite.start()
+    except Exception as exc:
+        log.error("satellite: not started: %s", _where(exc))
+        s.satellite = None
 
 
 async def _hang_up(app: web.Application) -> None:
@@ -822,6 +843,8 @@ async def _hang_up(app: web.Application) -> None:
 async def _stop(app: web.Application) -> None:
     s = app[SERVICES]
     try:
+        if getattr(s, "satellite", None) is not None:
+            await s.satellite.close()
         if s.live:
             await s.live.close()
         await _done(s.desk.close())
