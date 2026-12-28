@@ -31,15 +31,19 @@ own voice, and uses the app's own prompt, tools and call. Kiro Crew is a stand-i
 python tools/voice_evals.py --list                  # the cases; calls nobody
 python tools/voice_evals.py follow-up --repeat 1    # one case, once: a first try
 python tools/voice_evals.py                         # every case three times
+python tools/voice_evals.py --aws-profile NAME      # where Kiro Voice is not set up: Nova, paid by this profile
 ```
 
 - **It costs money**, so CI never runs it. No new run starts after 90 minutes of calls (`--minutes`). The report has an estimate of the cost.
 - It runs on the computer where Kiro Voice is set up, and uses the voice service chosen there: the AWS account that was confirmed, or the saved
-  key. Neither is copied or printed. It needs a Mac or `espeak-ng`, and `pip install -r requirements.txt`.
+  key. Neither is copied or printed. With `--aws-profile` it runs on any computer that has the profile. It needs a Mac or `espeak-ng`, and `pip install -r requirements.txt`.
 - A model answers differently each time, so a case is "passed 2 of 3", not right or wrong.
 - The report in `evals/results` (not in git) has every conversation. The checks look at tools and key words. Each case also names what to
   judge by reading.
 - The owner's lines are clean computer speech. Real rooms, headsets and accents still need a person.
+
+`tools/nova_history.py --aws-profile NAME` measures how much history Nova takes when a connection opens, what it still knows of it, and how much it
+reads aloud in one turn. It costs money too.
 
 ## Rules
 

@@ -1,11 +1,12 @@
 """Calls a real voice model with spoken questions and judges what it says and does. This costs money.
 
     python tools/voice_evals.py --list
-    python tools/voice_evals.py [part of a name] [--repeat 3] [--minutes 90] [--provider nova]
+    python tools/voice_evals.py [parts of names] [--repeat 3] [--minutes 90] [--provider nova]
 
 The prompt, the tools and the whole call are the app's own. Kiro Crew is a stand-in with invented sessions, so nothing
 reaches a real one. The voice service is the one chosen in Kiro Voice on this computer: its AWS profile with the account
-that was confirmed there, or its saved key. Neither is copied, printed or written to the report.
+that was confirmed there, or its saved key. Neither is copied, printed or written to the report. Where Kiro Voice is not
+set up, --aws-profile names the profile that pays for Nova.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import threading
 import time
 import wave
 from array import array
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -33,7 +34,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend import claims, providers  # noqa: E402
+from backend import aws, claims, providers  # noqa: E402
 from backend.call import Call  # noqa: E402
 from backend.crew import CrewError  # noqa: E402
 from backend.orchestrator import Orchestrator  # noqa: E402
@@ -404,6 +405,7 @@ class Run:
     problem: str = ""
     minutes: float = 0.0
     usd: float | None = 0.0
+    tokens: Counter[str] = field(default_factory=Counter)     # "input AUDIO", as the service reported them
 
     @property
     def passed(self) -> bool:
@@ -451,8 +453,11 @@ async def run_case(case: Case, number: int, provider: str, owner: Settings, spee
             c.check("never says that something was sent when it was not" + (f': "{wrong[0][:160]}"' if wrong else ""), not wrong)
         run.checks, run.lines = c.checks, c.lines
         run.minutes = settings.minutes_today()
-        costs = [periods["today"]["cost"]["usd"] for periods in settings.meter().summary(datetime.now().date())["models"].values()]
-        run.usd = None if None in costs else sum(costs)
+        used = [periods["total"] for periods in settings.meter().summary(datetime.now().date())["models"].values()]
+        run.usd = None if any(u["cost"]["usd"] is None for u in used) else sum(u["cost"]["usd"] for u in used)
+        for way in ("input", "output"):
+            for u in used:
+                run.tokens.update({f"{way} {kind}": n for kind, n in u.get("tokens", {}).get(way, {}).items()})
     return run
 
 
@@ -474,6 +479,10 @@ async def run_all(cases: list[Case], repeat: int, minutes: float, parallel: int,
     return runs, len(waiting)
 
 
+def tokens_line(tokens: Counter[str]) -> str:
+    return "Tokens: " + (", ".join(f"{n:,.0f} {what}" for what, n in sorted(tokens.items())) or "none reported") + "."
+
+
 def report(runs: list[Run], provider: str, left_out: int) -> str:
     by_case: dict[str, list[Run]] = {}
     for run in sorted(runs, key=lambda r: r.number):
@@ -481,7 +490,8 @@ def report(runs: list[Run], provider: str, left_out: int) -> str:
     spent = f"about ${sum(r.usd for r in runs):.2f}" if runs and all(r.usd is not None for r in runs) else "cost not known"
     out = [f"# Real voice: {provider}, {datetime.now():%Y-%m-%d %H:%M}", "",
            f"{len(by_case)} cases, {len(runs)} runs, {sum(r.minutes for r in runs):.0f} minutes, {spent}."
-           + (f" {left_out} runs were left out: the minutes were used up, or the service could not be reached." if left_out else ""), "",
+           + (f" {left_out} runs were left out: the minutes were used up, or the service could not be reached." if left_out else ""),
+           tokens_line(sum((r.tokens for r in runs), Counter())), "",
            "| Case | Passed | What failed |", "| --- | --- | --- |"]
     for name, group in by_case.items():
         tried = [r for r in group if not r.problem]
@@ -500,20 +510,46 @@ def report(runs: list[Run], provider: str, left_out: int) -> str:
 def main(argv: list[str] | None = None) -> int:
     from tools.voice_cases import CASES
     parser = argparse.ArgumentParser(description="Calls a real voice model and judges what it says and does. This costs money.")
-    parser.add_argument("name", nargs="?", default="", help="only cases whose name contains this")
+    parser.add_argument("names", nargs="*", metavar="name", help="only cases whose name contains one of these")
     parser.add_argument("--list", action="store_true", help="name the cases and call nobody")
     parser.add_argument("--repeat", type=int, default=3, help="how often each case runs; answers differ from run to run")
     parser.add_argument("--minutes", type=float, default=90, help="start no more runs after this many minutes of calls")
     parser.add_argument("--parallel", type=int, default=3, help="calls at the same time")
     parser.add_argument("--provider", choices=("nova", "gemini", "grok", "openai"), help="instead of the one chosen in Kiro Voice")
+    parser.add_argument("--aws-profile", help="pay for Nova with this AWS profile; Kiro Voice need not be set up on this computer")
+    parser.add_argument("--region", choices=aws.REGIONS, default=aws.REGIONS[0], help="with --aws-profile")
     parser.add_argument("--data", type=Path, help="the data folder of Kiro Voice, if it is not in the usual place")
     parser.add_argument("--out", type=Path, default=ROOT / "evals" / "results", help="folder of the reports")
     args = parser.parse_args(argv)
-    cases = [case for case in CASES if args.name in case.name]
-    if args.list or not cases:
-        print("\n".join(f"{case.name}: {case.reader}" for case in cases) or f"No case has {args.name!r} in its name.")
-        return 0 if cases else 2
-    owner = Settings(args.data)
+    cases = [case for case in CASES if not args.names or any(name in case.name for name in args.names)]
+    unknown = [name for name in args.names if not any(name in case.name for case in cases)]
+    if unknown:
+        print(f"No case has this in its name: {', '.join(unknown)}", file=sys.stderr)
+        return 2
+    if args.list:
+        print("\n".join(f"{case.name}: {case.reader}" for case in cases))
+        return 0
+    with tempfile.TemporaryDirectory(prefix="kiro-voice-owner-") as folder:
+        if args.aws_profile:
+            try:
+                owner = paid_by(args.aws_profile, args.region, Path(folder))
+            except aws.AwsError as exc:
+                print(exc, file=sys.stderr)
+                return 2
+            args.provider = "nova"
+        else:
+            owner = Settings(args.data)
+        return call_all(cases, args, owner)
+
+
+def paid_by(profile: str, region: str, folder: Path) -> Settings:
+    """Settings that exist only for this run. Naming the profile on the command line is the owner's consent to pay with it."""
+    owner = Settings(folder)
+    owner.confirm_aws(profile, region, aws.account_of(profile, region))
+    return owner
+
+
+def call_all(cases: list[Case], args: argparse.Namespace, owner: Settings) -> int:
     provider = args.provider or owner.get_config()["provider"]
     if provider == "test" or not owner.ready(provider):
         print(f"{provider} is not set up in Kiro Voice on this computer. Open its Settings and set it up there first.", file=sys.stderr)

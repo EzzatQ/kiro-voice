@@ -5,7 +5,7 @@ import tempfile
 import time
 import unittest
 import wave
-from collections import deque
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
@@ -146,6 +146,36 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         text = voice_evals.report([run], "gemini", 0)
         self.assertIn("no result: no_nova", text)
         self.assertNotIn("123456789012", text)
+
+
+class CommandLineTests(unittest.TestCase):
+    def run_main(self, *argv, account="123456789012"):
+        seen = {}
+
+        def call_all(cases, args, owner):
+            seen.update(cases=[c.name for c in cases], config=owner.get_config(), provider=args.provider)
+            return 0
+        behaves = {"side_effect": account} if isinstance(account, Exception) else {"return_value": account}
+        with mock.patch.object(voice_evals, "call_all", call_all), mock.patch.object(voice_evals.aws, "account_of", **behaves), mock.patch("sys.stderr"):
+            return voice_evals.main(list(argv)), seen
+
+    def test_several_names(self):
+        code, seen = self.run_main("one-session", "new-task", "--aws-profile", "work")
+        self.assertEqual((code, set(seen["cases"])), (0, {"one-session", "new-task"}))
+
+    def test_a_name_that_fits_nothing_calls_nobody(self):
+        self.assertEqual(self.run_main("one-session", "no-such-case", "--aws-profile", "work"), (2, {}))
+
+    def test_a_profile_pays_without_a_set_up_kiro_voice(self):
+        _code, seen = self.run_main("--aws-profile", "work", "--region", "us-west-2")
+        self.assertEqual([seen["config"][k] for k in ("awsProfile", "awsRegion", "awsAccount")] + [seen["provider"]], ["work", "us-west-2", "123456789012", "nova"])
+
+    def test_an_expired_sign_in_calls_nobody(self):
+        self.assertEqual(self.run_main("--aws-profile", "work", account=voice_evals.aws.AwsError("expired")), (2, {}))
+
+    def test_the_report_has_the_tokens(self):
+        runs = [voice_evals.Run(CASES[0], n, usd=None, tokens=Counter({"input AUDIO": 1500})) for n in (1, 2)]
+        self.assertIn("Tokens: 3,000 input AUDIO.", voice_evals.report(runs, "nova", 0))
 
 
 class SpeechTests(unittest.TestCase):
