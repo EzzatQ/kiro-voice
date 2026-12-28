@@ -383,6 +383,17 @@ A call can be typed. The microphone stays closed until it is turned on.
 
 ## The call page
 
+### logo-on-the-call-page
+The top of the call and the small character are the logo: its eyes, its waves and its own purple, whatever the accent of the dashboard is. The band is bright while the voice speaks and darker while it listens.
+
+- `logo.test.mjs: the character in the pages is the logo: the same waves and colours`
+- `ui/logo.spec.mjs: the band is the logo`
+
+### one-purple
+Every accent in the app is the logo's purple: buttons, links, ticks, focus rings and highlights. No green, whatever the accent of the dashboard is. The Talk button of a session is drawn by the dashboard and keeps its colour.
+
+- `ui/logo.spec.mjs: no colour comes from the accent of the dashboard`
+
 ### whole-window
 The page uses the whole window: three columns on a wide one, two on a laptop, one on a phone. The keys of the call stay in view.
 

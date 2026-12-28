@@ -1,18 +1,18 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.1'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.1'
-import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.1'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.1'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.1'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.1'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.1'
-import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.1'
-import { ago } from './board.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.4'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.4'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.4'
+import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.4'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.4'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.4'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.4'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.4'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.4'
+import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.4'
+import { ago } from './board.mjs?v=0.1.0+dev.20261228.4'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.4'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.4'
 
 export { KeyField }
 const h = React.createElement
@@ -251,7 +251,7 @@ export const CSS = FIELDS + USAGE + CHECKS + `
 .kv-langs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px;max-height:200px;overflow-y:auto;padding:4px;scrollbar-width:thin}
 .kv-langs label{display:flex;align-items:center;gap:8px;min-height:30px;font-size:13px;line-height:18px;overflow-wrap:anywhere}
 .kv-langs label:has(:disabled){color:var(--muted,inherit)}
-.kv-langs input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent,#4a7dff)}
+.kv-langs input{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent,#8238f7)}
 .kv-briefing{max-height:280px;padding:10px 14px;overflow-y:auto;border:1px solid var(--border,#8886);border-radius:10px;background:var(--bg-elevated,transparent);white-space:pre-wrap;overflow-wrap:anywhere}
 .kv-say{position:absolute;z-index:10;left:16px;right:16px;bottom:16px;display:grid;gap:8px;justify-items:center;pointer-events:none}
 .kv-say .on{max-width:100%;padding:8px 16px;border:1px solid var(--border-strong,#888);border-radius:12px;background:var(--bg-elevated,Canvas);box-shadow:var(--shadow-lg,0 8px 28px rgba(0,0,0,.3));color:var(--text-strong,CanvasText);pointer-events:auto}

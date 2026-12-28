@@ -21,7 +21,22 @@
   const hex = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')
 
   const chainOf = (el) => { const list = []; for (let e = el; e; e = e.parentElement) list.unshift(e); return list }
-  const paintOf = (el) => { const s = getComputedStyle(el); return rgba(el instanceof SVGGeometryElement ? (s.fill === 'none' ? 'transparent' : s.fill) : s.backgroundColor) }
+  // A drawing filled with a gradient from top to bottom: its colour at the height `y`.
+  function gradientAt(el, id, y) {
+    const box = el.getBoundingClientRect()
+    const at = (y - box.top) / box.height
+    const stops = [...document.getElementById(id).querySelectorAll('stop')].map((e) => [e.offset.baseVal, rgba(getComputedStyle(e).stopColor)])
+    const next = stops.findIndex(([offset]) => offset >= at)
+    if (next <= 0) return stops.at(next)[1]
+    const [[from, a], [to, b]] = [stops[next - 1], stops[next]]
+    return mix(b, a, (at - from) / (to - from))
+  }
+  const paintOf = (el, y) => {
+    const s = getComputedStyle(el)
+    if (!(el instanceof SVGGeometryElement)) return rgba(s.backgroundColor)
+    const gradient = /^url\("#(.+?)"\)/.exec(s.fill)
+    return gradient ? gradientAt(el, gradient[1], y) : rgba(s.fill === 'none' ? 'transparent' : s.fill)
+  }
   const opacityOf = (el) => Number(getComputedStyle(el).opacity)
 
   // What is painted at a point under `el`: its parents, and what lies between them without being one (the wave of the band).
@@ -37,13 +52,13 @@
         let share = 1
         let up = e
         for (; !chain.includes(up); up = up.parentElement) share *= opacityOf(up)
-        const [r, g, b, a] = paintOf(e)
+        const [r, g, b, a] = paintOf(e, y)
         between.get(up).push([r, g, b, a * share])
       }
     }
     const paint = (i, under) => {
       if (i === chain.length) return ink ? over(ink, under) : under
-      let inner = over(paintOf(chain[i]), under)
+      let inner = over(paintOf(chain[i], y), under)
       for (const layer of between.get(chain[i])) inner = over(layer, inner)
       return mix(paint(i + 1, inner), under, opacityOf(chain[i]))
     }
