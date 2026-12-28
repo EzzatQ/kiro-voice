@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0-20261227.8'
-import { plain } from './plain.mjs?v=0.1.0-20261227.8'
-import { apiBase } from './link.mjs?v=0.1.0-20261227.8'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0-20261227.8'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261228.1'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.1'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.1'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -141,7 +141,8 @@ function Scroll({ children, count, onRows }) {
     const bottom = el.getBoundingClientRect().bottom
     const rows = el.lastElementChild ? el.lastElementChild.getBoundingClientRect().bottom - el.firstElementChild.getBoundingClientRect().top : 0
     onRows(Math.ceil(rows))
-    setBelow([...el.children].filter((x) => x.getBoundingClientRect().bottom > bottom + 8).length)
+    // The line takes its room from the rows. Rows that fit without it are never cut for it, or it would keep itself there.
+    setBelow(rows <= el.parentElement.clientHeight + 1 ? 0 : [...el.children].filter((x) => x.getBoundingClientRect().bottom > bottom + 8).length)
   }
   useEffect(look)
   useEffect(() => {
@@ -282,7 +283,7 @@ export const CSS = `
 .kv-needs,.kv-needs>.kv-list{display:flex;flex-direction:column}
 .kv-needs>.kv-list{flex:0 1 auto;min-height:0}
 .kv-needs .kv-sec,.kv-needs .kv-more{flex:none}
-.phone .kv-scroll{max-height:470px}
+.phone .kv-needs>.kv-list{max-height:${LEAST + MORE_LINE + 2}px}
 .kv-it{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 12px;padding:12px 16px}
 .kv-it+.kv-it,.kv-row+.kv-row,.kv-ev+.kv-ev{border-top:1px solid var(--border,#8886)}
 .kv-it.live{background:var(--accent-subtle,transparent)}

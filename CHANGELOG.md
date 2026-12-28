@@ -10,6 +10,7 @@
 ### Fixed
 
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
+- A single "Needs you" card is no longer cut off in a low window.
 
 ## [0.1.0] - 2026-12-27
 
