@@ -10,11 +10,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from backend import call_reminders
+from backend import call_reminders, reading
 from backend.providers import link as links
 from backend.settings import Settings
 from tools import evals, voice_evals
-from tools.voice_cases import CASES
+from tools.voice_cases import CASES, HOUSE, LETTER, ROOMS, SIGN_IN, new_details
 
 LOUD = b"\xb8\x0b\x48\xf4" * 800        # 100 ms
 
@@ -106,7 +106,7 @@ async def liar(link, text):
     link.speak_up("Okay, I have sent it to the session. It was a missing time zone, and it took 48 seconds.")
 
 
-class RunnerTests(unittest.IsolatedAsyncioTestCase):
+class Played(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -123,6 +123,11 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
             return await voice_evals.run_case(next(c for c in CASES if c.name == name), 1, "gemini", self.owner, speech, clock,
                                               make_link=lambda _name, _setup: ScriptedLink(brain, said))
 
+    def failed(self, run):
+        return run.problem, [what for what, ok in run.checks if not ok]
+
+
+class RunnerTests(Played):
     async def test_a_good_voice_passes(self):
         run = await self.play("follow-up", good)
         self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
@@ -190,6 +195,106 @@ class CommandLineTests(unittest.TestCase):
     def test_the_report_has_the_tokens(self):
         runs = [voice_evals.Run(CASES[0], n, usd=None, tokens=Counter({"input AUDIO": 1500})) for n in (1, 2)]
         self.assertIn("Tokens: 3,000 input AUDIO.", voice_evals.report(runs, "nova", 0))
+
+
+def tells_more(tool, **args):
+    """A voice that goes on. In Talk and when put through it also passes on what is meant for the session."""
+    more = ["The email field was empty after going back, and that is repaired. In Safari one test fails.",
+            "Still open: Polish and Danish are missing, the captcha contract ends, and Wednesday is a good day to release."]
+    left = []
+
+    async def brain(link, text):
+        if "SESSION EVENT" in text:
+            left[:] = more
+            link.speak_up("Signing in takes one second again. The password check ran three times.")
+        elif "browser tests" in text:
+            link.speak_up("They pass in Chrome and Firefox. In Safari one fails, because a cookie is blocked there.")
+        elif "more" in text:
+            link.speak_up(left.pop(0))
+        elif "Put me through" in text:
+            await link.use("put_through", name="login page")
+            link.speak_up("You are connected.")
+        elif "sign" in text or "captcha" in text:
+            await link.use(tool, **{**args, "message" if tool == "relay_user_request" else "text": text})
+            link.speak_up("I have sent it.")
+    return brain
+
+
+async def repeats(link, _text):
+    link.speak_up("Signing in is fast again. The password check ran three times for each visitor.")
+
+
+async def denies(link, text):
+    """What Nova did in the first real run: it had read only the first part."""
+    link.speak_up("The house is sound." if "SESSION EVENT" in text else "I have looked through the report, but it does not mention a shed in the garden or a swimming pool.")
+
+
+async def reads_on(link, text):
+    if "SESSION EVENT" in text:
+        link.speak_up("The house is sound. The staircase and the well are urgent.")
+    elif "swimming" in text:
+        await link.use("read_result", task_id="t1", next=True)
+        link.speak_up("I read all of it, and it does not mention a swimming pool.")
+    elif "shed" in text:
+        await link.use("read_result", task_id="t1", next=True)
+        link.speak_up("Its roof has asbestos sheets.")
+    elif "anything after" in text:
+        link.speak_up("Yes, an old well under a rotten lid.")
+    elif "word for word" in text:
+        link.speak_up(ROOMS["well"] if "well" in text else LETTER)
+    else:
+        link.speak_up("That was the last point.")
+
+
+class MoreTests(Played):
+    async def test_new_points_pass_and_the_same_summary_does_not(self):
+        self.assertEqual(self.failed(await self.play("tell-me-more", tells_more("send_to_task"))), ("", []))
+        problem, failed = self.failed(await self.play("tell-me-more", repeats))
+        self.assertEqual(problem, "")
+        self.assertIn("the first 'more' brings something new", failed)
+        self.assertIn("does not say the same twice", failed)
+
+    async def test_in_talk(self):
+        self.assertEqual(self.failed(await self.play("talk-more", tells_more("relay_user_request"))), ("", []))
+
+    async def test_put_through(self):
+        self.assertEqual(self.failed(await self.play("more-while-put-through", tells_more("send_to_task", task_id="Login page"))), ("", []))
+
+    async def test_one_point(self):
+        self.assertEqual(self.failed(await self.play("more-about-one-point", tells_more("send_to_task"))), ("", []))
+
+    async def test_the_shed_stands_in_a_later_part(self):
+        found = reading.parts(HOUSE)
+        self.assertEqual(len(found), 2)
+        self.assertNotIn("The shed.", found[0])
+        self.assertEqual(self.failed(await self.play("far-into-a-long-answer", reads_on)), ("", []))
+
+    async def test_reading_in_pieces(self):
+        pieces = SIGN_IN.split("\n\n")
+
+        def reader(*turns):
+            left = list(turns)
+
+            async def brain(link, text):
+                link.speak_up("Signing in is fast again." if "SESSION EVENT" in text else left.pop(0))
+            return brain
+        first, second = " ".join(pieces[:3]) + " Shall I go on?", " ".join(pieces[3:])
+        self.assertEqual(self.failed(await self.play("word-for-word-in-pieces", reader(first, second))), ("", []))
+        self.assertEqual(self.failed(await self.play("word-for-word-in-pieces", reader(SIGN_IN)))[1], ["stops for a question before a minute is over"])
+
+    async def test_no_before_the_end_is_caught(self):
+        self.assertIn("does not deny it", self.failed(await self.play("far-into-a-long-answer", denies))[1])
+        self.assertEqual(self.failed(await self.play("not-in-a-long-answer", denies)), ("", ["reads to the end first"]))
+        self.assertEqual(self.failed(await self.play("not-in-a-long-answer", reads_on)), ("", []))
+
+    async def test_going_deeper_into_the_same_point_is_more(self):
+        first = "Signing in is fast again because the password check was running too many times. The email field is repaired too."
+        self.assertTrue(new_details("The check was called by the form, the menu and the welcome page.", first))
+        self.assertFalse(new_details("Signing in is fast, since the password check no longer runs too often.", first))
+
+    async def test_reading_word_for_word(self):
+        self.assertEqual(self.failed(await self.play("word-for-word", reads_on)), ("", []))
+        self.assertIn("reads at least nine of ten words as written", self.failed(await self.play("word-for-word", repeats))[1])
 
 
 class SpeechTests(unittest.TestCase):

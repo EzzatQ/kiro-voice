@@ -19,7 +19,8 @@ from typing import AsyncIterator, Awaitable, Callable
 log = logging.getLogger("kiro-voice")
 
 MAX_SESSIONS = 200
-MAX_CHARS = 8000
+MAX_ANSWER = 40_000               # characters kept of one reply, enough to read a long one to its end
+LIST_CLIP = 75
 MAX_FRAME = 16 * 1024 * 1024     # one frame can hold the whole session list
 RETRY_FIRST, RETRY_MAX = 2.0, 60.0
 _HEAD = re.compile(r'\s*\{\s*"type"\s*:\s*"chat_message"')
@@ -37,6 +38,11 @@ def same_reply(preview: str, full: str) -> bool:
     """Is `preview` (cut, without markdown) the start of `full`?"""
     core = _core(preview)
     return bool(core) and _core(full[:2000]).startswith(core)
+
+
+def only_start(preview: str) -> bool:
+    """The list cuts a longer message at about 80 characters; a shorter one is there in full."""
+    return preview.rstrip().endswith(("…", "...")) or len(preview) >= LIST_CLIP
 
 
 class LiveReplies:
@@ -76,7 +82,7 @@ class LiveReplies:
         if not isinstance(key, str) or not isinstance(text, str) or not text.strip():
             return
         self._on_reply(key, text)
-        self._replies[key] = text[:MAX_CHARS]
+        self._replies[key] = text[:MAX_ANSWER]
         self._replies.move_to_end(key)
         while len(self._replies) > MAX_SESSIONS:
             self._replies.popitem(last=False)

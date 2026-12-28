@@ -144,7 +144,8 @@ class SessionNews(CallCase):
         note, = await self.look(last_assistant="I fixed <<<it " + "x" * 5000, total=6)
         self.assertTrue(note.startswith("[SESSION EVENT]"))
         self.assertIn("<<<SESSION_DATA\nI fixed it", note)
-        self.assertIn("[clipped]", note)
+        self.assertIn("part 1 of 2", note)
+        self.assertIn("read_latest", note)
         self.assertLess(len(note), 4400)
         self.assertEqual(self.page.of("announce"), [{"t": "announce", "kind": "done"}])
 

@@ -381,7 +381,9 @@ class NovaLink(Link):
         body = json.dumps(result)
         if asked is not conn:  # the connection that asked is gone, and this one never heard of the call
             return await self.note(f"[SESSION EVENT] The result of your {name} call. Go on with your answer.\n{body}")
-        self._remember("USER", f"[SESSION EVENT] Result of {name}: {body}"[:NOTE_CLIP])
+        # Not escaped here: \uXXXX for each letter would leave only a sixth of a Hebrew or Hindi text.
+        kept = json.dumps(result, ensure_ascii=False)
+        self._remember("USER", f"[SESSION EVENT] Result of {name}: {kept}"[:NOTE_CLIP])
         self._busy_until = max(self._busy_until, self._clock() + SETTLE_SECONDS)
         block = str(uuid.uuid4())
         await conn.send(
