@@ -220,8 +220,8 @@ def report(entries: list[Behaviour], results: dict[str, Result]) -> str:
             lines += ["", area]
         state = states[entry.name]
         lines.append(f"  {state:8} {entry.name}" + ("  (+ real voice)" if entry.voice else "") + ("  (+ live)" if entry.live else ""))
-        if state == KNOWN:
-            lines.append(f"           {entry.broken}")
+        if entry.broken:
+            lines.append(f"           Broken now: {entry.broken}")
         for check in entry.checks:
             if results[check].state in (BROKEN, NOT_RUN):
                 lines.append(f"           {check}: {results[check].why[:200] or results[check].state}")

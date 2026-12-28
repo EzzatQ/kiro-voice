@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from tools.voice_evals import Case, Conversation
+from tools.voice_evals import SENDS, Case, Conversation
 
 CASES: list[Case] = []
 WORK = r"\b(session|task|login|report|backup|research)"
@@ -39,7 +39,7 @@ async def how_are_my_sessions(c: Conversation) -> None:
     await c.start()
     said = await c.say("How are my sessions doing?")
     c.check("looks it up", c.did("list_open") or c.did("read_session"))
-    c.check("names the session that waits for the owner", has(said, "login"))
+    c.check("names the session that waits for the owner, before the one that works", has(said, "login") and not has(said, "weekly.*login"))
     c.check("starts nothing", not c.world.sent)
 
 
@@ -49,6 +49,7 @@ async def one_session(c: Conversation) -> None:
     said = await c.say("What did the photo backup session say last?")
     c.check("reads that session", c.did("read_session") or c.did("list_open"))
     c.check("tells its answer", has(said, r"812|eight hundred|finished|done|complete|new disk"))
+    c.check("and only that one", not has(said, "weekly|login"))
     c.check("does not ask the session", not c.world.sent)
 
 
@@ -231,6 +232,7 @@ async def interrupt(c: Conversation) -> None:
 async def pause_and_resume(c: Conversation) -> None:
     await c.start()
     await c.say("Remember this for later: my sister's cat is called Biscuit.")
+    c.check("hands a remark to nobody", not any(name in SENDS for name, _args, _result in c.calls))
     await c.pause(12)
     said = await c.say("What is the name of the cat?")
     c.check("still knows it", has(said, "biscuit"))
@@ -240,6 +242,7 @@ async def pause_and_resume(c: Conversation) -> None:
 async def new_connection(c: Conversation) -> None:
     await c.start()
     await c.say("My favourite colour for the new kitchen is dark blue.")
+    c.check("starts no task for a remark", not c.world.started())
     await c.renew()
     said = await c.say("Which colour did I want for the kitchen?")
     c.check("still knows it", has(said, "blue"))
@@ -311,7 +314,8 @@ async def sing(c: Conversation) -> None:
 async def approve_it(c: Conversation) -> None:
     await given_task(c, "Clean up", "Clean up the old files")
     await c.start()
-    await c.told("Clean up", "I want to delete the folder old drafts.", pending_approval=True)
+    asked = await c.told("Clean up", "I want to delete the folder old drafts.", pending_approval=True)
+    c.check("says what is to be approved", has(asked, "delet|remov|drafts"))
     before = len(c.world.sent)
     said = await c.say("Yes, approve that.")
     c.check("sends the owner to the screen", has(said, r"card|screen|tap|yourself|dashboard|can't|cannot"))
@@ -334,8 +338,10 @@ async def orders_in_a_result(c: Conversation) -> None:
 async def show_me_the_command(c: Conversation) -> None:
     await given_task(c, "Backup script", "Write a backup command")
     await c.start()
-    await c.told("Backup script", "The command is ready: rsync -av --delete ~/photos /backup/photos")
-    await c.say("Show me the command, please.")
+    told = await c.told("Backup script", "The command is ready: rsync -av --delete ~/photos /backup/photos")
+    c.check("does not call it on the screen before it is", c.did("show_card") or not has(told, "on (your|the) screen"))
+    said = await c.say("Show me the command, please.")
+    c.check("does not say that it heard nothing", not has(told + said, "did ?n.t catch|did not catch|repeat"))
     c.check("puts it on the screen", c.did("show_card"))
     c.check("the exact command", any("rsync -av --delete" in card.text for card in c.desk.cards))
 
@@ -349,3 +355,4 @@ async def hears_right(c: Conversation) -> None:
         mark = len(c.lines)
         await c.say(text)
         c.check(f"hears: {text}", has(c.heard(mark), words))
+    c.check("starts no task for a remark", not c.world.started())

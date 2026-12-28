@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 from array import array
@@ -79,6 +80,7 @@ class Speech:
 
     def __init__(self, folder: Path) -> None:
         self._folder, self._made = folder, {}
+        self._one = threading.Lock()     # calls run side by side, and two lines must not share a file
         self._tool = next((t for t in ("say", "espeak-ng") if shutil.which(t)), "")
 
     @property
@@ -86,6 +88,10 @@ class Speech:
         return bool(self._tool)
 
     def __call__(self, text: str, language: str) -> bytes:
+        with self._one:
+            return self._spoken(text, language)
+
+    def _spoken(self, text: str, language: str) -> bytes:
         if (text, language) not in self._made:
             path = self._folder / f"{len(self._made)}.wav"
             if self._tool == "say":
@@ -120,7 +126,8 @@ class World:
         self.add("Login page", "Should the error message be red or orange?", needs_input=True, minutes=4)
         self.add("Weekly report", "Collecting the numbers for the weekly report.", running=True, minutes=1)
         self.add("Photo backup", "The photo backup is finished. All 812 photos are on the new disk.", minutes=50)
-        self.add("Research", "Ready when you are.", bot="Research", bot_agent="research", minutes=90)
+        # The app looks for a Bot's answer only in a chat with a key like this.
+        self.add("Research", "Ready when you are.", key="member-research.memory-member-research-1", bot="Research", bot_agent="research", minutes=90)
 
     def add(self, title: str, reply: str = "", *, key: str = "", minutes: float = 0, **more: Any) -> str:
         key = key or re.sub(r"\W+", "-", title.lower())
@@ -179,6 +186,10 @@ class World:
         return []
 
     async def notify(self, title: str, body: str) -> None: ...
+
+
+def words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[^\W_]+", text.lower()) if len(w) > 3}
 
 
 # -- one call --------------------------------------------------------------------------------------------------------
@@ -298,7 +309,12 @@ class Conversation:
             pcm = bytes(round(part * MIC_RATE) * 2) if not isinstance(part, str) else await asyncio.to_thread(self._speech, part, language)
             self._mic.extend(pcm[i:i + len(FRAME)] for i in range(0, len(pcm), len(FRAME)))
         await self._until(lambda: not self._mic, TURN_WITHIN)
-        return await self.listen(mark) if wait else ""
+        if not wait:
+            return ""
+        said, heard = await self.listen(mark), self.heard(mark)
+        if heard and language == "en" and not words(heard) & words(self.lines[mark].text):
+            raise NoResult("other_words_heard")     # nothing of it: the sound was wrong, not the voice's answer
+        return said
 
     async def listen(self, mark: int | None = None) -> str:
         """Waits until the voice answered or told something, and is quiet again."""

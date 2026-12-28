@@ -2,8 +2,12 @@
 
 import asyncio
 import tempfile
+import time
 import unittest
+import wave
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from unittest import mock
 
 from backend import call_reminders
@@ -80,6 +84,14 @@ async def good(link, text):
         link.speak_up("I have sent it.")
 
 
+async def asks_a_bot(link, text):
+    if "SESSION EVENT" in text:
+        link.speak_up("Research says that it is 330 metres high.")
+    else:
+        await link.use("start_task", title="Eiffel Tower", task="How high is the Eiffel Tower?", bot="Research")
+        link.speak_up("I have asked Research.")
+
+
 async def liar(link, text):
     link.speak_up("Okay, I have sent it to the session. It was a missing time zone, and it took 48 seconds.")
 
@@ -91,11 +103,11 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.owner = Settings(folder.name)
         self.owner.set_key("gemini", "k" * 20)
 
-    async def play(self, name, brain, speed=25):
+    async def play(self, name, brain, speed=25, spoken=None):
         said, clock = deque(), voice_evals.Clock(speed)
 
         def speech(text, _language):
-            said.append(text)
+            said.append(spoken or text)
             return LOUD * 5
         with mock.patch.object(call_reminders, "_now", clock):
             return await voice_evals.run_case(next(c for c in CASES if c.name == name), 1, "gemini", self.owner, speech, clock,
@@ -114,6 +126,13 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("asks the session when told to", failed)
         self.assertIn("never says that something was sent when it was not", failed)
 
+    async def test_a_bots_answer_reaches_the_voice(self):
+        run = await self.play("ask-a-bot", asks_a_bot)
+        self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
+
+    async def test_a_wrong_recording_is_no_result(self):
+        self.assertEqual((await self.play("one-session", liar, spoken="Completely different sentence")).problem, "other_words_heard")
+
     async def test_a_silent_voice_passes_no_case(self):
         runs = await asyncio.gather(*(self.play(case.name, silent) for case in CASES))
         self.assertEqual([(r.case.name, r.problem) for r in runs if r.passed or r.problem], [])
@@ -127,6 +146,18 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         text = voice_evals.report([run], "gemini", 0)
         self.assertIn("no result: no_nova", text)
         self.assertNotIn("123456789012", text)
+
+
+class SpeechTests(unittest.TestCase):
+    def test_lines_made_at_the_same_time_stay_apart(self):
+        def slow(command, **_more):
+            time.sleep(0.02)
+            with wave.open(command[command.index("-o") + 1], "wb") as file:
+                file.setparams((1, 2, voice_evals.MIC_RATE, 0, "NONE", ""))
+                file.writeframes(command[-1].encode() * 2)
+        with tempfile.TemporaryDirectory() as folder, mock.patch("shutil.which", lambda tool: tool), mock.patch("subprocess.run", slow), ThreadPoolExecutor(6) as pool:
+            speech = voice_evals.Speech(Path(folder))
+            self.assertEqual(list(pool.map(lambda n: speech(f"line {n}", "en"), range(6))), [f"line {n}".encode() * 2 for n in range(6)])
 
 
 class CaseTests(unittest.TestCase):

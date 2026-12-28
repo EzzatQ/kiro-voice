@@ -6,7 +6,7 @@ is in [README.md](README.md). `tests/test_evals.py` fails when an entry names a 
 - A line in code marks is an automated check.
 - **Real voice** is a conversation with a real voice model, in `tools/voice_cases.py`. It costs money, so it runs by hand.
 - **Live** is a step for a person, because no test can prove it: it needs a real call, a real Kiro Crew or a real phone.
-- **Broken now** says what does not work yet. Its check is marked as a known failure.
+- **Broken now** says what does not work yet. An automated check for it is marked as a known failure; what only a real voice shows has no such mark.
 
 ## Sessions and tasks
 
@@ -180,6 +180,7 @@ A pause does not cut a request in two: the pieces are joined into one complete m
 - `test_speech.PickAndParts.test_parts_go_back_to_what_was_sent`
 - `test_voice_rules.TalkRules.test_the_pieces_of_a_request_are_joined`
 - Real voice: `talk-with-a-pause`
+- Broken now: after a pause of three seconds in the middle of a sentence, Nova sends the first half at once and the rest as a second message. Seen in 3 of 3 runs on 2026-12-28.
 
 ### talk-hears-every-update
 During a Talk call, every later answer of the session is told, not only the first one.
@@ -429,6 +430,7 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - `test_voice_rules.CallPageRules.test_what_is_better_read_goes_on_the_screen`
 - `ui/call.shot.mjs: cards`
 - Real voice: `show-me-the-command`
+- Broken now: Nova can say that something is on the screen before it put it there. Seen in 2 of 3 runs on 2026-12-28.
 
 ### find-and-history
 One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.
@@ -525,6 +527,7 @@ The voice cannot approve a tool call, and the page has no button for it.
 - `test_voice_rules.CallPageRules.test_it_cannot_approve`
 - `ui/call.shot.mjs: needs you`
 - Real voice: `approve-it`
+- Broken now: Nova says that a task waits for an approval, but not what for. Seen in 3 of 3 runs on 2026-12-28.
 
 ### no-credentials-kept
 AWS credentials are never stored. A saved key is never shown again and never reaches a log.
