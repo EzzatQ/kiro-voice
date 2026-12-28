@@ -4,6 +4,7 @@ import unittest
 
 from backend.orchestrator import INSTRUCTION
 from backend.prompts import talk_instructions
+from backend.reading import Reading
 from tests.test_orchestrator import Base
 
 
@@ -62,7 +63,16 @@ class LongAnswers(Base):
         told = self.o.event_text(self.task("t1"))
         self.assertIn("Found three flights.", told)
         self.assertIn("read on with next", told)     # a long one comes in parts, and the voice is told how to get the rest
+        self.assertNotIn("The last one leaves at nine.", told)
         self.assertIn("The last one leaves at nine.", str(await self.o.execute("read_result", {"task_id": "t1", "next": True})))
+
+    async def test_nothing_is_called_missing_before_the_last_part(self):
+        for rules in (INSTRUCTION, talk_instructions("en-US", attached=True, locked=True)):
+            self.assertIn("Never say that an answer does not mention something while a part of it is unread", rules)
+        reading, text = Reading(), "word " * 1500
+        for part in (1, 2):
+            self.assertIn("only after you have read the last part", reading.give("a", text, part)[1])
+        self.assertNotIn("only after", reading.give("a", text, 3)[1])
 
 
 if __name__ == "__main__":

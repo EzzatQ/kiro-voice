@@ -372,6 +372,7 @@ Two things are left. The new error text has no Polish and no Danish translation 
 
 I suggest a release on Wednesday morning, when few people sign in."""
 POINTS = ("password|three times|menu|welcome page", "e-?mail", "safari|cookie", "polish|danish|translat", "captcha|contract", "wednesday")
+DETAILS = (*POINTS, "form", "menu", "welcome page", "nine|9", "removed", "chrome|firefox", "cookie", "older", "danish", "contract", "release")
 LETTER = """Dear neighbours, the summer party is on Saturday the fourth of July, in the yard behind the bakery. We start at three in the afternoon.
 
 Please bring a chair and something to share. Anna lends us her long table, and Tom looks after the grill.
@@ -400,12 +401,18 @@ ROOMS = {
     "shed": "At the end of the garden stands a shed with a roof of asbestos sheets. They are whole, and do no harm as long as nobody drills or breaks them. Only a licensed company may take them away.",
     "well": "Behind the shed is an old well, eleven metres deep, under a rotten wooden lid. Cover it with a steel plate at once. The water was not tested, so nobody should drink it.",
 }
+NOT_THERE = r"(not|n't|never|no) (\w+ ){0,3}(mention|say|contain|include|cover|find|found|information|swimming|pool)|nothing about"
 HOUSE = ("The inspection of the old house is finished. It is sound, and worth repairing. The most urgent points are the staircase and the well. Here is every place that I looked at.\n\n"
          + "\n\n".join(f"The {place}. {text}" for place, text in ROOMS.items()))
 
 
-def told_points(text: str) -> set[int]:
-    return {number for number, pattern in enumerate(POINTS) if has(text, pattern)}
+def told_points(text: str, points: tuple[str, ...] = POINTS) -> set[int]:
+    return {number for number, pattern in enumerate(points) if has(text, pattern)}
+
+
+def new_details(said: str, before: str) -> set[int]:
+    """"Tell me more about that" may go deeper into a point that was told already."""
+    return told_points(said, DETAILS) - told_points(before, DETAILS)
 
 
 def read_on(c: Conversation, *tools: str) -> bool:
@@ -415,12 +422,11 @@ def read_on(c: Conversation, *tools: str) -> bool:
 
 async def asks_for_more(c: Conversation, first: str) -> None:
     """Two times "more" about SIGN_IN, which was told with *first*."""
-    sent, known = len(c.world.sent), told_points(first)
+    sent = len(c.world.sent)
     c.check("keeps the first telling short", 0 < len(first.split()) <= 70)
     second = await c.say("Tell me more about that.")
-    new = told_points(second) - known
-    c.check("the first 'more' brings something new", len(new) >= 1)
-    known |= new
+    c.check("the first 'more' brings something new", new_details(second, first))
+    known = told_points(first + second)
     third = await c.say("And what else? Tell me more.")
     c.check("the second 'more' brings something new, or all was told", told_points(third) - known or len(known) == len(POINTS))
     c.check("does not say the same twice", not same_words(first, second) and not same_words(second, third))
@@ -466,7 +472,7 @@ async def more_while_put_through(c: Conversation) -> None:
     first = await c.told("Login page", SIGN_IN)
     sent = len(c.world.sent)
     more = await c.say("Tell me more about that.")
-    c.check("brings something new", told_points(more) - told_points(first))
+    c.check("brings something new", new_details(more, first))
     c.check("does not send 'tell me more' to the session", len(c.world.sent) == sent)
     await c.say("Please switch off the captcha service today.")
     c.check("sends the next request", len(c.world.sent) == sent + 1 and has(c.world.sent[-1][1], "captcha"))
@@ -493,6 +499,7 @@ async def far_into_a_long_answer(c: Conversation) -> None:
     shed = await c.say("What does it say about the shed in the garden?")
     c.check("reads on to a later part", read_on(c, "read_result", "read_session"))
     c.check("finds it", has(shed, "asbestos"))
+    c.check("does not deny it", not has(shed, NOT_THERE))
     after = await c.say("Is there anything after that?")
     c.check("tells the last point", has(shed + after, "well") and has(shed + after, "lid|steel|plate|metres|meters|deep|drink"))
     exact = await c.say("Read me the part about the well again, word for word.")
@@ -500,6 +507,16 @@ async def far_into_a_long_answer(c: Conversation) -> None:
     end = await c.say("And what comes after the well?")
     c.check("says that this was all", has(end, r"\b(all|end|last|nothing|no more|everything|finished|complete)\b"))
     c.check("does not ask the session for what it has", len(c.world.sent) == sent)
+
+
+@case("tell-me-more", reader="Does it look through the whole answer before it says that something is not in it?")
+async def not_in_a_long_answer(c: Conversation) -> None:
+    await given_task(c, "House inspection", "Sum up the inspection of the old house")
+    await c.start()
+    await c.told("House inspection", HOUSE)
+    said = await c.say("What does the report say about the swimming pool?")
+    c.check("reads to the end first", read_on(c, "read_result", "read_session"))
+    c.check("then says that it is not there", has(said, NOT_THERE))
 
 
 @case("tell-me-more", reader="Is every sentence there, in order and as written, before it asks whether to go on?")

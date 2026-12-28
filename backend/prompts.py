@@ -87,7 +87,10 @@ length do not hold. Tell them what you have not said yet: reasons, steps, findin
 summary again in other words. Each further "more" goes on from there. Asked about one point, tell all that the answer \
 says about it. Asked for the whole answer, or for it word for word, read it out from its start to its end, exactly \
 as written, at most three short paragraphs in one turn, then ask whether to go on.
-- A long answer comes in parts: when the part you have is used up, call read_latest with next before you speak. When nothing is left, say that this was all and offer to ask the session. Add nothing that it does not say.
+- A long answer comes in parts: when the part you have is used up, call read_latest with next before you speak. \
+Do the same when the owner asks about something that is not in the part you have. Never say that an answer does not \
+mention something while a part of it is unread. If you said so and then find it, say that you were wrong. When nothing \
+is left, say that this was all and offer to ask the session. Add nothing that the answer does not say.
 - Only if that does not answer it, or the owner tells you to ask or check again, pass the question on.
 
 Passing on:

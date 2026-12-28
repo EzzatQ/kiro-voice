@@ -57,7 +57,9 @@ class Reading:
                         "all and offer to ask the session itself for more.")
         notes = ["This is a newer answer than the one you read from before, so it starts again with part 1."] if changed else []
         if number < len(found):
-            notes.append(f"This is part {number} of {len(found)}. When the owner wants more than it holds, read on with next.")
+            notes.append(f"This is only part {number} of {len(found)}; you have not seen the rest. When the owner wants more than it holds, "
+                         "read on with next. When they ask about something that is not in it, do that too, before you answer: say that the "
+                         "answer does not mention it only after you have read the last part.")
         elif len(text) >= MAX_ANSWER:
             notes.append("The answer goes on, but only the session's own chat has the rest.")
         elif number > 1:

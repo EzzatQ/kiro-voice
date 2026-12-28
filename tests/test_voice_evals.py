@@ -14,7 +14,7 @@ from backend import call_reminders, reading
 from backend.providers import link as links
 from backend.settings import Settings
 from tools import evals, voice_evals
-from tools.voice_cases import CASES, HOUSE, LETTER, ROOMS
+from tools.voice_cases import CASES, HOUSE, LETTER, ROOMS, new_details
 
 LOUD = b"\xb8\x0b\x48\xf4" * 800        # 100 ms
 
@@ -224,9 +224,17 @@ async def repeats(link, _text):
     link.speak_up("Signing in is fast again. The password check ran three times for each visitor.")
 
 
+async def denies(link, text):
+    """What Nova did in the first real run: it had read only the first part."""
+    link.speak_up("The house is sound." if "SESSION EVENT" in text else "I have looked through the report, but it does not mention a shed in the garden or a swimming pool.")
+
+
 async def reads_on(link, text):
     if "SESSION EVENT" in text:
         link.speak_up("The house is sound. The staircase and the well are urgent.")
+    elif "swimming" in text:
+        await link.use("read_result", task_id="t1", next=True)
+        link.speak_up("I read all of it, and it does not mention a swimming pool.")
     elif "shed" in text:
         await link.use("read_result", task_id="t1", next=True)
         link.speak_up("Its roof has asbestos sheets.")
@@ -260,6 +268,16 @@ class MoreTests(Played):
         self.assertEqual(len(found), 2)
         self.assertNotIn("The shed.", found[0])
         self.assertEqual(self.failed(await self.play("far-into-a-long-answer", reads_on)), ("", []))
+
+    async def test_no_before_the_end_is_caught(self):
+        self.assertIn("does not deny it", self.failed(await self.play("far-into-a-long-answer", denies))[1])
+        self.assertEqual(self.failed(await self.play("not-in-a-long-answer", denies)), ("", ["reads to the end first"]))
+        self.assertEqual(self.failed(await self.play("not-in-a-long-answer", reads_on)), ("", []))
+
+    async def test_going_deeper_into_the_same_point_is_more(self):
+        first = "Signing in is fast again because the password check was running too many times. The email field is repaired too."
+        self.assertTrue(new_details("The check was called by the form, the menu and the welcome page.", first))
+        self.assertFalse(new_details("Signing in is fast, since the password check no longer runs too often.", first))
 
     async def test_reading_word_for_word(self):
         self.assertEqual(self.failed(await self.play("word-for-word", reads_on)), ("", []))

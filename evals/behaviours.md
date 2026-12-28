@@ -58,11 +58,12 @@ A follow-up question is answered from what the session already said. Only when t
 - Real voice: `talk-updates`
 
 ### tell-me-more
-"Tell me more" brings what was not said yet, never the same summary again, up to the end of a long answer. The owner can also ask about one point, or for the whole text word for word. The app remembers how far the voice has read. None of this goes to the session.
+"Tell me more" brings what was not said yet, never the same summary again, up to the end of a long answer. The owner can also ask about one point, or for the whole text word for word. The app remembers how far the voice has read. It says that something is not in an answer only after it has read all of it. None of this goes to the session.
 
 - `test_reading.Parts.test_nothing_is_lost_and_no_part_is_too_long`
 - `test_reading.Notes.test_the_app_knows_where_the_voice_stopped`
 - `test_reading.Notes.test_what_the_voice_is_told_about_each_part`
+- `test_voice_rules.LongAnswers.test_nothing_is_called_missing_before_the_last_part`
 - `test_orchestrator.BotChatTests.test_more_of_a_bots_answer_after_the_stream_was_away`
 - `test_voice_evals.MoreTests.test_new_points_pass_and_the_same_summary_does_not`
 - Real voice: `tell-me-more`
@@ -70,6 +71,7 @@ A follow-up question is answered from what the session already said. Only when t
 - Real voice: `more-while-put-through`
 - Real voice: `more-about-one-point`
 - Real voice: `far-into-a-long-answer`
+- Real voice: `not-in-a-long-answer`
 - Real voice: `word-for-word`
 
 ### subject-change-is-named
