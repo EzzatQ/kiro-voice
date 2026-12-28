@@ -199,7 +199,7 @@ def api_routes(app):
 
 class DebugLogs(WebCase):
     async def test_list_read_share_and_delete(self):
-        self.assertEqual(await self.ask("GET", "/api/debug"), (200, {"on": False, "logs": []}))
+        self.assertEqual(await self.ask("GET", "/api/debug"), (200, {"on": False, "days": 0, "logs": []}))
         await self.ask("PUT", "/api/settings", {"debugMode": True})
         log = self.services.recorder.begin(type="direct", name="Build")
         self.crew.on_sent("s1", "write to ann@example.com")
@@ -217,7 +217,32 @@ class DebugLogs(WebCase):
         self.assertEqual(await self.ask("DELETE", path), (200, {"ok": True}))
         for method in ("GET", "DELETE"):
             await self.assert_code(404, "no_log", method, path)
-        self.assertEqual(await self.ask("DELETE", "/api/debug"), (200, {"on": False, "logs": []}))
+        self.assertEqual(await self.ask("DELETE", "/api/debug"), (200, {"on": False, "days": 0, "logs": []}))
+
+    async def test_a_shorter_time_counts_at_once(self):
+        with mock.patch.object(self.services.recorder, "expire") as expire:
+            await self.ask("PUT", "/api/settings", {"greeting": True})
+            expire.assert_not_called()
+            status, body = await self.ask("PUT", "/api/settings", {"debugDays": 7})
+        expire.assert_called_once_with()
+        self.assertEqual((status, body["config"]["debugDays"]), (200, 7))
+        self.assertEqual((await self.ask("GET", "/api/debug"))[1]["days"], 7)
+        await self.assert_code(400, "invalid_setting", "PUT", "/api/settings", {"debugDays": 366})
+
+    async def test_old_logs_are_looked_for_while_the_app_runs(self):
+        again = asyncio.Event()
+        loop, looks = asyncio.get_running_loop(), []
+
+        def expire():
+            looks.append(1)
+            if len(looks) == 1:
+                raise OSError
+            loop.call_soon_threadsafe(again.set)
+
+        with mock.patch.object(app_web, "EXPIRE_EVERY", 0), self.assertLogs("kiro-voice", "WARNING"):
+            job = asyncio.create_task(app_web._expire(SimpleNamespace(expire=expire)))
+            await asyncio.wait_for(again.wait(), 5)
+            job.cancel()
 
 
 class Admission(WebCase):

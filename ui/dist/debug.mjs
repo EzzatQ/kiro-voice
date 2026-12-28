@@ -1,9 +1,9 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.8'
-import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.8'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.8'
-import { GROUPS, asText, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.8'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.9'
+import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261228.9'
+import { Tabs } from './board.mjs?v=0.1.0+dev.20261228.9'
+import { GROUPS, asText, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261228.9'
 
 const h = React.createElement
 const LIVE_MS = 1000
@@ -37,7 +37,7 @@ export function Logs({ api, go }) {
   useAgain((over) => load(api.get(`${apiBase}/debug`), over), LIST_MS, [api])
   const logs = d ? d.logs : []
   return h('div', { className: 'kv-dbg-list' }, h('div', { className: 'kv-dbg-in' },
-    h('p', { className: 'kv-help' }, 'A log shows everything the voice was sent, what it did and what was said. Logs stay on the computer that runs Kiro Crew until you delete them.'),
+    h('p', { className: 'kv-help' }, 'A log shows everything the voice was sent, what it did and what was said. Logs are kept on the computer that runs Kiro Crew.', d && (d.days ? ` Each is deleted ${d.days === 1 ? '1 day' : `${d.days} days`} after its call. ` : ' They stay until you delete them. '), d && h('button', { type: 'button', className: 'kv-b text', onClick: () => go('settings', 'saved') }, 'Change how long')),
     d && h('div', { className: 'kv-acts' }, h('span', { className: d.on ? 'kv-rec' : '' }, d.on ? 'Debug mode is on. New calls are logged.' : 'Debug mode is off. New calls are not logged.'), logs.length > 1 && h('small', null, `${logs.length} logs, ${sizeOf(logs.reduce((sum, x) => sum + x.bytes, 0))} in all`),
       h('button', { type: 'button', className: 'kv-b', onClick: () => go('settings', 'help') }, d.on ? 'Change' : 'Turn it on in Settings'),
       logs.length > 0 && h(Sure, { label: 'Delete all', question: `Delete ${logs.length === 1 ? 'this log' : `all ${logs.length} logs`}?`, yes: 'Delete', onYes: () => load(api.del(`${apiBase}/debug`)) })),

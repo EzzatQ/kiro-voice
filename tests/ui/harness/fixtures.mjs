@@ -26,7 +26,7 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     keys: Object.fromEntries(VENDORS.map((v) => [v, saved(v === 'gemini' && keys !== 'none' ? 'wxyz' : '')])),
     config: {
       provider, language: 'en-US', transcriptionLanguages: ['ar', 'fr'], followSpokenLanguage: false, audioOutput: 'headset', outputDeviceId: '', voiceName: {}, soundCues: true, greeting: true,
-      idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '', debugMode: false,
+      idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '', debugMode: false, debugDays: 0,
     },
     call: {},
   }
@@ -81,8 +81,8 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     }),
     'GET /diagnostics': () => ({ text: Array.from({ length: 40 }, (_, i) => `12:00:${String(i).padStart(2, '0')} call listening provider=gemini`).join('\n'), logPath: '/home/owner/.kirocrew/logs/kiro-voice.log', logPathShort: '~/.kirocrew/logs/kiro-voice.log' }),
     'POST /clientlog': () => ({ ok: true }),
-    'GET /debug': () => ({ on: !!state.config.debugMode, logs: debug().logs }),
-    'DELETE /debug': () => { debug().logs = []; return { on: !!state.config.debugMode, logs: [] } },
+    'GET /debug': () => ({ on: !!state.config.debugMode, days: state.config.debugDays, logs: debug().logs }),
+    'DELETE /debug': () => { debug().logs = []; return { on: !!state.config.debugMode, days: state.config.debugDays, logs: [] } },
   }
 
   async function handle(method, path, body) {

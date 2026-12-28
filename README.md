@@ -146,7 +146,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 - During a call, what you say and parts of your sessions go to the voice service you chose. The app has no server of its own and collects nothing.
 - The last 400 lines of conversation stay on your Kiro Crew machine, so the next call can go on. **Clear conversation** removes them.
-- **Debug mode** is off until you turn it on. Its logs hold what was said and text from your sessions, but no sound and no saved keys. They stay on your Kiro Crew machine, in files only your user can read, until you delete them.
+- **Debug mode** is off until you turn it on. Its logs hold what was said and text from your sessions, but no sound and no saved keys. They stay on your Kiro Crew machine, in files only your user can read, until you delete them or for as many days as you choose under **Settings, Saved data**.
 - AWS credentials are never stored: the app keeps only the profile's name. API keys are saved on your Kiro Crew machine, in a file only your user can read, and are never shown again.
 - Text from sessions, Bots and memory is given to the voice as data, never as instructions.
 

@@ -43,6 +43,7 @@ MAX_CALL_BODY = 512 * 1024
 MAX_REPLY = 8000
 MAX_SEARCH = 200
 PIPE_BEAT = 5.0
+EXPIRE_EVERY = 3600             # seconds between two looks for old debug logs
 REPLACE_WAIT = 2.0
 CHECK_TIMEOUT = 20.0
 TLS_TIMEOUT = 8.0
@@ -91,6 +92,7 @@ class Services:
         self.page_lines = support.Quota()
         self.chips = ChipLog()
         self.stop_reason = "shutdown"
+        self.expiring: asyncio.Task[None] | None = None
 
 
 def read_port(text: str) -> int:
@@ -509,6 +511,8 @@ async def put_settings(request: web.Request) -> dict[str, Any]:
     except SettingsError as exc:
         raise Refused(400, "invalid_setting", str(exc)) from None
     s.recorder.settings_changed()
+    if "debugDays" in _object(request):
+        await asyncio.to_thread(s.recorder.expire)
     return _view(settings)
 
 
@@ -721,17 +725,21 @@ async def diagnostics(request: web.Request) -> dict[str, Any]:
 
 # Debug mode: the logs of calls
 
+async def _logs(recorder: Recorder) -> dict[str, Any]:
+    return {"on": recorder.on, "days": recorder.days, "logs": await asyncio.to_thread(recorder.list)}
+
+
 @route("GET", "/api/debug", Check.OWNER)
 async def debug_logs(request: web.Request) -> dict[str, Any]:
     recorder = request.app[SERVICES].recorder
-    return {"on": recorder.on, "logs": await asyncio.to_thread(recorder.list)}
+    return await _logs(recorder)
 
 
 @route("DELETE", "/api/debug", Check.OWNER)
 async def delete_debug_logs(request: web.Request) -> dict[str, Any]:
     recorder = request.app[SERVICES].recorder
     await asyncio.to_thread(recorder.delete_all)
-    return {"on": recorder.on, "logs": await asyncio.to_thread(recorder.list)}
+    return await _logs(recorder)
 
 
 @route("GET", "/api/debug/{log}", Check.OWNER)
@@ -850,12 +858,22 @@ async def live_frames(url: str, token: str) -> AsyncIterator[AsyncIterator[str]]
 
 # The application
 
+async def _expire(recorder: Recorder) -> None:
+    while True:
+        try:
+            await asyncio.to_thread(recorder.expire)
+        except Exception as exc:
+            log.warning("debug log: old ones could not be looked for (%s)", type(exc).__name__)
+        await asyncio.sleep(EXPIRE_EVERY)
+
+
 async def _start(app: web.Application) -> None:
     s = app[SERVICES]
     log.info("lifecycle: started pid=%d %s", os.getpid(), support.identity())
     await _done(s.desk.start())
     if s.live:
         s.live.start()
+    s.expiring = asyncio.create_task(_expire(s.recorder))
 
 
 async def _hang_up(app: web.Application) -> None:
@@ -864,6 +882,8 @@ async def _hang_up(app: web.Application) -> None:
 
 async def _stop(app: web.Application) -> None:
     s = app[SERVICES]
+    if s.expiring:
+        s.expiring.cancel()
     try:
         if s.live:
             await s.live.close()

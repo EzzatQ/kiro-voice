@@ -1,4 +1,5 @@
-"""Debug mode: what happened in each call, in a file on this machine until the owner deletes it.
+"""Debug mode: what happened in each call, in a file on this machine until the owner deletes it or its
+time is over, when the owner chose one.
 
 One JSON object per line. The first line says which call it is; each line after it is an event: `n` its number, `t`
 seconds since the start, `kind`, `call` and `conn` the call and the voice connection it belongs to, and `because` the
@@ -33,6 +34,7 @@ log = logging.getLogger("kiro-voice")
 FORMAT = 1                      # goes up when an old page could misread a new log
 MAX_LOG = 20_000_000            # bytes of one call: hours of talk, but not a full disk
 PAGE = 1_000_000                # bytes read at once for the page
+DAY = 86_400
 VOICE_BYTES = 48_000            # one second of the voice, PCM16 at 24 kHz
 _ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{6}")
 _ACCOUNT = re.compile(r"(?<!\d)\d{12}(?!\d)")
@@ -236,6 +238,11 @@ class Recorder:
     def on(self) -> bool:
         return bool(self._settings.get_config().get("debugMode"))
 
+    @property
+    def days(self) -> int:
+        """How long a log is kept after its call; 0: until the owner deletes it."""
+        return int(self._settings.get_config().get("debugDays") or 0)
+
     def begin(self, **header: Any) -> Trace:
         """The log of a call that starts now; one that writes nothing while debug mode is off."""
         if not self.on:
@@ -329,6 +336,19 @@ class Recorder:
     def delete_all(self) -> None:
         for row in self.list():
             self.delete(row["id"])
+
+    def expire(self) -> None:
+        """Delete the logs that ended longer ago than the owner wants to keep them. Without a wish, all stay."""
+        if not (days := self.days):
+            return
+        old = [row for row in self.list() if not row["live"] and self._now() - row["at"] - row["seconds"] > days * DAY]
+        for row in old:
+            try:
+                self.delete(row["id"])
+            except (KeyError, OSError) as exc:      # deleted meanwhile, or the disk refuses
+                log.warning("debug log: could not be deleted (%s)", type(exc).__name__)
+        if old:
+            log.info("debug log: %d deleted, older than %d days", len(old), days)
 
 
 def _row(line: bytes) -> dict[str, Any]:

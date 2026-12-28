@@ -25,7 +25,7 @@ test('sections and exports other modules use', async () => {
   const { ui } = open()
   await settle()
   assert.deepEqual(ui.all('h2').map(text), S.SECTIONS.map((x) => x[1]))
-  assert.deepEqual(S.SECTIONS.map((x) => x[0]), ['service', 'sound', 'language', 'knows', 'limits', 'session', 'help'])
+  assert.deepEqual(S.SECTIONS.map((x) => x[0]), ['service', 'sound', 'language', 'knows', 'limits', 'session', 'saved', 'help'])
   assert.deepEqual(S.SERVICES.map((x) => x[0]), ['nova', 'gemini', 'grok', 'openai'])
   assert.match(S.CSS, /\.kv-card\{/)
   assert.match(S.CSS, /\.kv-select\{/)

@@ -138,6 +138,7 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "idleMinutes": (3, _whole(1, 30)),
     "dailyCapMinutes": (60, _whole(1, 600)),
     "debugMode": (False, _yes_no),
+    "debugDays": (0, _whole(0, 365)),       # debug logs are deleted after this many days; 0: never
 }
 
 

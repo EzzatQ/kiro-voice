@@ -134,6 +134,28 @@ class Files(unittest.TestCase):
         second.add("typed", text="after")
         self.assertEqual((self.r.list(), list(self.r.folder.iterdir())), ([], []))
 
+    def test_old_logs_go_only_when_the_owner_chose_a_time(self):
+        now = [1_800_000_000.0]
+        self.r._now = lambda: now[0]
+        ids = []
+        for days_ago in (31, 29):
+            made = self.r.begin()
+            made.end()
+            made.settle()
+            ended = now[0] - days_ago * trace.DAY
+            head = json.dumps({"format": 1, "id": made.id, "at": ended - 60})
+            self.r._path(made.id).write_text(head + "\n")
+            os.utime(self.r._path(made.id), (ended, ended))
+            ids.append(made.id)
+        running = self.r.begin()
+        running.settle()
+        os.utime(self.r._path(running.id), (1, 1))
+        self.r.expire()
+        self.assertEqual(len(self.r.list()), 3)
+        self.r._settings.update_config({"debugDays": 30})
+        self.r.expire()
+        self.assertEqual({row["id"] for row in self.r.list()}, {ids[1], running.id})
+
     def test_turned_off_during_a_call(self):
         log = self.r.begin()
         self.r._settings.update_config({"debugMode": False})

@@ -1,18 +1,18 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.8'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.8'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.8'
-import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.8'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.8'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.8'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.8'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.8'
-import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.8'
-import { ago } from './board.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.8'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.9'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.9'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.9'
+import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.9'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.9'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.9'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.9'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.9'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.9'
+import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.9'
+import { ago } from './board.mjs?v=0.1.0+dev.20261228.9'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.9'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.9'
 
 export { KeyField }
 const h = React.createElement
@@ -22,7 +22,7 @@ export const PROVIDER_LABEL = { nova: 'Amazon Nova 2.5 Sonic', gemini: 'Gemini 4
 export const SERVICES = Object.entries(PROVIDER_LABEL).filter(([id]) => id !== 'test')
 export const KEYS = { gemini: { label: 'Google API key', brand: 'Google' }, grok: { label: 'xAI API key', brand: 'xAI' }, openai: { label: 'OpenAI API key', brand: 'OpenAI' } }
 export const FREE_TIER = 'With a free key, Google may use what you say to improve its products. Use a paid key before you talk about real work.'
-export const SECTIONS = [['service', 'Voice service'], ['sound', 'Sound'], ['language', 'Language'], ['knows', 'What the voice knows'], ['limits', 'Limits and cost'], ['session', 'Talking in a session'], ['help', 'Help and credits']]
+export const SECTIONS = [['service', 'Voice service'], ['sound', 'Sound'], ['language', 'Language'], ['knows', 'What the voice knows'], ['limits', 'Limits and cost'], ['session', 'Talking in a session'], ['saved', 'Saved data'], ['help', 'Help and credits']]
 
 // -- saving -------------------------------------------------------------------------------------------------------
 // A choice shows at once and is dropped again when it was refused. Saves go one after another, so the last choice wins.
@@ -171,12 +171,36 @@ function Session({ c, id, saver }) {
     h(Switch, { id: id('improve'), label: 'Improve my prompts', help: 'A text model turns your spoken words into a clear request. It sees only what you said. When this is off, your words are sent as you spoke them.', on: c.improvePrompts !== false, onChange: (improvePrompts) => saver.set({ improvePrompts }) }))
 }
 
+const DAY = 86400
+const age = (days) => (days === 1 ? '1 day' : days === 365 ? '1 year' : `${days} days`)
+const ages = (now) => [['0', 'Never'], ...[...new Set([1, 7, 30, 90, 365, ...(now > 0 ? [now] : [])])].sort((a, b) => a - b).map((d) => [String(d), `After ${age(d)}`])]
+// A shorter time may delete at once what is there. Then it is saved only after a yes.
+function Saved({ api, c, id, saver }) {
+  const [ask, setAsk] = useState(null) // { days, old }; old < 0: not known
+  const turn = useRef(0)
+  const save = (debugDays) => { setAsk(null); saver.set({ debugDays }) }
+  const choose = async (days) => {
+    const mine = ++turn.current
+    if (!days) { save(0); return }
+    setAsk({ days, old: 0 })
+    let old = -1
+    try { const { logs } = await api.get(`${apiBase}/debug`); old = logs.filter((x) => !x.live && Date.now() / 1000 - x.at - x.seconds > days * DAY).length } catch (_) { /* then the question names no number */ }
+    if (mine !== turn.current) return
+    if (old) setAsk({ days, old }); else save(days)
+  }
+  const what = ask && (ask.old < 0 ? 'Logs' : ask.old === 1 ? '1 log' : `${ask.old} logs`)
+  return h(React.Fragment, null,
+    h(Select, { id: id('debug-days'), label: 'Delete debug logs', help: 'Counted from the end of the call. Until then, logs stay on the computer that runs Kiro Crew. You can always delete them yourself.', value: String(ask ? ask.days : c.debugDays || 0), options: ages(ask ? ask.days : c.debugDays), onChange: (x) => choose(Number(x)) }),
+    ask && ask.old !== 0 && h('div', { className: 'kv-acts', role: 'alert' }, h('span', null, `${what} older than ${age(ask.days)} will be deleted now.`),
+      h('button', { type: 'button', className: 'kv-b', onClick: () => save(ask.days) }, 'Delete and save'), h('button', { type: 'button', className: 'kv-b text', onClick: () => { turn.current++; setAsk(null) } }, 'Cancel')))
+}
+
 const Help = ({ api, settings, c, id, saver, openDebug }) => h(React.Fragment, null, h(Checks, { api, settings }), h(Report, { api }),
-  h(Switch, { id: id('debug'), label: 'Debug mode', help: 'Keeps a log of each call: what the voice was sent, what it did, and what was said. It starts with the next call. The logs stay on the computer that runs Kiro Crew until you delete them.', on: !!c.debugMode, onChange: (debugMode) => saver.set({ debugMode }) }),
+  h(Switch, { id: id('debug'), label: 'Debug mode', help: 'Keeps a log of each call: what the voice was sent, what it did, and what was said. It starts with the next call. The logs are kept on the computer that runs Kiro Crew.', on: !!c.debugMode, onChange: (debugMode) => saver.set({ debugMode }) }),
   h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b', onClick: openDebug }, 'Open debug logs')),
   h('p', { className: 'kv-help' }, `Kiro Voice ${VERSION} (${BUILD}). The voices come from Amazon, Google, xAI and OpenAI.`))
 
-const BODY = { service: Service, sound: Sound, language: Language, knows: Knows, limits: Limits, session: Session, help: Help }
+const BODY = { service: Service, sound: Sound, language: Language, knows: Knows, limits: Limits, session: Session, saved: Saved, help: Help }
 
 // -- the page -----------------------------------------------------------------------------------------------------
 // The section whose heading was passed last. At the very end it is the last one, however short.
