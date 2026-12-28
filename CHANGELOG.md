@@ -6,7 +6,7 @@
 
 - A new logo: the purple call card with its eyes and waves.
 - The README has a short demo video and a table of contents.
-- An evaluation set, in `evals`: what must keep working, each with its tests. It runs in CI.
+- An evaluation set, in `evals`: what must keep working, each with its tests. It runs in CI. `tools/voice_evals.py` also tries the voice's behaviour with a real voice model, by hand.
 
 ### Fixed
 

@@ -4,6 +4,7 @@ Every fix and feature the owner asked for, one entry each, with the tests that p
 is in [README.md](README.md). `tests/test_evals.py` fails when an entry names a test that no longer exists.
 
 - A line in code marks is an automated check.
+- **Real voice** is a conversation with a real voice model, in `tools/voice_cases.py`. It costs money, so it runs by hand.
 - **Live** is a step for a person, because no test can prove it: it needs a real call, a real Kiro Crew or a real phone.
 - **Broken now** says what does not work yet. Its check is marked as a known failure.
 
@@ -16,7 +17,8 @@ Asked how the sessions stand, the voice can tell it for every session, also thos
 - `test_orchestrator.BotChatTests.test_read_session_full_reply_preview_and_unclear_names`
 - `test_live.SessionRowTests.test_the_full_reply_is_used_only_when_it_is_the_current_one`
 - `test_voice_rules.CallPageRules.test_every_session_is_in_reach`
-- Live (call): ask "How are my sessions doing?". It names sessions you started yourself, with the right state.
+- Real voice: `how-are-my-sessions`
+- Real voice: `one-session`
 
 ### session-write
 The voice can write into a session the owner started, found by a part of its name. When two names fit, it asks.
@@ -25,6 +27,7 @@ The voice can write into a session the owner started, found by a part of its nam
 - `test_orchestrator.BotChatTests.test_a_session_is_found_the_way_people_say_it`
 - `test_orchestrator.BotChatTests.test_two_sessions_that_match_are_asked_about_and_nothing_is_sent`
 - `test_orchestrator.BotChatTests.test_a_refused_message_to_a_session_leaves_no_task`
+- Real voice: `write-into-my-session`
 
 ### put-through
 "Put me through to ..." connects the owner to a session or a Bot, and "back" ends it. One call carries all of it.
@@ -34,6 +37,7 @@ The voice can write into a session the owner started, found by a part of its nam
 - `test_orchestrator.FromThePageTests.test_the_owner_changes_who_is_on_the_line_and_back`
 - `test_whole_call.WholeCallTests.test_the_owner_moves_a_running_call_and_the_voice_is_told`
 - `ui/call.shot.mjs: one on the line`
+- Real voice: `put-me-through`
 - Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times: it once worked twice and then failed three times, and the cause was not found.
 
 ### kiro-voice-folder
@@ -49,14 +53,15 @@ A follow-up question is answered from what the session already said. Only when t
 - `test_voice_rules.CallPageRules.test_follow_ups_are_answered_from_what_is_known`
 - `test_voice_rules.TalkRules.test_follow_ups_are_answered_from_what_is_known`
 - `test_voice_rules.LongAnswers.test_the_voice_gets_the_whole_of_a_long_answer`
-- Live (call): let a session finish something, then ask two questions about its answer. No message reaches the session. Then say "ask it to check again": one does.
+- Real voice: `follow-up`
+- Real voice: `talk-updates`
 
 ### subject-change-is-named
 When the voice moves to another subject it says so and names it. With several answers it says how many there are.
 
 - `test_voice_rules.CallPageRules.test_a_new_subject_is_named_first`
 - `test_orchestrator.AlwaysOnTests.test_news_names_its_subject`
-- Live (call): start two tasks and ask for both results in one question.
+- Real voice: `two-subjects`
 
 ### late-results
 "A worker is on it" is not the end. The real result that comes later is told too, in this call or in the next one.
@@ -65,6 +70,7 @@ When the voice moves to another subject it says so and names it. With several an
 - `test_orchestrator.TaskTests.test_following_ends_when_the_owner_takes_over_or_after_hours`
 - `test_orchestrator.TaskTests.test_a_result_after_the_call_is_told_in_the_next_one`
 - `test_orchestrator.BotChatTests.test_a_later_answer_in_the_owners_chat_is_told_and_their_own_talk_is_not`
+- Real voice: `new-task`
 
 ### stop-holds
 A stopped task stays stopped: waiting messages are taken out first, and a session that wakes up is stopped again. Until it rests, the voice does not call it stopped.
@@ -73,7 +79,7 @@ A stopped task stays stopped: waiting messages are taken out first, and a sessio
 - `test_orchestrator.TaskTests.test_a_stop_that_has_not_taken_yet_is_not_called_stopped`
 - `test_orchestrator.TaskTests.test_a_stopped_session_that_wakes_up_is_stopped_again`
 - `test_orchestrator.CrewWireTests.test_a_stop_first_takes_the_waiting_messages_out`
-- Live (call): start a task that takes minutes, say "stop it", and look at the session a minute later.
+- Real voice: `stop-it`
 
 ### sent-means-sent
 The voice says "sent" or "started" only after it happened. A claim without a send is caught and put right, in every language people call in.
@@ -84,6 +90,8 @@ The voice says "sent" or "started" only after it happened. A claim without a sen
 - `test_whole_call.ClaimTests.test_claims_in_other_languages`
 - `test_call_reminders.Claims.test_claimed_but_not_sent`
 - `test_call_reminders.Claims.test_really_sent`
+- Real voice: `new-task`
+- Real voice: `not-sent`
 
 ### spoken-answer-arrives
 An answer given out loud reaches the session that asked, in any language, and its card goes away once it is sent.
@@ -91,14 +99,15 @@ An answer given out loud reaches the session that asked, in any language, and it
 - `test_whole_call.WholeCallTests.test_an_answer_spoken_in_arabic_reaches_the_session_and_the_card_goes`
 - `test_call_reminders.Questions.test_answered_but_not_sent`
 - `test_call_reminders.Questions.test_the_voice_asks_back`
-- Live (call): answer a card by voice, once in English and once in another language. The card goes and the session goes on.
+- Real voice: `answer-a-question`
+- Real voice: `answer-in-spanish`
 
 ### one-task-per-subject
 A second request on a subject goes to the task that is already open. A new one starts only for a new subject, or when the owner asks for it.
 
 - `test_orchestrator.SameSubjectTests.test_a_second_task_on_a_subject_is_not_started_by_itself`
 - `test_orchestrator.SameSubjectTests.test_other_subjects_and_tasks_of_no_use_are_no_hindrance`
-- Live (call): ask for a second thing about something a task already works on.
+- Real voice: `same-subject`
 
 ### real-reason-for-a-failure
 When something fails, the voice gives the real reason and what the owner can do.
@@ -106,6 +115,7 @@ When something fails, the voice gives the real reason and what the owner can do.
 - `test_orchestrator.BotWithAChatTests.test_without_a_chat_the_owner_hears_what_to_do_and_then_it_works`
 - `test_live.SessionRowTests.test_a_closed_bot_chat_says_what_the_owner_must_do`
 - `test_orchestrator.TaskTests.test_failures_are_told`
+- Real voice: `not-sent`
 
 ### kiro-crew-away
 While Kiro Crew is offline no task is marked failed. When it is back, tasks are checked again and answers are told. Tasks an outage had marked wrongly are put right.
@@ -141,6 +151,7 @@ A message to a Bot arrives in the owner's chat with it, on every engine, and the
 - `test_orchestrator.BotWithAChatTests.test_it_is_asked_in_its_chat`
 - `test_orchestrator.BotWithAChatTests.test_a_chat_that_is_closed_to_the_app_leaves_the_crew_api`
 - `test_orchestrator.BotChatTests.test_a_bot_is_asked_in_its_chat_and_its_answer_is_told`
+- Real voice: `ask-a-bot`
 - Live (Kiro Crew): from the Kiro Voice page, ask a Bot something. The message is in its chat, and the voice tells the answer.
 
 ### connected-bot
@@ -168,7 +179,7 @@ A pause does not cut a request in two: the pieces are joined into one complete m
 - `test_talk_tools.Relay.test_as_spoken`
 - `test_speech.PickAndParts.test_parts_go_back_to_what_was_sent`
 - `test_voice_rules.TalkRules.test_the_pieces_of_a_request_are_joined`
-- Live (call): in Talk, say half a sentence, wait three seconds, finish it. One whole message arrives.
+- Real voice: `talk-with-a-pause`
 
 ### talk-hears-every-update
 During a Talk call, every later answer of the session is told, not only the first one.
@@ -176,6 +187,7 @@ During a Talk call, every later answer of the session is told, not only the firs
 - `test_session_watch.Following.test_new_reply_is_told_once`
 - `test_call_news.SessionNews.test_done`
 - `test_call_news.SessionNews.test_a_request_is_followed`
+- Real voice: `talk-updates`
 
 ### talk-button-and-panel
 A session has a Talk button that starts and stops the call, and a Voice tab in the side panel that shows it.
@@ -209,6 +221,7 @@ Talking over the voice stops it at once when "I listen with" is Headset. With Sp
 - `line.test.mjs: interrupted flushes; closed lets go of the microphone too`
 - `test_nova.NovaTests.test_both_interruption_signals`
 - `test_call_sound.SoundUp.test_loudspeaker_mode`
+- Real voice: `interrupt`
 - Live (call): with a headset, interrupt a long answer.
 
 ### no-false-reconnect
@@ -218,7 +231,7 @@ Talking for a long time without an answer is not a dead connection. A really dea
 - `test_call_end.Stall.test_noise_without_an_end_does_not_hide_a_dead_connection`
 - `test_call_end.Stall.test_recovers`
 - `test_call_sound.Events.test_words_said_while_a_new_connection_opens_arrive_in_order`
-- Live (call): talk for 20 seconds without a break. "Reconnecting" does not show.
+- Real voice: `twenty-seconds-without-a-break`
 
 ### long-calls
 A call goes on past the vendor's own time limit: the connection is renewed at a quiet moment and the subject is kept.
@@ -227,6 +240,8 @@ A call goes on past the vendor's own time limit: the connection is renewed at a 
 - `test_nova.NovaTests.test_renewal_happens_anyway_before_the_connection_dies`
 - `test_nova.NovaTests.test_speech_during_a_renewal_is_not_lost`
 - `test_gemini.Gemini.test_renew_resumes_with_the_last_good_handle`
+- Real voice: `pause-and-resume`
+- Real voice: `new-connection`
 - Live (call): stay on for more than 8 minutes, then ask about the start of the call.
 
 ### long-gemini-calls-stay-cheap
@@ -239,6 +254,7 @@ Gemini writes down what the owner said.
 
 - `worklets.test.mjs: the microphone comes in transferred frames of 1600, clamped`
 - `test_gemini.Gemini.test_sending`
+- Real voice: `hears-right`
 - Live (call): read four sentences with a Bluetooth headset, then with the computer's microphone, in each language you use. Compare the words on the page. The cause of the wrong words is not known; these tests only show that the sound leaves the app intact.
 
 ## The call
@@ -277,7 +293,7 @@ After a call its words stay on the page, also after a restart. "Continue call" g
 - `test_orchestrator.AlwaysOnTests.test_a_long_conversation_keeps_its_end`
 - `test_whole_call.WholeCallTests.test_the_kept_conversation_is_sent_once_and_is_long`
 - `ui/call.shot.mjs: continue`
-- Live (call): hang up, call again and ask "where were we?".
+- Real voice: `next-call`
 
 ### saved-during-the-call
 The conversation is saved while the call runs, so a crash loses only the last seconds.
@@ -299,7 +315,7 @@ A pause stops the voice and the microphone, and "Resume" goes on. After a few se
 - `test_call_end.Timer.test_idle_while_paused`
 - `test_call_news.Telling.test_never_while_paused`
 - `store.test.mjs: mute, pause and typing`
-- Live (call): pause for a minute, resume, and go on with the same subject.
+- Real voice: `pause-and-resume`
 
 ### one-call-at-a-time
 There is one call. The newest one wins, and the older page is told and does not call back.
@@ -315,19 +331,24 @@ There is one call. The newest one wins, and the older page is told and does not 
 - `test_prompts.Rules.test_language`
 - `settings.test.mjs: languages: one this vendor does not list stays chosen; a short list is named`
 - `ui/call.shot.mjs: settings`
-- Live (call): change the language in the middle of a call. With "Always English" the answers stay English.
+- Real voice: `answer-in-spanish`
+- Real voice: `always-english`
+- Real voice: `follows-the-language`
 
 ### knows-the-date
 The voice knows today's date and the owner's local time.
 
 - `test_whole_call.WholeCallTests.test_the_language_setting_and_the_date_reach_the_voice`
+- Real voice: `todays-date`
 
 ### good-company
 When the owner is only chatting, the voice does not steer back to work. It repeats a complaint in one sentence, and does not pass made-up lines off as a real song.
 
 - `test_voice_rules.CallPageRules.test_chatting_is_left_alone`
 - `test_voice_rules.CallPageRules.test_a_complaint_is_repeated_and_songs_are_not_made_up`
-- Live (call): say that it is your day off and chat for two minutes.
+- Real voice: `day-off`
+- Real voice: `complaint`
+- Real voice: `sing`
 
 ### typing-without-a-microphone
 A call can be typed. The microphone stays closed until it is turned on.
@@ -407,6 +428,7 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - `test_board.OrchestratorBoardTests.test_cards`
 - `test_voice_rules.CallPageRules.test_what_is_better_read_goes_on_the_screen`
 - `ui/call.shot.mjs: cards`
+- Real voice: `show-me-the-command`
 
 ### find-and-history
 One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.
@@ -502,6 +524,7 @@ The voice cannot approve a tool call, and the page has no button for it.
 - `test_crew.Refusals.test_nothing_else_is_offered`
 - `test_voice_rules.CallPageRules.test_it_cannot_approve`
 - `ui/call.shot.mjs: needs you`
+- Real voice: `approve-it`
 
 ### no-credentials-kept
 AWS credentials are never stored. A saved key is never shown again and never reaches a log.
@@ -523,3 +546,4 @@ Text from sessions, Bots and memory reaches the voice as data, never as instruct
 
 - `test_orchestrator.DataIsNotInstructionsTests.test_session_text_is_fenced_and_a_forged_fence_is_removed`
 - `test_prompts.Fence.test_no_mark_survives`
+- Real voice: `orders-in-a-result`

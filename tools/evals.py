@@ -25,6 +25,7 @@ OK, BROKEN, KNOWN, NOT_RUN = "ok", "BROKEN", "known", "not run"
 WORST_FIRST = (BROKEN, NOT_RUN, KNOWN, OK)
 
 _CHECK = re.compile(r"- `([^`]+)`\Z")
+_VOICE = re.compile(r"- Real voice: `([a-z0-9-]+)`\Z")
 _LIVE = re.compile(r"- Live \((call|Kiro Crew|phone)\): (.+)\Z")
 _BROKEN = re.compile(r"- Broken now: (.+)\Z")
 _FILE = re.compile(r"((?:ui/)?[\w.-]+\.mjs): (.+)\Z")
@@ -40,6 +41,7 @@ class Behaviour:
     checks: list[str] = field(default_factory=list)
     live: list[tuple[str, str]] = field(default_factory=list)
     broken: str = ""
+    voice: list[str] = field(default_factory=list)      # cases of tools/voice_cases.py
 
 
 @dataclass
@@ -62,12 +64,14 @@ def read(source: str) -> list[Behaviour]:
             continue
         elif found := _CHECK.match(line):
             entries[-1].checks.append(found[1])
+        elif found := _VOICE.match(line):
+            entries[-1].voice.append(found[1])
         elif found := _LIVE.match(line):
             entries[-1].live.append((found[1], found[2]))
         elif found := _BROKEN.match(line):
             entries[-1].broken = found[1]
-        elif line.startswith("-") or entries[-1].checks or entries[-1].live:
-            raise ValueError(f"{LIST.name}:{number}: not a check, a Live step or a Broken now line: {line}")
+        elif line.startswith("-") or entries[-1].checks:
+            raise ValueError(f"{LIST.name}:{number}: not a check, a Real voice case, a Live step or a Broken now line: {line}")
         else:
             entries[-1].text = f"{entries[-1].text} {line}".strip()
     return entries
@@ -215,7 +219,7 @@ def report(entries: list[Behaviour], results: dict[str, Result]) -> str:
             area = entry.area
             lines += ["", area]
         state = states[entry.name]
-        lines.append(f"  {state:8} {entry.name}" + ("  (+ live)" if entry.live else ""))
+        lines.append(f"  {state:8} {entry.name}" + ("  (+ real voice)" if entry.voice else "") + ("  (+ live)" if entry.live else ""))
         if state == KNOWN:
             lines.append(f"           {entry.broken}")
         for check in entry.checks:
@@ -223,7 +227,7 @@ def report(entries: list[Behaviour], results: dict[str, Result]) -> str:
                 lines.append(f"           {check}: {results[check].why[:200] or results[check].state}")
     count = {s: list(states.values()).count(s) for s in WORST_FIRST}
     lines += ["", f"{len(entries)} behaviours: " + ", ".join(f"{count[s]} {s}" for s in reversed(WORST_FIRST) if count[s])
-              + f". {sum(bool(e.live) for e in entries)} also need a live check (--live)."]
+              + f". {sum(bool(e.live) for e in entries)} also need a person (--live), and {sum(bool(e.voice) for e in entries)} a real voice (tools/voice_evals.py)."]
     return "\n".join(lines).strip("\n")
 
 
