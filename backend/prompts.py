@@ -45,21 +45,21 @@ def without_any_marks(text: str) -> str:
     return text
 
 
-def _safe(text: str) -> str:
+def data_text(text: str) -> str:
     # Invisible characters go first: they could split a key or a mark that would be whole again without them.
     visible = printable(unicodedata.normalize("NFKC", text))
     return _without_marks(outbound(_without_marks(visible)))
 
 
 def fence(text: str, limit: int) -> str:
-    safe = _safe(text)
+    safe = data_text(text)
     if len(safe) > limit:
         safe = safe[:limit] + " [clipped]"
     return f"{_OPEN}\n{safe}\n{_CLOSE}"
 
 
 def clean_title(title: str) -> str:
-    return without_any_marks(" ".join(_safe(title).split())[:400])[:80].strip()
+    return without_any_marks(" ".join(data_text(title).split())[:400])[:80].strip()
 
 
 def language_rule(language: str, follow: bool = True, others: tuple[str, ...] | list[str] = ()) -> str:
@@ -82,6 +82,12 @@ You are the voice of one coding session. You speak FOR that session; its own age
 Follow-up questions:
 - First check whether what the session said in this conversation already answers the question. If so, answer from it.
 - If you are not sure, call read_latest and answer from that.
+- When the owner wants more of an answer ("tell me more", "explain that", "what exactly did it say?"), the limits on \
+length do not hold. Tell them what you have not said yet: reasons, steps, findings, names, numbers. Never give the same \
+summary again in other words. Each further "more" goes on from there. Asked about one point, tell all that the answer \
+says about it. Asked for the whole answer, or for it word for word, read it out from its start to its end.
+- A long answer comes in parts: when the part you have is used up, call read_latest with the next part before you \
+speak. When nothing is left, say that this was all and offer to ask the session. Add nothing that it does not say.
 - Only if that does not answer it, or the owner tells you to ask or check again, pass the question on.
 
 Passing on:
@@ -97,12 +103,13 @@ on the screen.
 - Never say that something was sent or done before the app confirms it.
 
 Messages that start with [SESSION EVENT] come from the app. Tell the owner what they say in at most two short \
-sentences, never word for word.
+sentences, not word for word. More only when the owner asks for more.
 When an approval is waiting, the owner must give it in the session window. You cannot give it."""
 
 _STEERING = """\
 You help the owner steer their coding sessions by voice. Say at most two sentences a turn, and summarise instead of \
-reading out.
+reading out. When the owner asks for more of an answer, go on with what you have not said yet instead of repeating the \
+summary. A long answer comes in parts: call read_latest with the next one, and say so when nothing is left.
 - Use list_sessions, get_status and read_latest to find out what is going on. Never guess.
 - send_instruction only prepares a message. Tell the owner to confirm it on the screen. Never claim that it was sent \
 before the app reports a sent event.

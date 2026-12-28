@@ -5,6 +5,7 @@ import json
 import unittest
 from unittest import mock
 
+from backend.reading import PART
 from backend.providers import link, nova
 from backend.providers.nova import NovaLink, RENEW_AFTER, RENEW_LATEST, SILENCE_FRAME, trim_history
 
@@ -216,6 +217,14 @@ class NovaTests(unittest.IsolatedAsyncioTestCase):
         await self.p.answer("x", "read_result", {"text": "green"})
         self.assertNotIn("toolResult", self.streams[1].kinds())
         self.assertIn("green", self.streams[1].texts()[-1][2])
+
+    async def test_a_part_of_an_answer_is_remembered_whole_in_any_script(self):
+        await self.feed({"toolUse": {"toolUseId": "x", "toolName": "read_result", "content": "{}"}})
+        await self.next()
+        await self.p.answer("x", "read_result", {"status": "done", "text": "א" * PART + " end"})
+        self.clock.now = RENEW_AFTER + 1
+        await self.p.renew()
+        self.assertTrue(any("א" * PART + " end" in text for _role, _live, text in self.streams[1].texts()))
 
     async def test_a_dead_connection_is_reported_once(self):
         await self.feed(RuntimeError("The model timed out"))

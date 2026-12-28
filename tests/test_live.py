@@ -30,9 +30,9 @@ class FeedTests(unittest.TestCase):
 
     def test_memory_is_bounded(self):
         for i in range(live.MAX_SESSIONS + 5):
-            self.r.feed(frame(f"s{i}", "x" * (live.MAX_CHARS + 5)))
+            self.r.feed(frame(f"s{i}", "x" * (live.MAX_ANSWER + 5)))
         self.assertEqual(self.r.latest("s0"), "")
-        self.assertEqual(len(self.r.latest(f"s{live.MAX_SESSIONS}")), live.MAX_CHARS)
+        self.assertEqual(len(self.r.latest(f"s{live.MAX_SESSIONS}")), live.MAX_ANSWER)
 
     def test_a_preview_matches_its_message_despite_markdown(self):
         self.assertTrue(same_reply("Fixed the login test, all green…", "**Fixed** the `login` test, all green.\n\nDetails"))

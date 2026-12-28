@@ -667,6 +667,40 @@ class SavedDuringTheCallTests(Base):
         self.assertEqual(self.again().ledger.recent, [["owner", "find a flight"]])
 
 
+ANSWER = "\n\n".join(f"Cause {i}: " + "detail " * 200 for i in range(15))
+
+
+def causes(text):
+    return [i for i in range(15) if f"Cause {i}:" in text]
+
+
+async def rest(desk, name, args, key):
+    """What the voice reads after the first part, until nothing is left."""
+    texts = []
+    for part in range(2, 20):
+        out = await desk.execute(name, {**args, "part": part})
+        if key not in out:
+            assert "this was all" in out["note"], out
+            return texts
+        texts.append(out[key])
+    raise AssertionError("it never ends")
+
+
+class LongAnswerTests(Base):
+    """Issue 13: "tell me more" goes on through a long answer instead of repeating its start."""
+
+    async def test_a_long_result_is_heard_to_its_end_and_nothing_twice(self):
+        self.assertGreater(len(ANSWER), 20_000)
+        await self.start()
+        self.gw.finish(self.task("t1").target, ANSWER)
+        await self.o.poll()
+        news = self.o.event_text(self.task("t1"))
+        self.assertIn("one or two sentences", news)
+        self.assertIn("read_result with task_id t1", news)
+        texts = [news, *await rest(self.o, "read_result", {"task_id": "t1"}, "text")]
+        self.assertEqual([i for t in texts for i in causes(t)], list(range(15)))
+
+
 class BotChatTests(Base):
     """A gateway that keeps the Crew API to its owner: Bots are reached through the owner's own chats with them."""
 
@@ -923,6 +957,32 @@ class BotChatTests(Base):
         self.assertIn("Login test", (await read("billing"))["sessions"])
         self.row["bot"], self.row["title"] = "", "Login page"
         self.assertIn("several", (await read("login"))["error"])
+
+    async def test_a_session_the_app_did_not_start(self):
+        self.other["latest_reply"] = ANSWER
+        first = await self.o.execute("read_session", {"name": "login test"})
+        texts = [first["latest_reply"], *await rest(self.o, "read_session", {"name": "login test"}, "latest_reply")]
+        self.assertEqual([i for t in texts for i in causes(t)], list(range(15)))
+
+    async def test_a_newer_answer_starts_at_its_beginning(self):
+        self.other["latest_reply"] = ANSWER
+        await self.o.execute("read_session", {"name": "login test"})
+        self.other["latest_reply"] = "Forget that. " + ANSWER
+        out = await self.o.execute("read_session", {"name": "login test", "part": 2})
+        self.assertIn("Forget that.", out["latest_reply"])
+        self.assertIn("newer answer", out["note"])
+
+    async def test_more_of_a_bots_answer_after_the_stream_was_away(self):
+        await self.call()
+        await self.o.execute("send_to_task", {"task_id": "Code Reviewer", "text": "Review it"})
+        self.answer(ANSWER)
+        await self.o.poll()
+        self.row.update(last_assistant=ANSWER[:79] + "…", latest_reply="")
+        out = await self.o.execute("read_result", {"task_id": "t1", "part": 2})
+        self.assertIn("part 2 of", out["note"])
+        self.row["latest_reply"] = ANSWER
+        self.row["last_assistant"] = "Something newer that was cut by the list of sessions…"
+        self.assertIn("Only the start", (await self.o.execute("read_result", {"task_id": "t1"}))["note"])
 
 
 class DataIsNotInstructionsTests(Base):

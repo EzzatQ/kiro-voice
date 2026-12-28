@@ -21,7 +21,9 @@ from typing import Any
 
 from . import speech
 from .crew import Crew, CrewError
+from .live import only_start
 from .prompts import clean_title, fence
+from .reading import Reading
 from .slots import slot_key, state_of
 from .speech import Utterance, Utterances
 from .textclean import clean
@@ -30,9 +32,9 @@ log = logging.getLogger("kiro-voice")
 
 TTL = 120.0
 MAX_TEXT = 1000
-MAX_RESULT = 6000
-MAX_READ = 3000
-DEFAULT_READ = 1500
+MAX_RESULT = 16_000       # bytes: one part of an answer in any script
+STATUS_READ = 1500
+ONLY_START = "Only the start of this reply is available. To hear more of it, offer to ask the session itself."
 MAX_LISTED = 15
 _LANGUAGE = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}")
 _THIS = {"", "current", "this", "focused", "this session", "current session"}
@@ -51,9 +53,10 @@ TOOLS = [
     _tool("list_sessions", "Lists the owner's sessions with their state, the latest first.", background=True),
     _tool("get_status", "Tells what one session is doing now, with the start of its last reply.",
           {"session": _SESSION}, background=True),
-    _tool("read_latest", "Reads the last reply of one session.",
-          {"session": _SESSION, "max_chars": {"type": "integer", "minimum": 1, "maximum": MAX_READ,
-                                              "description": f"How much to read; {DEFAULT_READ} if left out."}},
+    _tool("read_latest", "Reads the last reply of one session, a long one part by part.",
+          {"session": _SESSION, "part": {"type": "integer", "minimum": 1,
+                                         "description": "Which part; 1, the start, if left out. Each result says how "
+                                                        "many there are."}},
           background=True),
     _tool("send_instruction", "Prepares a message that you worded for a session, on the owner's explicit wish. It does "
                               "not send: the owner must confirm it on the screen.",
@@ -152,6 +155,7 @@ class TalkTools:
         self._locked = bool(self._focus) and not allow_others
         self._utterances, self._confirm_first, self._tidy = utterances, confirm_first, tidy
         self._sleep, self._clock = sleep, clock
+        self.reading = Reading()
         self._rows: list[dict] | None = None
         self._pending: Pending | None = None
         self._jobs: set[asyncio.Task[None]] = set()
@@ -270,20 +274,18 @@ class TalkTools:
                     "note": "This call sees only the session it is attached to."}
         return {"sessions": [_summary(row) for row in _latest_first(await self._load())[:MAX_LISTED]]}
 
-    async def _describe(self, session: Any, limit: int) -> dict:
-        row = await self._crew.get_slot(await self._find(session))
-        return _summary(row) | {"last_assistant": fence(row.get("last_assistant") or "", limit)}
-
     async def _get_status(self, args: dict) -> dict:
-        return await self._describe(args.get("session"), DEFAULT_READ)
+        row = await self._crew.get_slot(await self._find(args.get("session")))
+        return _summary(row) | {"last_assistant": fence(row.get("last_assistant") or "", STATUS_READ)}
 
     async def _read_latest(self, args: dict) -> dict:
-        limit = args.get("max_chars")
-        if isinstance(limit, float) and limit.is_integer():
-            limit = int(limit)
-        if not isinstance(limit, int) or isinstance(limit, bool):
-            limit = DEFAULT_READ
-        return await self._describe(args.get("session"), min(MAX_READ, max(1, limit)))
+        key = await self._find(args.get("session"))
+        row = await self._crew.get_slot(key)
+        last, full = row.get("last_assistant") or "", row.get("latest_reply") or ""
+        text, note = self.reading.give(key, last or full, args.get("part"))
+        if last and last != full and only_start(last):       # the session list has only the start of a reply
+            text, note = fence(last, STATUS_READ), ONLY_START
+        return _summary(row) | ({"last_assistant": text} if text else {}) | ({"note": note} if note else {})
 
     async def _set_language(self, args: dict) -> dict:
         tag = args.get("bcp47")
