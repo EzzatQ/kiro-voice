@@ -547,6 +547,10 @@ await tasks(KEY, { ...KEY, id: 'k2', target: 'dashboard:m-k2', title: 'Second mo
 await button(pop, 'Open to approve').click()
 check(/\/chat\?sid=dashboard%3Am-k2$/.test(await page.evaluate(() => window.__went.at(-1))), 'it opens the session that waits')
 
+// The purple of the logo, whatever the accent of the dashboard is
+await page.addStyleTag({ content: ':root{--accent:#00ff00!important;--accent-fg:#ff0000!important;--accent-subtle:#00ff0033!important;--accent-hover:#00ff00!important}' })
+check(await pop.locator('.kv-b.main').evaluate((e) => getComputedStyle(e).backgroundColor + getComputedStyle(e).color) === 'rgb(130, 56, 247)rgb(255, 255, 255)', 'the button of a pop-up is the logo\'s purple')
+
 // Every corner: the pop-up turns to the side that has room
 for (const [x, y] of [[8, 8], [width - 66, 8], [8, height - 66], [Math.round(width / 2), Math.round(height / 2) - 29]]) {
   await dragTo(x, y)

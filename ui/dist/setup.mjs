@@ -1,13 +1,13 @@
 // The first run: who runs the voice, who pays, a sound check, and the first call. Each finished step becomes one line.
 import React, { useId, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.3'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.3'
-import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261228.3'
-import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261228.3'
-import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261228.3'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.3'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.3'
-import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261228.3'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.4'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.4'
+import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261228.4'
+import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261228.4'
+import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261228.4'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.4'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.4'
+import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261228.4'
 
 const h = React.createElement
 const COST = { nova: 'Uses your AWS account.', gemini: 'Uses a Google API key.', grok: 'Uses an xAI API key.', openai: 'Uses an OpenAI API key. Not tried live yet.' }
@@ -68,7 +68,7 @@ export const CSS = `
 .kv-step{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 12px;padding:16px 0}
 .kv-step+.kv-step{border-top:1px solid var(--border,#8886)}
 .kv-step>i{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--bg-hover,rgba(128,128,128,.2));color:var(--text-strong,inherit);font-size:13px;font-weight:600;font-style:normal}
-.kv-step.ok>i{background:var(--accent-subtle,transparent);color:var(--accent,inherit)}
+.kv-step.ok>i{background:var(--accent-subtle,transparent);color:var(--accent-ink,inherit)}
 .kv-step>i .kv-ic{width:15px;height:15px;stroke-width:2.4}
 .kv-step h3{font-size:15px;line-height:26px;font-weight:600;color:var(--text-strong,inherit)}
 .kv-step-in{grid-column:2/-1;display:grid;gap:12px;justify-items:start;margin-top:4px}
@@ -77,7 +77,7 @@ export const CSS = `
 .kv-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;width:100%}
 .kv .kv-option{display:grid;gap:2px;padding:12px 14px;border:0;border-radius:12px;background:none;box-shadow:inset 0 0 0 1px var(--muted,#888);text-align:left}
 .kv .kv-option:hover{background:var(--bg-hover,rgba(128,128,128,.2))}
-.kv .kv-option[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent,#4a7dff)}
+.kv .kv-option[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent-ink,#8238f7)}
 .kv-ready{display:grid;gap:20px;margin-top:12px}
 .kv .kv-says{display:grid;gap:18px;margin-top:16px}
 .kv-says p{font-size:18px;line-height:26px;color:var(--text-strong,inherit)}

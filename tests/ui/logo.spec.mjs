@@ -1,5 +1,6 @@
 // The top of the call is the logo: a body and two darker waves, in the logo's own purple.
 import { expect, everyLook, test } from './lib/base.mjs'
+import { CALL } from './lib/call-data.mjs'
 
 const band = (page) => page.locator('.kv-band').first()
 const colour = (page, part, name) => band(page).locator(part).evaluate((e, name) => getComputedStyle(e)[name], name)
@@ -24,6 +25,24 @@ everyLook((theme, size, look) => {
     for (const state of ['speaking', 'grey', 'warn', '']) {
       await band(page).evaluate((e, state) => { e.className = 'kv-band ' + state }, state)
       expect(await page.evaluate((state) => window.__see.unreadable(state, false, '.kv-band'), state)).toEqual([])
+    }
+  })
+  test(`no colour comes from the accent of the dashboard, ${look}`, async ({ page, open }) => {
+    for (const options of [{ keys: 'saved' }, { keys: 'none' }, { tab: 'settings', keys: 'saved' }]) {
+      await open({ theme, ...options }, { size, call: CALL })
+      await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
+      const [before, after] = await page.evaluate(() => {
+        const colours = () => [...document.querySelectorAll('.kv, .kv *')].filter((e) => !e.closest('style')).map((e) => {
+          const s = getComputedStyle(e)
+          return [e.tagName, s.color, s.backgroundColor, s.borderColor, s.outlineColor, s.fill, s.stroke, s.boxShadow, s.accentColor].join(' ')
+        })
+        const first = colours()
+        const other = document.createElement('style')
+        other.textContent = ':root,[data-theme]{--accent:#ff0000!important;--accent-fg:#00ff00!important;--accent-hover:#ff0000!important;--accent-subtle:#ff000033!important;--ok:#ff0000!important;--ring:#ff0000!important}'
+        document.head.append(other)
+        return [first, colours()]
+      })
+      expect(after).toEqual(before)
     }
   })
 })
