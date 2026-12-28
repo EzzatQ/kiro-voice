@@ -44,6 +44,7 @@ test('the measures see planted faults', async ({ page, open }) => {
     box.innerHTML = `<style>#p{background:#fff;color:#000}#p-hover:hover{color:#ddd}#p button{outline:0!important}#p #p-weak{outline:2px solid #eee!important}</style><div id="p">
       <p id="p-faint" style="color:#999">faint</p><p style="opacity:.4" id="p-dim"><span>dim</span></p>
       <div style="position:relative;height:30px"><svg style="position:absolute;inset:0;width:100%;height:100%"><rect width="100%" height="100%" fill="#222"/></svg><span id="p-over" style="position:relative">over a drawing</span></div>
+      <div style="position:relative;height:40px"><svg style="position:absolute;inset:0;width:100%;height:100%"><linearGradient id="p-fill" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><path d="M0 0H900V40H0z" fill="url(#p-fill)"/></svg><span id="p-low" style="position:absolute;bottom:0">low on a gradient</span></div>
       <button id="p-hover">hover</button><button id="p-skip" tabindex="-1">skip</button><button id="p-weak">weak</button>
       <div id="p-wide" style="width:3000px">wide</div><div id="p-stuck" style="height:20px;overflow-y:auto"><button disabled>x</button><div style="height:90px">long</div></div></div>`
     document.querySelector('.kv').append(box)
@@ -52,11 +53,12 @@ test('the measures see planted faults', async ({ page, open }) => {
     const s = window.__see
     const of = (id) => s.contrastOf(document.getElementById(id)).ratio
     const ring = (id) => { const el = document.getElementById(id); s.rest(); el.focus(); return s.focused().wrong }
-    return { faint: of('p-faint'), dim: s.contrastOf(document.querySelector('#p-dim span')).ratio, over: of('p-over'), none: ring('p-hover'), weak: ring('p-weak'), sideways: s.sideways().join(), stuck: s.stuck().join(), lines: s.unreadable('at rest', false, '#p').join() }
+    return { faint: of('p-faint'), dim: s.contrastOf(document.querySelector('#p-dim span')).ratio, over: of('p-over'), low: of('p-low'), none: ring('p-hover'), weak: ring('p-weak'), sideways: s.sideways().join(), stuck: s.stuck().join(), lines: s.unreadable('at rest', false, '#p').join() }
   })
   expect(see.faint).toBeCloseTo(2.85, 1)
   expect(see.dim).toBeLessThan(3)
   expect(see.over).toBeLessThan(1.5)
+  expect(see.low).toBeLessThan(3)
   expect(see.none).toBe('no focus ring')
   expect(see.weak).toMatch(/^focus ring 1\.\d+:1$/)
   expect(see.sideways).toContain('crosses the edge')

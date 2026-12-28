@@ -1,13 +1,13 @@
 // The tab beside a session. It never starts a call by itself.
 import React, { useEffect } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
-import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.1'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as PARTS, showFocused } from './parts.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as CALL } from './call.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.1'
-import { CSS as PANEL, VoiceControls } from './session-panel.mjs?v=0.1.0+dev.20261228.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
+import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.2'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.2'
+import { CSS as PARTS, showFocused } from './parts.mjs?v=0.1.0+dev.20261228.2'
+import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.2'
+import { CSS as CALL } from './call.mjs?v=0.1.0+dev.20261228.2'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.2'
+import { CSS as PANEL, VoiceControls } from './session-panel.mjs?v=0.1.0+dev.20261228.2'
 
 const h = React.createElement
 const STYLE = PARTS + BOARD + CALL + TROUBLE + PANEL + `

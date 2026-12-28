@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.2'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -78,34 +78,45 @@ export function Timer({ since }) {
   return h('span', { className: 'kv-time', role: 'timer', 'aria-label': 'Length of this call' }, clock(now - since))
 }
 
-// -- the ghost ----------------------------------------------------------------------------------------------------
-// The band is the ghost: its hem hangs over what comes below and is the sound wave. Levels are read once a frame and
-// drawn straight into the paths, so sound never causes a React render.
+// -- the logo -----------------------------------------------------------------------------------------------------
+// The band is the logo at full width: its eyes, and waves that are the sound. The lowest edge hangs over what comes
+// below. Levels are read once a frame and drawn straight into the paths, so sound never causes a React render.
 const SHUT = new Set(['idle', 'connecting', 'reconnecting', 'paused'])
-const TONE = { idle: 'grey', connecting: 'grey', reconnecting: 'grey', paused: 'grey', noanswer: 'warn' }
+const TONE = { connecting: 'grey', reconnecting: 'grey', paused: 'grey', noanswer: 'warn' }
 const loud = (name) => (name === 'speaking' ? store.levels.out : name === 'hearing' || name === 'listening' ? store.levels.in : 0)
 const REST = { thinking: 0.12, checking: 0.12, connecting: 0.1, reconnecting: 0.1, listening: 0.05, noanswer: 0.05, speaking: 0.15, hearing: 0.1 }
 
-export function hemPath(W, H, level, t, mini) {
-  const amp = (mini ? 2.5 : 4) + (mini ? 5 : 11) * level
-  const y0 = H - (mini ? -1 : 2)
-  const waves = Math.max(3, Math.round(W / (mini ? 44 : 64)))
-  let d = ''
-  for (let i = 0; i <= 90; i++) {
-    const u = i / 90
-    const y = y0 + amp * Math.sin(u * Math.PI * 2 * waves + t) * (0.65 + 0.35 * Math.sin(u * 5 + t * 0.4))
-    d += `${i ? 'L' : 'M'}${(W * (1 - u)).toFixed(1)} ${y.toFixed(1)}`
-  }
-  return d
+// One wavy edge across the band, as heights from left to right. `long`: how wide a wave is, in pixels.
+const STEPS = 90
+function edge(W, y0, amp, long, t) {
+  const waves = Math.max(2, Math.round(W / long))
+  return Array.from({ length: STEPS + 1 }, (_, i) => {
+    const u = i / STEPS
+    return y0 + amp * Math.sin(u * Math.PI * 2 * waves - t) * (0.65 + 0.35 * Math.sin(u * 5 - t * 0.4))
+  })
 }
+const across = (W, ys) => ys.map((y, i) => `${(W * i / STEPS).toFixed(1)} ${y.toFixed(1)}`)
+// The body, and the two darker waves in it. All end at the same lowest edge.
+export function bandPaths(W, H, level, t, mini) {
+  const amp = (mini ? 2.5 : 4) + (mini ? 5 : 11) * level
+  const hem = edge(W, H - (mini ? -1 : 2), amp, mini ? 44 : 64, t)
+  const under = across(W, hem).reverse().join('L')
+  const wave = (up, long, at) => `M${across(W, edge(W, H - up, amp * 0.8 + (mini ? 0.5 : 2), long, at).map((y, i) => Math.min(y, hem[i]))).join('L')}L${under}Z`
+  return [`M0 0H${W}L${under}Z`, wave(mini ? 9 : 25, mini ? 90 : 150, t * 0.7 + 2), wave(mini ? 4 : 12, mini ? 70 : 115, t * 0.85)]
+}
+
+let fills = 0 // a gradient is found by its id, and one page shows several
+const useFill = () => useState(() => `kv-fill-${++fills}`)[0]
+const Fill = ({ id }) => h('defs', null, h('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, h('stop', { className: 'from', offset: 0 }), h('stop', { className: 'to', offset: 0.8 })))
 
 export function Band({ name, tone = TONE[name] || '', mini = false, className = '', children, ...rest }) {
   const box = useRef(null)
+  const fill = useFill()
   const shut = SHUT.has(name)
   useBeforePaint(() => {
     const el = box.current
     if (!el || !el.clientWidth) return undefined
-    const [body, hem, face] = ['.body', '.hem', '.face'].map((s) => el.querySelector(s))
+    const [body, back, front, face] = ['.body', '.back', '.front', '.face'].map((s) => el.querySelector(s))
     let W = 0
     let level = 0
     let t = 0
@@ -122,9 +133,8 @@ export function Band({ name, tone = TONE[name] || '', mini = false, className = 
       face.setAttribute('d', [x, x + gap].map((cx) => (shut ? `M${cx - rx} ${y}q${rx} ${rx} ${rx * 2} 0` : round(cx, blink))).join(''))
     }
     const draw = () => {
-      const d = hemPath(W, el.clientHeight, level, t, mini)
-      body.setAttribute('d', d + `L0 0H${W}Z`)
-      hem.setAttribute('d', d)
+      const paths = bandPaths(W, el.clientHeight, level, t, mini)
+      for (const [i, path] of [body, back, front].entries()) path.setAttribute('d', paths[i])
       eyes()
     }
     const fit = () => { W = el.clientWidth; if (W) draw() }
@@ -147,14 +157,20 @@ export function Band({ name, tone = TONE[name] || '', mini = false, className = 
     return () => { cancelAnimationFrame(frame); seen.disconnect() }
   }, [name, mini, shut])
   return h('div', { ref: box, className: `kv-band ${name} ${tone} ${mini ? 'mini' : ''} ${className}`, ...rest },
-    h('svg', { className: 'kv-wave', 'aria-hidden': 'true' }, h('path', { className: 'body' }), h('path', { className: 'hem' }), h('path', { className: 'face' + (shut ? ' shut' : '') })),
+    h('svg', { className: 'kv-wave', 'aria-hidden': 'true' }, h(Fill, { id: fill }), h('path', { className: 'body', fill: `url(#${fill})` }), h('path', { className: 'back' }), h('path', { className: 'front' }),
+      h('path', { className: 'face' + (shut ? ' shut' : '') })),
     h('div', { className: 'kv-band-in' }, children))
 }
 
-// The whole ghost, standing still: beside a card, or asleep before the first call.
-const BODY = 'M40 154V90a60 60 0 0 1 120 0V154q-10 14-20 0t-20 0-20 0-20 0-20 0-20 0z'
-export const Ghost = ({ asleep = false, className = '' }) => h('svg', { className: 'kv-ghost ' + className, viewBox: '30 24 140 146', 'aria-hidden': 'true' }, h('path', { className: 'body', d: BODY }),
-  h('path', asleep ? { className: 'lids', d: 'M72 98q8 7 16 0M112 98q8 7 16 0' } : { className: 'eyes', d: 'M72 94a8 12 0 1 0 16 0a8 12 0 1 0-16 0zM112 94a8 12 0 1 0 16 0a8 12 0 1 0-16 0z' }))
+// The logo in a circle, standing still: beside a card, or asleep before the first call. The shapes are those of assets/icon.svg.
+export function Ghost({ asleep = false, className = '' }) {
+  const fill = useFill()
+  return h('svg', { className: `kv-ghost ${asleep ? 'asleep' : ''} ${className}`, viewBox: '0 0 512 512', 'aria-hidden': 'true' }, h(Fill, { id: fill }),
+    h('path', { className: 'body', fill: `url(#${fill})`, d: 'M0 0H512V512H0z' }),
+    h('path', { className: 'back', d: 'M-106 350C-59 350 -25 398 22 398S103 350 150 350S231 398 278 398S359 350 406 350S487 398 534 398V512H-106z' }),
+    h('path', { className: 'front', d: 'M-84 456C-37 456 -3 414 44 414S125 456 172 456S253 414 300 414S381 456 428 456S509 414 556 414V512H-84z' }),
+    h('path', asleep ? { className: 'lids', d: 'M123 212q47 44 94 0M295 212q47 44 94 0' } : { className: 'eyes', d: 'M123 212a47 75 0 1 0 94 0a47 75 0 1 0-94 0zM295 212a47 75 0 1 0 94 0a47 75 0 1 0-94 0z' }))
+}
 
 // The band of a call: what it does, how long it runs, who is on the line and whether the microphone is open.
 export function CallBand({ v, who, label, sub, tone }) {
@@ -302,23 +318,26 @@ export const CSS = `
 .kv-band{position:relative;z-index:1;flex:none;height:128px;color:var(--text-strong,inherit)}
 .kv-pane>.kv-band .kv-wave{border-radius:15px 15px 0 0;clip-path:inset(0 0 -20px 0 round 15px 15px 0 0)}
 .kv-wave{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
-.kv-band .body{fill:var(--accent-subtle,#4a7dff33);transition:fill .2s}
-.kv-band .hem{fill:none;stroke:var(--accent,#4a7dff);stroke-width:2.5;stroke-linecap:round}
-.kv-band .face{fill:var(--accent,#4a7dff)}
-.kv-band .face.shut{fill:none;stroke:var(--muted,#888);stroke-width:3.5;stroke-linecap:round}
-.kv-band.speaking{color:var(--accent-fg,#fff)}
-.kv-band.speaking .body{fill:var(--accent,#4a7dff)}
-.kv-band.speaking .hem{stroke:none}
-.kv-band.speaking .face{fill:var(--accent-fg,#fff)}
-.kv-band.grey .body{fill:var(--bg-hover,#8883)}
-.kv-band.grey .hem{stroke:var(--muted,#888)}
-.kv-band.warn .body{fill:var(--warn-subtle,#cc33)}
-.kv-band.warn .hem{stroke:var(--warn,#a80)}
-.kv-band.warn .face{fill:var(--warn,#a80)}
-.kv-band.warn .face.shut{fill:none;stroke:var(--warn,#a80)}
+/* The purples of the logo, whatever the accent of the dashboard is. While it speaks, the band is the logo itself;
+   its top is a little darker than in the icon, for the white words on it. Quiet, it is a tint of the same colours. */
+.kv-band,.kv-ghost{--from:#a360ff;--to:#8238f7;--back:#6322cb;--front:#3c1186;--eyes:#fff}
+.kv-band{--page:var(--card,Canvas);--ink:#8238f7;--from:color-mix(in srgb,var(--ink) 20%,var(--page));--to:color-mix(in srgb,var(--ink) 30%,var(--page));--back:color-mix(in srgb,var(--ink) 48%,var(--page));--front:color-mix(in srgb,var(--ink) 72%,var(--page));--eyes:color-mix(in srgb,var(--ink) 45%,var(--text-strong,CanvasText))}
+.kv-band.speaking{--from:#8e48ff;--to:#7a30f0;--back:#6322cb;--front:#3c1186;--eyes:#fff;color:#fff}
+.kv-band.grey{--ink:var(--muted,#888)}
+.kv-band.warn{--ink:var(--warn,#a80)}
+.kv-ghost.asleep{--from:#8d7aa8;--to:#77639a;--back:#5d4a80;--front:#3f3060}
+:is(.kv-band,.kv-ghost) .from{stop-color:var(--from)}
+:is(.kv-band,.kv-ghost) .to{stop-color:var(--to)}
+:is(.kv-band,.kv-ghost) .back{fill:var(--back)}
+:is(.kv-band,.kv-ghost) .front{fill:var(--front)}
+.kv-band .face,.kv-ghost .eyes{fill:var(--eyes)}
+.kv-band .face.shut,.kv-ghost .lids{fill:none;stroke:var(--eyes);stroke-linecap:round}
+.kv-band .face.shut{stroke-width:3.5}
+.kv-ghost .lids{stroke-width:26}
+.kv-ghost{border-radius:50%}
 .kv-band-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:22px 20px 0 92px}
 .kv .kv-state{font-size:26px;line-height:32px;font-weight:600;text-wrap:balance}
-.kv h2.kv-state{font-size:22px;line-height:28px}
+.kv h2.kv-state{color:inherit;font-size:22px;line-height:28px}
 .kv .kv-state.small{font-size:18px;line-height:23px}
 .kv-sub{min-width:0;font-size:13px;line-height:18px;color:inherit;overflow-wrap:anywhere}
 .kv-time{font-size:15px;line-height:32px;font-variant-numeric:tabular-nums}
@@ -329,10 +348,6 @@ export const CSS = `
 .kv-who .kv-ic,.kv-mic .kv-ic{width:16px;height:16px}
 .kv-mic{display:inline-flex;align-items:center;justify-self:end;align-self:start;gap:4px;margin-top:2px;padding:2px 0;font-size:13px;line-height:18px;white-space:nowrap}
 .kv-mic.off{padding:2px 8px;border-radius:999px;background:var(--text-strong,CanvasText);color:var(--card,Canvas);font-weight:600}
-.kv-ghost .body{fill:var(--accent,#4a7dff)}
-.kv-ghost .eyes{fill:var(--card,Canvas)}
-.kv-ghost .lids{fill:none;stroke:var(--card,Canvas);stroke-width:4;stroke-linecap:round}
-.kv-ghost.asleep .body{fill:color-mix(in srgb,var(--muted,#888) 70%,var(--card,Canvas))}
 
 .kv-log-box{position:relative;flex:1 1 0;min-height:90px;display:flex}
 .kv-log{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:28px 20px 12px;scrollbar-width:thin}

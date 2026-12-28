@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261228.1'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.1'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261228.2'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.2'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.2'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -307,7 +307,7 @@ export const CSS = `
 .kv-type .kv-field{flex:1;min-width:0;max-width:420px}
 @container kvl (min-width:660px){.kv-it-b.two{grid-template-columns:minmax(0,1fr) minmax(280px,46%);gap:12px 28px;align-items:start}}
 .kv-asks-now{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--text-strong,inherit)}
-.kv-asks-now .kv-ghost{width:14px;height:16px}
+.kv-asks-now .kv-ghost{width:16px;height:16px}
 .kv-err{color:var(--danger-text,color-mix(in srgb,var(--danger,#c33) 55%,var(--text,#000)));font-size:13px;overflow-wrap:anywhere}
 .kv .kv-more{display:block;width:100%;padding:8px;border:0;border-top:1px solid var(--border,#8886);background:var(--card,transparent);font-size:12px;line-height:16px}
 .kv .kv-more:hover{background:var(--bg-hover,rgba(128,128,128,.2))}

@@ -1,10 +1,10 @@
 // Talking to one session: the panel beside it, and the card that asks before anything is sent.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.1'
-import { Band, CallBand, Ghost, Icon, Keys, Transcript, errText, inCall, nameOf, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.1'
-import { startOptions } from './call.mjs?v=0.1.0+dev.20261228.1'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.2'
+import { Band, CallBand, Ghost, Icon, Keys, Transcript, errText, inCall, nameOf, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.2'
+import { startOptions } from './call.mjs?v=0.1.0+dev.20261228.2'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.2'
 
 const h = React.createElement
 export const PAGE = '/apps/kiro-voice'
@@ -132,6 +132,6 @@ export const CSS = `
 .kv .kv-confirm-warn{padding:8px 12px;border:1px solid var(--warn,#a80);border-radius:8px;background:var(--warn-subtle,transparent);font-size:13px;line-height:18px}
 .kv-panel{flex:1}
 .kv .kv-panel-say{display:grid;gap:12px;justify-items:start;padding:24px 20px;overflow-wrap:anywhere}
-.kv-panel-say .kv-ghost{width:64px;height:67px}
+.kv-panel-say .kv-ghost{width:64px;height:64px}
 .kv-panel-hint{text-align:center}
 `

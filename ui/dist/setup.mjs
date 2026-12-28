@@ -1,13 +1,13 @@
 // The first run: who runs the voice, who pays, a sound check, and the first call. Each finished step becomes one line.
 import React, { useId, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.1'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.1'
-import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261228.1'
-import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261228.1'
-import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261228.1'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.1'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.1'
-import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261228.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.2'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.2'
+import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261228.2'
+import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261228.2'
+import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261228.2'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.2'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.2'
+import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261228.2'
 
 const h = React.createElement
 const COST = { nova: 'Uses your AWS account.', gemini: 'Uses a Google API key.', grok: 'Uses an xAI API key.', openai: 'Uses an OpenAI API key. Not tried live yet.' }
@@ -62,7 +62,7 @@ export const CSS = `
 .kv-setup{flex:1;min-height:0;overflow-y:auto;padding:0 24px 24px}
 .kv-setup-in{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;align-items:start;max-width:1060px;margin:0 auto}
 @container kv (min-width:900px){.kv-setup-in{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:64px;padding-top:24px}}
-.kv-setup .kv-ghost{display:block;width:88px;height:92px;margin-bottom:12px}
+.kv-setup .kv-ghost{display:block;width:88px;height:88px;margin-bottom:12px}
 .kv .kv-setup-h{font-size:28px;line-height:34px;letter-spacing:-.01em}
 .kv .kv-steps{margin-top:20px}
 .kv-step{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 12px;padding:16px 0}
