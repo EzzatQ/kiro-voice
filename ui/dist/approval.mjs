@@ -1,10 +1,10 @@
 // What waits for the owner's approval, at the foot of the conversation: what is asked in full, where it comes from, and the owner's own answer.
 // Nothing but a press of these buttons answers one. The text of a request is untrusted: it is only ever rendered as React text, and all of it.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.42'
-import { shown, parts } from './request.mjs?v=0.1.0+dev.20261229.42'
-import { Chevron, Icon, useSteady } from './parts.mjs?v=0.1.0+dev.20261229.42'
-import { ago, since } from './board.mjs?v=0.1.0+dev.20261229.42'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.43'
+import { shown, parts } from './request.mjs?v=0.1.0+dev.20261229.43'
+import { Chevron, Icon, useSteady } from './parts.mjs?v=0.1.0+dev.20261229.43'
+import { ago, since } from './board.mjs?v=0.1.0+dev.20261229.43'
 
 const h = React.createElement
 const DONE_MS = 6000
@@ -35,8 +35,8 @@ function Body({ item, busy, err, onAnswer, navigate, onDismiss }) {
       can && h('button', { type: 'button', className: 'kv-b main', disabled: !steady || busy, 'aria-label': `Allow once: ${item.title}`, onClick: press(true) }, h(Icon, { name: 'check' }), 'Allow once'),
       can && h('button', { type: 'button', className: 'kv-b', disabled: !steady || busy, 'aria-label': `Reject: ${item.title}`, onClick: press(false) }, 'Reject'),
       item.open && navigate && h('button', { type: 'button', className: 'kv-b' + (can ? ' text' : ' main'), 'aria-label': `${can ? 'Open' : 'Open to approve'}: ${item.title}`, onClick: () => navigate(item.open) }, can ? 'Open' : 'Open to approve'),
-      h('button', { type: 'button', className: 'kv-b text', 'aria-label': `Dismiss ${item.title}`, onClick: onDismiss }, 'Dismiss'),
-      busy && h('small', { role: 'status' }, 'Sending')))
+      busy && h('small', { role: 'status' }, 'Sending'),
+      h('button', { type: 'button', className: 'kv-it-x', 'aria-label': `Dismiss ${item.title}`, title: 'Dismiss', onClick: onDismiss }, h(Icon, { name: 'cross' }))))
 }
 
 // `open`: the id of the one shown in full.
@@ -108,6 +108,7 @@ export const CSS = `
 .asks.low>.kv-pane>.kv-topic{display:none}
 .low .kv-appr-body{gap:6px;padding-bottom:8px}
 @media (max-height:760px){.kv-appr-note,.asks.phone>.kv-pane>.kv-topic{display:none}}
+.kv .kv-appr .kv-acts>.kv-it-x{margin-left:auto}
 .phone .kv-appr .kv-acts{gap:4px}
-.kv .phone .kv-appr .kv-acts .kv-b{padding-left:9px;padding-right:9px;font-size:13px}
+.kv .phone .kv-appr .kv-acts .kv-b{padding-left:10px;padding-right:10px}
 `
