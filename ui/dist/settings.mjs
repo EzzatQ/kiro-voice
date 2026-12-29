@@ -99,7 +99,10 @@ function LineVoices({ api, c, id, saver }) {
   const row = (x, i) => h(Select, { key: x.key, id: id(`line-voice-${i}`), label: x.name, value: chosen[x.key] || '',
     options: [['', x.voice ? `Automatic: ${named(x.voice)}` : 'Automatic'], ...voices.map((v) => [v.id, v.label])], onChange: (voice) => set(x.key, voice) })
   const rest = who.sessions.filter((x) => !has(x))
-  return h('div', { className: 'kv-linevoices' }, [...who.bots, ...who.sessions.filter(has), ...gone].map(row),
+  const few = p === 'nova' && new Set([c.language, ...(c.transcriptionLanguages || [])].map((x) => (x || '').split('-')[0])).size > 1
+  return h('div', { className: 'kv-linevoices' },
+    few && h('p', { className: 'kv-help' }, 'Amazon has only two voices that speak every language, Tiffany and Matthew. With more than one language, automatic voices repeat. You can still choose another one for each.'),
+    [...who.bots, ...who.sessions.filter(has), ...gone].map(row),
     !who.bots.length && !who.sessions.length && h('p', { className: 'kv-help' }, 'There are no Bots or sessions yet.'),
     rest.length > 0 && h(Select, { id: id('line-voice-add'), label: 'Another session', help: 'Choose one to give it a voice of your choice.', value: '', options: [['', 'Choose a session'], ...rest.map((x) => [x.key, x.name])], onChange: (key) => key && setAdded([...added, key]) }))
 }

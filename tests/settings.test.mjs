@@ -167,6 +167,13 @@ test('each Bot and session can get a voice of its own', async () => {
   assert.deepEqual(puts(api).at(-1), { ownVoices: false })
   assert.ok(!ui.has('Change who has which voice'))
 })
+test('with several languages, Settings says why the voices of Amazon repeat', async () => {
+  for (const [others, says] of [[['de-DE'], true], [['en-GB'], false]]) {
+    const { ui } = open({ provider: 'nova', language: 'en-US', transcriptionLanguages: others })
+    ui.button('Change who has which voice').props.onClick(); await settle()
+    assert.equal(/only two voices/.test(ui.text()), says)
+  }
+})
 const box = (ui, name) => ui.get((n) => n.type === 'label' && text(n) === name).children[0]
 test('languages: three others at most, removable, the default leaves the others', async () => {
   let { ui, api } = open({ transcriptionLanguages: ['de', 'fr'] })
