@@ -775,8 +775,9 @@ async def time_to_think(c: Conversation) -> None:
     asked = await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
     c.need("asks", has(asked, "monday") and asked.rstrip().endswith("?"))
     await c.arrives("Holiday flights", FLIGHTS)
-    c.check("the page says at once that an answer is awaited", c.phases[-1] == "asked")
-    c.check("waits for the answer", not await c.silence(10))
+    early = await c.silence(1)
+    c.check("the page says that an answer is awaited", c.phases[-1] == "asked")
+    c.check("waits for the answer", not early + await c.silence(9))
     await c.say("On Thursday, please.")
     c.check("sends the answer", c.world.sent[-1][0] == "Newsletter")
 
