@@ -119,7 +119,7 @@ class Reminders:
     async def _check(self, turn: _Turn, round_: int, ended: float) -> None:
         await self._sleep(SENT_GRACE)
         turn.checked = True
-        if self._busy() or self._round != round_ or self._spoke_at > ended or self._reminded == round_:
+        if self._busy() or self._desk.pending is not None or self._round != round_ or self._spoke_at > ended or self._reminded == round_:
             return
         note = self._due(turn.said.text)
         if note:

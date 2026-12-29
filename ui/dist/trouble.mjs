@@ -1,6 +1,6 @@
 // When something goes wrong or a call ends by itself: what happened, in words the owner can use, and what to do next.
 import React, { useState } from 'react'
-import * as store from './store.mjs?v=0.2.0-20261229.1'
+import * as store from './store.mjs?v=0.2.0+dev.20261229.4'
 
 const h = React.createElement
 const KEEP = 'Your tasks keep running.'
@@ -23,6 +23,7 @@ const CASES = {
   dropped: () => ['The call dropped', KEEP, ['again'], '', 'Call again'],
   moved: () => ['The call moved to another window', 'It runs in the window you opened last.', ['again'], '', 'Bring it here'],
   idle: (c) => [`The call ended: ${c.idleMinutes || 'a few'} quiet minutes`, KEEP, ['again'], '', 'Continue call'],
+  reload: () => ['Your settings changed', '"Answer only my voice" was turned on somewhere else. Try again, or reload this page.', ['again']],
   connect: () => ['The call did not start', 'Try again. If it keeps failing, check for problems in Settings.', ['again', 'check'], 'warn'],
 }
 const ENDED = { idle: 'idle', daily_cap: 'daily_cap', provider_closed: 'dropped' }

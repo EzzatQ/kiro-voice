@@ -37,6 +37,7 @@ from .privacy import Scrubber, outbound, saved_secrets
 from .settings import APP_NAME, Settings, SettingsError
 from .slots import slot_key
 from .trace import Recorder
+from .voiceprint import VoicePrints
 
 log = logging.getLogger("kiro-voice")
 
@@ -504,7 +505,7 @@ def _ready(settings: Any, provider: str) -> bool:
 def _view(settings: Any) -> dict[str, Any]:
     config = settings.get_config()
     return {"ready": _ready(settings, config["provider"]), "config": config, "keys": settings.public_view(),
-            "minutesToday": round(settings.minutes_today(), 2)}
+            "minutesToday": round(settings.minutes_today(), 2), "voice": VoicePrints(settings.root).when()}
 
 
 @route("GET", "/api/settings", Check.OWNER)
@@ -516,6 +517,8 @@ async def get_settings(request: web.Request) -> dict[str, Any]:
 async def put_settings(request: web.Request) -> dict[str, Any]:
     s = request.app[SERVICES]
     settings = s.settings
+    if _object(request).get("onlyMyVoice") is True and not VoicePrints(settings.root).when():
+        raise Refused(400, "no_voice", "Teach it your voice first")
     try:
         settings.update_config(_object(request))
     except SettingsError as exc:
@@ -523,6 +526,32 @@ async def put_settings(request: web.Request) -> dict[str, Any]:
     s.recorder.settings_changed()
     if "debugDays" in _object(request):
         await asyncio.to_thread(s.recorder.expire)
+    return _view(settings)
+
+
+# The owner's voice, for "Answer only my voice"
+
+@route("GET", "/api/voice", Check.OWNER)
+async def get_voice(request: web.Request) -> dict[str, Any]:
+    return {"voices": VoicePrints(request.app[SERVICES].settings.root).all()}
+
+
+@route("PUT", "/api/voice", Check.OWNER)
+async def put_voice(request: web.Request) -> dict[str, Any]:
+    settings, data = request.app[SERVICES].settings, _object(request)
+    try:
+        VoicePrints(settings.root).save(data.get("kind"), data.get("model"), data.get("print"))
+    except ValueError as exc:
+        raise Refused(400, "invalid_voice", str(exc)) from None
+    settings.update_config({"onlyMyVoice": True})       # whoever teaches it wants it on
+    return _view(settings)
+
+
+@route("DELETE", "/api/voice", Check.OWNER)
+async def delete_voice(request: web.Request) -> dict[str, Any]:
+    settings = request.app[SERVICES].settings
+    settings.update_config({"onlyMyVoice": False})
+    VoicePrints(settings.root).forget()
     return _view(settings)
 
 

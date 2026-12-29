@@ -73,6 +73,10 @@ class Floor:
         if active:
             self.touch()
 
+    def somebody_speaks(self) -> None:
+        """Perhaps the owner: with the voice filter it takes a moment to know. Nothing may start meanwhile, but it is no sign of life yet."""
+        self._spoke_at = self._clock()
+
     def frame(self, speech: bool) -> bool:
         """Does the owner talk over the voice, as far as the sound tells? A cough or a click is shorter."""
         self.din = self.din and self.quiet_for < 1

@@ -226,10 +226,10 @@ class BrowserFiles(unittest.TestCase):
 
     def test_imports(self):
         for name, source in self.sources.items():
-            if name.endswith((".mjs", ".js")):
+            if name.endswith((".mjs", ".js")) and not name.startswith("dist/voice/"):     # that folder is not ours, see its LICENSES.txt
                 for m in IMPORT.finditer(source):
                     with self.subTest(file=name, module=m[2]):
-                        self.assertTrue(m[2] in SHARED_MODULES or SIBLING.fullmatch(m[2]))
+                        self.assertTrue(m[2] in (*SHARED_MODULES, "./voice/ort.mjs") or SIBLING.fullmatch(m[2]))
 
     def test_no_provider_addresses_or_keys(self):
         for name, source in self.sources.items():

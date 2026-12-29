@@ -1,28 +1,30 @@
 // The one call of the page. It lives here and not in a view, because it goes on while the person looks elsewhere.
-import { Line } from './line.mjs?v=0.2.0-20261229.1'
-import { heardAloud } from './gate.mjs?v=0.2.0-20261229.1'
-import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
-import { declareAudio } from './call-audio.mjs?v=0.2.0-20261229.1'
-import { chime } from './chimes.mjs?v=0.2.0-20261229.1'
-import { keepAwake, onPhone } from './awake.mjs?v=0.2.0-20261229.1'
-import { clientLog } from './report.mjs?v=0.2.0-20261229.1'
-import { BUILD } from './build.mjs?v=0.2.0-20261229.1'
-import { Comeback } from './comeback.mjs?v=0.2.0-20261229.1'
-import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.2.0-20261229.1'
-import { config, isReady, loadSettings } from './settings-store.mjs?v=0.2.0-20261229.1'
-import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.2.0-20261229.1'
-import { watchPage } from './place.mjs?v=0.2.0-20261229.1'
+import { Line } from './line.mjs?v=0.2.0+dev.20261229.4'
+import { heardAloud } from './gate.mjs?v=0.2.0+dev.20261229.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
+import { declareAudio } from './call-audio.mjs?v=0.2.0+dev.20261229.4'
+import { chime } from './chimes.mjs?v=0.2.0+dev.20261229.4'
+import { keepAwake, onPhone } from './awake.mjs?v=0.2.0+dev.20261229.4'
+import { clientLog } from './report.mjs?v=0.2.0+dev.20261229.4'
+import { BUILD } from './build.mjs?v=0.2.0+dev.20261229.4'
+import { Comeback } from './comeback.mjs?v=0.2.0+dev.20261229.4'
+import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.2.0+dev.20261229.4'
+import { config, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261229.4'
+import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.2.0+dev.20261229.4'
+import { VoiceFilter } from './voice-filter.mjs?v=0.2.0+dev.20261229.4'
+import { watchPage } from './place.mjs?v=0.2.0+dev.20261229.4'
 
 export { BUILD }
-export { SHORTCUTS, placeOf } from './place.mjs?v=0.2.0-20261229.1'
-export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.2.0-20261229.1'
-export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.2.0-20261229.1'
+export { SHORTCUTS, placeOf } from './place.mjs?v=0.2.0+dev.20261229.4'
+export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261229.4'
+export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.2.0+dev.20261229.4'
 
 const PAGE = '/apps/kiro-voice'
 const ANSWER_MS = 45000 // from a started line to the backend's `listening`
 const DEAF_MS = 250     // after a chime, for the room to be quiet again
 const CHOSE_MS = 8000
 const DIRECT_MS = 10000
+const MISSED_MS = 10000 // how long "That was me" stays
 
 let state = EMPTY
 let call = null // { api, options, line, output, back, unwatch, begun, sounded, to, toDone, first, firstDone, direct, wait, slow }
@@ -62,6 +64,7 @@ function holdScreen() {
 function openLine(again) {
   const c = call
   dropLine()
+  if (config().onlyMyVoice && !c.filter) c.filter = new VoiceFilter({ api: c.api, tell: (e) => { if (call === c) ofVoice(e) } })
   return new Promise((done, fail) => {
     const line = c.line = new Line({ api: c.api, onEvent: (e) => { if (call === c && c.line === line) hear(e) } })
     const over = () => { clearTimeout(c.slow); c.wait = null }
@@ -69,7 +72,7 @@ function openLine(again) {
     line.muted = state.muted || state.paused
     line.setOutput(c.output)
     const { provider, sessionKey, speakers, audio, mic } = c.options
-    line.start({ provider, sessionKey, speakers, audio, mic, again }).then(
+    line.start({ provider, sessionKey, speakers, audio, mic, again, filter: c.filter }).then(
       () => { if (c.line === line && c.wait) c.slow = setTimeout(() => { if (c.line === line && c.wait) c.wait.fail(coded('Kiro Voice did not answer in time.', 'connect')) }, ANSWER_MS) },
       (e) => { if (c.line === line && c.wait) c.wait.fail(e) }) // nothing it says is heard from here on
   })
@@ -115,12 +118,33 @@ function hear(e) {
   if (e.t === 'error') refreshChip()
 }
 
+// What the voice filter says. The backend must know that somebody speaks before it is known who: else a sound cue or news would cut into the owner's first word.
+function ofVoice(e) {
+  const c = call
+  if (e.t !== 'filter') send(e)
+  if (e.t === 'near') { c.near = e.on; return }
+  set(reduce(state, e))
+  if (e.t === 'filter' && e.state === 'failed') note('voice-filter', `why=(${e.why})`)
+  if (e.t !== 'judged') return
+  clearTimeout(c.missed)
+  if (!state.missed) return
+  if (cues() && !levels.out) chime('missed', c.output)
+  c.missed = setTimeout(() => { if (call === c) set({ missed: null }) }, MISSED_MS)
+}
+export const talkWithoutFilter = () => { if (call && call.filter) call.filter.skip() }
+export function wasMe() {
+  const { missed } = state
+  if (!missed || !call || !call.filter) return
+  set({ missed: null })
+  call.filter.wasMe(missed.id)
+}
+
 // An update that waits its turn. The person's own words are never cut off for it.
 function heldSound(kind) {
   const c = call
   if (!cues() || (kind !== 'approval' && config().heldTick === false)) return
   const ms = chime(kind === 'approval' ? 'approval' : 'held', c.output)
-  if (ms && state.chip !== 'hearing') c.line.muteUplink(ms + DEAF_MS)
+  if (ms && state.chip !== 'hearing' && !c.near) c.line.muteUplink(ms + DEAF_MS)
 }
 
 function tellHost() {
@@ -173,9 +197,11 @@ export async function start({ api, provider, sessionKey = '', speakers = '', aud
 function end(patch, sound) {
   const c = call
   if (!c) return
+  if (patch.code === 'reload') loadSettings(c.api, true).catch(() => { /* the page asks again */ })     // they were changed elsewhere
   dropLine()
   c.back.stop()
   c.unwatch()
+  clearTimeout(c.missed)
   call = null
   declareAudio('auto')
   if (sound && cues()) chime('end', c.output)

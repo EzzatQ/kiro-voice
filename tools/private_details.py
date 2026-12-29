@@ -37,7 +37,8 @@ SECRETS = {
 }
 
 # Invented examples. Use these in tests and documents, and the check stays quiet.
-PEOPLE = {"jo", "ann", "you", "me", "user", "name", "owner", "runner"}
+# "web_user" is the user that every WebAssembly runtime made with Emscripten invents.
+PEOPLE = {"web_user", "jo", "ann", "you", "me", "user", "name", "owner", "runner"}
 ACCOUNTS = re.compile(r"(\d)\1{11}|111122223333|12345678\d{4}|210987654321")
 ADDRESSES = {"10.0.0.5", "10.1.2.3"}
 MAIL = re.compile(r"(?i)(?:.+@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|example|test|users\.noreply\.github\.com)|noreply@.+|git@github\.com)")

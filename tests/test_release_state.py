@@ -40,6 +40,8 @@ class Stamp(unittest.TestCase):
         for path in stamp_build.ui_files(ROOT):
             source = path.read_text(encoding="utf-8")
             for m in [*RELATIVE_IMPORT.finditer(source), *STAMPED_URL.finditer(source)]:
+                if m[2] == "./voice/ort.mjs":        # somebody else's file: another version of it gets another name for the model
+                    continue
                 with self.subTest(file=path.name, address=m[2]):
                     name, _, query = m[2].partition("?")
                     self.assertEqual(query, f"v={self.stamp['BUILD']}")

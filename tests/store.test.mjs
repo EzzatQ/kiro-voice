@@ -252,6 +252,37 @@ test('confirming needs a click and the backend clears it', async () => {
   await say({ t: 'pending_cleared', pendingId: 'p' })
   assert.equal(s().pending, null)
 })
+test('several messages wait one after the other', async () => {
+  await talk()
+  await say({ t: 'pending', pendingId: 'p', nonce: 'n' })
+  const at = s().pendingShownAt
+  await pass(500)
+  await say({ t: 'pending', pendingId: 'p', nonce: 'n', behind: 1 })
+  assert.deepEqual([s().pending.behind, s().pendingShownAt], [1, at], 'the same card, with a new number')
+  await say({ t: 'pending', pendingId: 'q', nonce: 'm' }, { t: 'sent', pendingId: 'p', title: 'Login' })
+  assert.deepEqual([s().pending.pendingId, s().notice], ['q', 'Sent to Login.'])
+})
+test('the voice filter: closed until it is ready, kept when the line breaks, and what it refused can be sent', async () => {
+  await settings({ onlyMyVoice: true })
+  api.answers['/voice'] = { voices: {} }
+  await talk()
+  await settle()
+  assert.equal(last().said.find((m) => m.t === 'start').filter, true)
+  assert.equal(s().filter.state, 'failed')
+  await lose()
+  await pass(3000)
+  await say({ t: 'state', state: 'listening', provider: 'nova' })
+  assert.equal(env.calls.filter(([u]) => u.endsWith('/voice')).length <= 1, true, 'not loaded again')
+  store.talkWithoutFilter()
+  assert.equal(s().filter.state, 'off')
+  store.stop()
+  await settle()
+  assert.equal(s().filter, null)
+})
+test('without the setting there is no filter', async () => {
+  await talk()
+  assert.deepEqual([s().filter, last().said.find((m) => m.t === 'start').filter], [null, undefined])
+})
 test('levels change in place without telling anybody', async () => {
   await talk()
   let told = 0

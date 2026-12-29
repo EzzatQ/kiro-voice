@@ -51,6 +51,7 @@ _ON_THE_LINE: dict[str, tuple[str, dict[str, Any]]] = {
                       "kind": {"type": "string", "enum": ["text", "code", "link"], "description": "code for commands and code, link for one web address, else text."},
                       "latest": {"type": "boolean", "description": "True to show your whole latest message instead of text."}}}),
     "hide_card": ("", {}),
+    "drop_unsent": ("Take back what waits for the owner's press on Send, so that you never do it. Call it when they do not want it after all.", {"type": "object", "properties": {}}),
     "put_through": ("Hand the owner over: 'back' to Kiro Voice, or to another session or Bot by its name.",
                     {"type": "object", "required": ["target"], "properties": {"target": {"type": "string", "description": "'back', a Bot's name, or a session's title or part of it."}}}),
     "next_update": ("", {}),

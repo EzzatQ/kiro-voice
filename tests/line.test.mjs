@@ -290,6 +290,30 @@ test('with speakers, echo goes on as silence and the owner is let through while 
   assert.deepEqual(last().told('over'), [{ t: 'over', level: 3000, sound: 3000, echo: last().told('over')[0].echo }])
   line.close()
 })
+test('with the voice filter only what it lets through goes up; push to talk goes past it', async () => {
+  let give
+  const heard = []
+  const filter = { onto: (send) => { give = send }, reset: () => heard.push('reset'), hear: (buffer, playing) => { heard.push(playing); return new ArrayBuffer(buffer.byteLength) } }
+  const line = await started({ filter })
+  assert.equal(last().said[0].filter, true, 'the backend is told')
+  const first = () => new Int16Array(sounds().at(-1).bytes.buffer)[0]
+  micNode().say(frame(3000)); await pass(100)
+  assert.deepEqual([first(), heard.at(-1)], [0, false])
+  give([frame(1000), frame(1100)]); await pass(100)
+  assert.deepEqual(sounds().slice(-2).map((f) => new Int16Array(f.bytes.buffer)[0]), [1000, 1100])
+  line.ptt(true)
+  assert.equal(heard.at(-1), 'reset')
+  micNode().say(frame(3000)); await pass(100)
+  assert.equal(first(), 3000)
+  line.ptt(false)
+  micNode().say(frame(3000)); await pass(100)
+  assert.equal(first(), 0)
+  line.muted = true
+  const before = sounds().length
+  give([frame(1000)]); await pass(100)
+  assert.equal(sounds().length, before, 'nothing late goes out of a closed microphone')
+  line.close()
+})
 test('push to talk and a pause hold nothing back; a headset never does', async () => {
   const line = await started({ speakers: 'speakers' })
   const step = async () => { wave(3000); micNode().say(frame(150)); await pass(100); return loudest(sounds().at(-1)) }

@@ -301,3 +301,43 @@ class Chip(CallCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VoiceFilter(CallCase):
+    """"Answer only my voice" runs in the page. The backend refuses a page without it, and hears that somebody speaks before it is known who."""
+
+    async def test_a_page_without_the_filter_cannot_start(self):
+        self.settings.update_config({"onlyMyVoice": True})
+        await self.begin(desk=True)
+        self.assertEqual([e["code"] for e in self.page.of("error")], ["reload"])
+        await self.begin(desk=True, filter=True)
+        self.assertEqual((len(self.page.of("error")), self.call.active), (1, True))
+        self.settings.update_config({"onlyMyVoice": False})
+        await self.begin(desk=True)
+        self.assertTrue(self.call.active)
+
+    async def test_nothing_starts_while_somebody_speaks_who_is_not_known_yet(self):
+        await self.begin(desk=True)
+        await self.time.advance(30)
+        active, quiet = self.call._floor.active_at, self.call._floor.quiet_for
+        await self.say("near", on=True)
+        self.assertLess(self.call._floor.quiet_for, quiet)
+        self.assertEqual(self.call._floor.active_at, active, "somebody else must not keep the call open")
+
+    async def test_the_voice_goes_quiet_only_for_somebody_like_the_owner(self):
+        await self.begin(desk=True)
+        await self.happen(links.Sound(PCM))
+        await self.say("near", on=True)
+        self.assertIsNone(self.call._hushed_at)
+        await self.say("near", on=True, like=True)
+        self.assertIsNotNone(self.call._hushed_at)
+
+    async def test_the_log_says_what_was_decided_and_nothing_strange(self):
+        await self.begin(desk=True)
+        with mock.patch.object(self.call._trace, "add") as add:
+            await self.say("judged", verdict="other", score=0.123, seconds=2.4, id=5)
+            for bad in ({"verdict": "x"}, {}, {"verdict": ["other"]}):
+                await self.say("judged", **bad)
+            await self.say("judged", verdict="you", score=float("nan"), seconds="long")
+        self.assertEqual([c for c in add.call_args_list if c.args == ("judged",)],
+                         [mock.call("judged", verdict="other", score=0.12, seconds=2.4), mock.call("judged", verdict="you")])

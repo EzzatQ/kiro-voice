@@ -35,19 +35,27 @@ export const subscribe = (fn) => { listeners.add(fn); return () => listeners.del
 export const isActive = (s = state) => s.starting || s.status === 'listening'
 export const isReady = (s) => !!s.ready
 export const loadSettings = async (api) => { calls.push(['loadSettings']); return api.get('/settings') }
-export const [start, stop, ensureSession, confirm, reject, ptt, setTasks, setQueryClient, setHostRefresh, startFromChip, setOutput, connect, setMuted, setPaused, micOn, sendText, showError] =
-  ['start', 'stop', 'ensureSession', 'confirm', 'reject', 'ptt', 'setTasks', 'setQueryClient', 'setHostRefresh', 'startFromChip', 'setOutput', 'connect', 'setMuted', 'setPaused', 'micOn', 'sendText', 'showError'].map(note)
+export const [start, stop, ensureSession, confirm, reject, ptt, setTasks, setQueryClient, setHostRefresh, startFromChip, setOutput, connect, setMuted, setPaused, micOn, sendText, showError, talkWithoutFilter, wasMe] =
+  ['start', 'stop', 'ensureSession', 'confirm', 'reject', 'ptt', 'setTasks', 'setQueryClient', 'setHostRefresh', 'startFromChip', 'setOutput', 'connect', 'setMuted', 'setPaused', 'micOn', 'sendText', 'showError', 'talkWithoutFilter', 'wasMe'].map(note)
 // link, report, build, float
 export const apiBase = '/apps/kiro-voice/api'
 export const setApi = note('setApi')
 export const clientLog = note('clientLog')
 export const VERSION = '0.0.0'
 export const setHome = note('setHome')
+// voice-model
+export const MODEL = 'stub-1'
+export const openModel = note('openModel')
 // devices, call-audio, chimes
 export const listOutputs = async () => host.outputs
 export const listInputs = async () => host.inputs
 export const revealLabels = async () => { calls.push(['revealLabels']); return host.outputs }
 export const isPresent = (id, list) => !id || list.some((d) => d.id === id)
 export const openMic = note('openMic')
+export class Mic {
+  constructor(hear) { this.hear = hear }
+  async open(asked) { calls.push(['Mic.open', asked]); host.mic = this }
+  close() { calls.push(['Mic.close']) }
+}
 export const micError = (e) => e
 export const chime = note('chime')

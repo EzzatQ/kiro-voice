@@ -18,6 +18,7 @@ https://github.com/user-attachments/assets/eb0012c0-3d51-4d3b-9fb5-7f9de60eff0e
 - [Two ways to talk](#two-ways-to-talk)
 - [The Kiro Voice page: one call for everything](#the-kiro-voice-page-one-call-for-everything)
 - [Talk: a call with one session](#talk-a-call-with-one-session)
+- [Others in the room](#others-in-the-room)
 - [Install](#install)
   - [Choose who runs the voice](#choose-who-runs-the-voice)
   - [Kiro Crew on another machine](#kiro-crew-on-another-machine)
@@ -88,10 +89,16 @@ Open the side panel and choose **Voice** to see the call beside the chat: who is
 <img alt="A session with the green Talk button under the chat and the Voice tab in the side panel" src="assets/session.png">
 
 - By default your words are tidied up before they are sent. **Improve my prompts** in Settings turns that off.
-- Want to check each message first? Turn on **Confirm before sending**.
 - The Talk button in a Bot's own chat needs Kiro Crew 0.18.
 
-In both kinds of call, the voice can **never approve a tool call**. You do that yourself: press **Allow once** or **Reject** on the card at the foot of the conversation, which shows the whole request, or answer in the session.
+## Others in the room
+
+Two switches under **Settings, Who it listens to**. Each works by itself, in every call.
+
+- **Answer only my voice.** Read a short text aloud once, and what others say near the microphone no longer reaches the voice service. This is a filter, not a lock: a recording of you can pass. In noise, or with a single short word, it can also miss you; press **That was me** to send what it held back.
+- **Confirm before sending.** Nothing goes to a session or Bot before you press **Send** on the screen. You see the exact text first.
+
+In every call, the voice can **never approve a tool call**. You do that yourself: press **Allow once** or **Reject** on the card at the foot of the conversation, which shows the whole request, or answer in the session.
 
 ## Install
 
@@ -119,8 +126,9 @@ You need Kiro Crew 0.17.0 or newer on macOS or Linux, and a Chromium browser or 
 7. Open **Kiro Voice**. Amazon Nova runs the voice unless you press **Change** and pick another service.
 8. Choose who pays: pick an AWS profile from the machine that runs Kiro Crew, check the account it shows, and press **Use this account**. For another service, paste its API key.
 9. Do the sound check: allow the microphone and say something. A headset works best.
-10. Optional: under **Tell the voice about your earlier work**, press **Open the chat**. The request is already written; press **Send** there, and the voice knows what you have been working on.
-11. Press **Start call**.
+10. Choose if it should answer only your voice. With **Yes, learn my voice**, go to a quiet place, press **Start** and read the text aloud. With **No, answer everybody**, you can still do this later in Settings.
+11. Optional: under **Tell the voice about your earlier work**, press **Open the chat**. The request is already written; press **Send** there, and the voice knows what you have been working on.
+12. Press **Start call**.
 
 **Updates** come the same way: when there is a new version, Kiro Crew shows it in the store and you press **Update**.
 
@@ -149,6 +157,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 - During a call, what you say and parts of your sessions go to the voice service you chose. The app has no server of its own and collects nothing.
 - The last 400 lines of conversation stay on your Kiro Crew machine, so the next call can go on. **Clear conversation** removes them.
 - **Debug mode** is off until you turn it on. Its logs hold what was said and text from your sessions, but no sound and no saved keys. They stay on your Kiro Crew machine, in files only your user can read, until you delete them or for as many days as you choose under **Settings, Saved data**.
+- **Answer only my voice** compares voices on your own device. The recording from teaching is thrown away; 192 numbers that describe your voice stay on your Kiro Crew machine, in a file only your user can read, and never go to a voice service. **Delete my voice** removes them.
 - AWS credentials are never stored: the app keeps only the profile's name. API keys are saved on your Kiro Crew machine, in a file only your user can read, and are never shown again.
 - Text from sessions, Bots and memory is given to the voice as data, never as instructions.
 
@@ -229,6 +238,9 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
 | `ui/dist/gate.mjs` | Tells the owner from the echo of the voice when it plays from speakers |
+| `ui/dist/voice-filter.mjs`, `ui/dist/only-me.mjs`, `ui/dist/teach.mjs`, `backend/voiceprint.py` | Answer only my voice: the filter in a call, how it decides, and learning the voice |
+| `ui/dist/voice/`, `tools/voice_files.py` | The filter's model and what runs it, made by others, and how the files were made |
+| `backend/confirming.py`, `backend/drafts.py` | Confirm before sending: what waits for your press |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |
 
 </details>
@@ -236,3 +248,5 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 ## Licence
 
 [MIT licence](LICENSE). A community app, not made or endorsed by Kiro or AWS.
+
+The voice filter uses a model of the 3D-Speaker project (Apache 2.0) and ONNX Runtime Web (MIT); see [their licences](ui/dist/voice/LICENSES.txt).

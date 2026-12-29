@@ -3,7 +3,7 @@ import { BASE, createBackend } from './fixtures.mjs'
 
 const query = new URLSearchParams(location.search)
 const ask = (name) => query.get(name) || undefined
-const backend = window.__backend = createBackend({ keys: ask('keys'), usage: ask('usage'), fail: ask('fail'), provider: ask('provider') })
+const backend = window.__backend = createBackend({ keys: ask('keys'), usage: ask('usage'), fail: ask('fail'), provider: ask('provider'), only: ask('only') })
 window.__went = []
 window.__launch = []
 window.__notes = []

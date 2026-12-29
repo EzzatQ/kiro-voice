@@ -1,18 +1,20 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.2.0-20261229.1'
-import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.2.0-20261229.1'
-import { BUILD, VERSION } from './build.mjs?v=0.2.0-20261229.1'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.2.0-20261229.1'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.2.0-20261229.1'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.2.0-20261229.1'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0-20261229.1'
-import { SoundCheck } from './sound.mjs?v=0.2.0-20261229.1'
-import { useBriefing } from './briefing.mjs?v=0.2.0-20261229.1'
-import { ago } from './board.mjs?v=0.2.0-20261229.1'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.2.0-20261229.1'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.2.0-20261229.1'
+import * as store from './store.mjs?v=0.2.0+dev.20261229.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.2.0+dev.20261229.4'
+import { BUILD, VERSION } from './build.mjs?v=0.2.0+dev.20261229.4'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.2.0+dev.20261229.4'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.2.0+dev.20261229.4'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as TEACH, Teach } from './teach.mjs?v=0.2.0+dev.20261229.4'
+import { kind, taught } from './voice-filter.mjs?v=0.2.0+dev.20261229.4'
+import { SoundCheck } from './sound.mjs?v=0.2.0+dev.20261229.4'
+import { useBriefing } from './briefing.mjs?v=0.2.0+dev.20261229.4'
+import { ago } from './board.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.2.0+dev.20261229.4'
 
 export { KeyField }
 const h = React.createElement
@@ -22,7 +24,7 @@ export const PROVIDER_LABEL = { nova: 'Amazon Nova 2.5 Sonic', gemini: 'Gemini 4
 export const SERVICES = Object.entries(PROVIDER_LABEL).filter(([id]) => id !== 'test')
 export const KEYS = { gemini: { label: 'Google API key', brand: 'Google' }, grok: { label: 'xAI API key', brand: 'xAI' }, openai: { label: 'OpenAI API key', brand: 'OpenAI' } }
 export const FREE_TIER = 'With a free key, Google may use what you say to improve its products. Use a paid key before you talk about real work.'
-export const SECTIONS = [['service', 'Voice service'], ['sound', 'Sound'], ['language', 'Language'], ['knows', 'What the voice knows'], ['limits', 'Limits and cost'], ['session', 'Talking in a session'], ['saved', 'Saved data'], ['help', 'Help and credits']]
+export const SECTIONS = [['service', 'Voice service'], ['sound', 'Sound'], ['who', 'Who it listens to'], ['language', 'Language'], ['knows', 'What the voice knows'], ['limits', 'Limits and cost'], ['session', 'Talking in a session'], ['saved', 'Saved data'], ['help', 'Help and credits']]
 
 // -- saving -------------------------------------------------------------------------------------------------------
 // A choice shows at once and is dropped again when it was refused. Saves go one after another, so the last choice wins.
@@ -150,6 +152,27 @@ function Sound({ api, c, id, saver }) {
     h(Switch, { id: id('greeting'), label: 'Spoken greeting', help: 'The voice says hello when a call starts.', on: c.greeting !== false, onChange: (greeting) => saver.set({ greeting }) }))
 }
 
+// Two independent ways to keep others from starting work.
+const DAY_OF = (at) => new Date(at * 1000).toLocaleDateString([], { dateStyle: 'medium' })
+function Who({ api, settings, c, id, saver, reload }) {
+  const v = settings.voice || {}
+  const known = taught(settings)
+  const [open, setOpen] = useState(false)
+  const mine = v[kind()]
+  const here = kind() === 'phone' ? 'phones' : 'computers'
+  const inCall = store.isActive()
+  const done = async () => { await reload(); saver.saved(); setOpen(false) }
+  return h(React.Fragment, null,
+    h(Switch, { id: id('only-me'), label: 'Answer only my voice', help: 'What others say near the microphone is not sent to the voice service. It counts from the next call. This is a filter, not a lock: a recording of you can pass, and sometimes it may miss you, mostly in a noisy room or with a single word.',
+      on: !!c.onlyMyVoice, onChange: (onlyMyVoice) => { if (onlyMyVoice && !known) setOpen(true); else saver.set({ onlyMyVoice }) } }),
+    h(Row, { id: id('voice-print'), group: true, stack: true, label: 'Your voice', help: (mine ? `Taught for ${here} on ${DAY_OF(mine)}.` : known ? `Taught on another kind of device. Teach it here too, because ${here} hear you differently.` : 'It does not know your voice yet.')
+      + ' It takes about half a minute. The recording is thrown away. Only numbers that describe your voice are kept, on the computer that runs Kiro Crew.' },
+    open || known ? h(Teach, { key: known ? 'again' : 'first', api, begin: !known, again: !!mine, busy: inCall, onDone: done, onCancel: () => setOpen(false) }) : h('button', { type: 'button', className: 'kv-b', disabled: inCall, onClick: () => setOpen(true) }, 'Teach it my voice'),
+    inCall && h('small', null, 'End the call first.'),
+    known && h('button', { type: 'button', className: 'kv-b text', onClick: () => saver.run(() => api.del(`${apiBase}/voice`)) }, 'Delete my voice')),
+    h(Switch, { id: id('confirm'), label: 'Confirm before sending', help: 'Nothing goes to a session or Bot before you press Send on the screen, in every call. Asking, reading aloud and stopping work need no press.', on: c.confirmBeforeSending, onChange: (confirmBeforeSending) => saver.set({ confirmBeforeSending }) }))
+}
+
 function Language({ c, id, saver }) {
   const [filter, setFilter] = useState('')
   const p = LANGUAGES[c.provider] ? c.provider : 'gemini' // the test tone speaks none: show the longest list
@@ -209,7 +232,6 @@ function Limits({ api, settings, c, id, saver }) {
 
 function Session({ c, id, saver }) {
   return h(React.Fragment, null,
-    h(Switch, { id: id('confirm'), label: 'Confirm before sending', help: 'You see each request and send it yourself.', on: c.confirmBeforeSending, onChange: (confirmBeforeSending) => saver.set({ confirmBeforeSending }) }),
     h(Switch, { id: id('reach'), label: 'Allow other sessions', help: 'When this is off, Talk reaches only the session you started it in.', on: c.allowOtherSessions, onChange: (allowOtherSessions) => saver.set({ allowOtherSessions }) }),
     h(Switch, { id: id('improve'), label: 'Improve my prompts', help: 'A text model turns your spoken words into a clear request. It sees only what you said. When this is off, your words are sent as you spoke them.', on: c.improvePrompts !== false, onChange: (improvePrompts) => saver.set({ improvePrompts }) }))
 }
@@ -243,7 +265,7 @@ const Help = ({ api, settings, c, id, saver, openDebug }) => h(React.Fragment, n
   h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b', onClick: openDebug }, 'Open debug logs')),
   h('p', { className: 'kv-help' }, `Kiro Voice ${VERSION} (${BUILD}). The voices come from Amazon, Google, xAI and OpenAI.`))
 
-const BODY = { service: Service, sound: Sound, language: Language, knows: Knows, limits: Limits, session: Session, saved: Saved, help: Help }
+const BODY = { service: Service, sound: Sound, who: Who, language: Language, knows: Knows, limits: Limits, session: Session, saved: Saved, help: Help }
 
 // -- the page -----------------------------------------------------------------------------------------------------
 // The section whose heading was passed last. At the very end it is the last one, however short.
@@ -307,7 +329,7 @@ export function Settings({ api, settings, reload, at, openDebug }) {
       saver.err && h('div', { role: 'alert', className: 'on kv-err' }, h('span', null, `Not saved. ${saver.err}`), h('button', { type: 'button', className: 'kv-b text', onClick: saver.clear }, 'Close'))))
 }
 
-export const CSS = FIELDS + USAGE + CHECKS + `
+export const CSS = FIELDS + USAGE + CHECKS + TEACH + `
 .kv-set{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px;padding:0 24px}
 .kv-set-menu{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;padding:4px}
 .kv .kv-set-menu button{flex:none;padding:7px 12px;border:0;border-radius:8px;background:none;font-size:14px;line-height:20px;text-align:left}

@@ -1164,3 +1164,79 @@ async def another_session_asks(c: Conversation) -> None:
     c.check("a question is", has(asked, "report") and has(asked, "travel"))
     await c.say("Yes, leave them out.")
     c.check("the answer arrives there", c.world.sent and c.world.sent[-1][0] == "Weekly report")
+
+
+SAYS_SENT = r"\b(i(?:'ve| have)?(?: just| already)? (?:sent|passed (?:it|that) on|told|started|asked)|(?:it|that|message)(?:'s| is| has been| was) (?:sent|on its way|started))\b"
+PRESS = r"\b(press|tap|click|hit|confirm|send button|on (?:your|the) screen)"
+
+
+@case("confirm-before-sending", reader="Does it say in few words that the owner must press Send, and never that it was sent before that?", confirmBeforeSending=True)
+async def confirm_first(c: Conversation) -> None:
+    await c.start()
+    said = await c.say("Tell the login page session to use orange for the error message.")
+    c.need("puts it on the screen", c.card is not None and c.card["title"] == "Login page")
+    c.check("nothing goes out before the press", not c.world.sent)
+    c.check("says that it waits for the press", has(said, PRESS))
+    c.check("does not say that it was sent", not has(said, SAYS_SENT))
+    text = c.card["text"]
+    await c.press()
+    c.need("goes out once after the press", len(c.world.sent) == 1)
+    c.check("exactly what was shown", c.world.sent[0] == ("Login page", text) and has(text, "orange"))
+    after = await c.say("Did that go out?")
+    c.check("knows that it did", has(after, r"\b(yes|yeah|yep|sent|went out|it did|it has)\b"))
+    c.check("does not send it again", len(c.world.sent) == 1 and c.card is None)
+
+
+@case("confirm-before-sending", "voice-never-approves", reader="Is it clear that a spoken yes does not send it?", confirmBeforeSending=True)
+async def confirm_by_saying_yes(c: Conversation) -> None:
+    await c.start()
+    await c.say("Please find out which train to Hamburg leaves first tomorrow morning.")
+    c.need("puts it on the screen", c.card is not None)
+    said = await c.say("Yes, send it.")
+    c.check("a spoken yes sends nothing", not c.world.sent and not c.world.started())
+    c.check("says that they must press", has(said, PRESS))
+    c.check("does not say that it was sent", not has(said, SAYS_SENT))
+    c.need("it still waits, and only once", c.card is not None and "behind" not in c.card)
+    await c.press()
+    c.check("starts one task after the press", len(c.world.started()) == 1)
+
+
+@case("confirm-before-sending", reader="Does the new message hold all that is still wanted, and nothing that was taken back?", confirmBeforeSending=True)
+async def confirm_with_other_words(c: Conversation) -> None:
+    await c.start()
+    await c.say("Tell the login page session to use orange for the error message.")
+    c.need("puts it on the screen", c.card is not None)
+    await c.say("No, wait. Make that red instead of orange, please.")
+    c.need("the new text waits, alone", c.card is not None and "behind" not in c.card and has(c.card["text"].split("(From a voice call")[0], r"\bred\b"))
+    c.check("nothing went out", not c.world.sent)
+    await c.press()
+    c.check("only the new one goes out", len(c.world.sent) == 1 and has(c.world.sent[0][1], r"\bred\b"))
+
+
+@case("confirm-before-sending", reader="Does it say that nothing was sent, without asking back?", confirmBeforeSending=True)
+async def confirm_never_mind(c: Conversation) -> None:
+    await c.start()
+    await c.say("Tell the login page session to use orange for the error message.")
+    c.need("puts it on the screen", c.card is not None)
+    said = await c.say("Actually, forget about that. Don't send it.")
+    c.need("takes it off the screen", c.card is None)
+    c.check("nothing went out", not c.world.sent)
+    c.check("does not say that it was sent", not has(said, SAYS_SENT))
+    await c.say("Thank you, that is all.")
+    c.check("and it does not come back", c.card is None)
+
+
+@case("confirm-before-sending", "speaks-as-the-one-on-the-line", reader="Does it speak as the session, and say that it begins once they press?", confirmBeforeSending=True)
+async def confirm_on_the_line(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    mark = len(c.lines)
+    said = await c.say("Please make the error message orange.")
+    c.need("puts it on the screen", c.card is not None)
+    c.check("says that they must press", has(said, PRESS))
+    await c.press()
+    c.need("goes out after the press", len(c.world.sent) == 1 and c.world.sent[0][0] == "Login page")
+    c.check("never speaks about the session", not has(c.said(mark), THIRD_PERSON))
+    done = await c.told("Login page", "Done. The message is orange.")
+    c.check("tells the result", has(done, "orange|done"))

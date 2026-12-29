@@ -1,10 +1,11 @@
 // Talking to one session: the panel beside it, and the card that asks before anything is sent.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.2.0-20261229.1'
-import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
-import { Band, CallBand, Ghost, Icon, Keys, TalkingTo, Transcript, errText, inCall, nameOf, useCaptions, useSteady } from './parts.mjs?v=0.2.0-20261229.1'
-import { startOptions } from './call.mjs?v=0.2.0-20261229.1'
-import { Trouble, trouble } from './trouble.mjs?v=0.2.0-20261229.1'
+import * as store from './store.mjs?v=0.2.0+dev.20261229.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
+import { Band, CallBand, Ghost, Icon, Keys, TalkingTo, Transcript, errText, inCall, nameOf, useCaptions, useSteady } from './parts.mjs?v=0.2.0+dev.20261229.4'
+import { startOptions } from './call.mjs?v=0.2.0+dev.20261229.4'
+import { FilterNote } from './filter-note.mjs?v=0.2.0+dev.20261229.4'
+import { Trouble, trouble } from './trouble.mjs?v=0.2.0+dev.20261229.4'
 
 const h = React.createElement
 export const PAGE = '/apps/kiro-voice'
@@ -25,14 +26,14 @@ function Card({ pending: p }) {
   }, [])
   const send = (e) => { if (open && store.confirm(e.nativeEvent) !== false) setSending(true) }
   return h('div', { ref: box, className: 'kv-confirm', role: 'alertdialog', 'aria-labelledby': 'kv-confirm-title', 'aria-describedby': 'kv-confirm-about', tabIndex: -1 },
-    h('h3', { id: 'kv-confirm-title' }, `Send this to ${p.title || 'the session'}?`, p.keyTail && h('small', null, ` …${p.keyTail}`)),
+    h('h3', { id: 'kv-confirm-title' }, p.newSession ? `Start a new session: ${p.title}?` : `Send this to ${p.title || 'the session'}?`, p.keyTail && h('small', null, ` …${p.keyTail}`)),
     h('p', { id: 'kv-confirm-about', className: 'kv-confirm-about' }, p.relay ? 'These are your own words.' : 'The voice wrote this from what you said. Read it before you send it.'),
     h('div', { className: 'kv-confirm-text', tabIndex: 0, role: 'region', 'aria-label': 'Message' }, p.text),
     p.targetPendingApproval && h('p', { className: 'kv-confirm-warn' }, 'This session is waiting for your approval. Look there first.'),
     h('div', { className: 'kv-acts' },
       h('button', { type: 'button', className: 'kv-b main', disabled: !open, onClick: send }, h(Icon, { name: 'send' }), 'Send'),
       h('button', { type: 'button', className: 'kv-b', onClick: () => store.reject() }, 'Cancel'),
-      h('small', { role: 'status' }, sending ? 'Sending' : '')))
+      h('small', { role: 'status' }, sending ? 'Sending' : p.behind ? `${p.behind} more after this` : '')))
 }
 
 // Hold Space to talk. Where Space already does something, it keeps doing that.
@@ -90,6 +91,7 @@ export function VoiceControls({ api, sessionKey, navigate }) {
         v.error && h('div', { className: 'kv-between kv-err', role: 'alert' }, v.error),
         v.notice && h('div', { className: 'kv-between', role: 'status' }, h('small', null, v.notice)),
         h(ConfirmCard, { pending: v.pending })),
+      h(FilterNote, { v }),
       h('div', { className: 'kv-foot' }, h(Keys, { v, captions, onCaptions: toggleCaptions }), h('small', { className: 'kv-panel-hint' }, 'Hold Space to talk.')))
   }
   if (err) return h(Notice, { title: 'Kiro Voice does not answer', text: err, alert: true }, button('Try again', load))

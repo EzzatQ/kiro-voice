@@ -196,6 +196,9 @@ class FakeDesk:
         self.attachments: list[tuple] = []
         self.connected: list[str] = []
         self.direct = ""
+        self.pending = None
+        self.pressed: list[tuple] = []
+        self.press: dict = {"ok": True}
         self.problem = ""
         self.result: object = {"ok": True}
         self.gate: asyncio.Event | None = None
@@ -247,13 +250,22 @@ class FakeDesk:
     async def attach(self, listener, changed, *, goes_on=False) -> None:
         self.listener, self.changed = listener, changed
 
-    def leave(self, listener, spoken, seconds, stood=None) -> None:
+    def leave(self, listener, spoken, seconds, stood=None, *, broken=False) -> None:
         assert listener == self.listener
+        self.broken = broken
         self.left.append((spoken, seconds))
 
     def keep(self, listener, spoken, seconds, stood=None) -> None:
         assert listener == self.listener
         self.kept.append((spoken, seconds))
+
+    async def confirm(self, pending_id, nonce) -> dict:
+        self.pressed.append(("confirm", pending_id, nonce))
+        return self.press
+
+    async def reject(self, pending_id) -> dict:
+        self.pressed.append(("reject", pending_id))
+        return self.press
 
     async def execute(self, name: str, args: dict):
         self.executed.append((name, args))

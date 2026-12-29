@@ -77,7 +77,7 @@ class Config(Case):
             "provider": "nova", "awsProfile": "", "awsRegion": "us-east-1", "awsAccount": "", "patience": "patient",
             "workAgent": "", "geminiTier": "free", "language": "en-US", "transcriptionLanguages": [],
             "followSpokenLanguage": True, "soundCues": True, "heldTick": True, "greeting": True, "improvePrompts": True,
-            "confirmBeforeSending": False, "allowOtherSessions": False, "audioOutput": "headset", "voice": "",
+            "confirmBeforeSending": False, "onlyMyVoice": False, "allowOtherSessions": False, "audioOutput": "headset", "voice": "",
             "voiceName": {"nova": "", "gemini": "", "grok": "", "openai": ""}, "ownVoices": True, "lineVoices": {"nova": {}, "gemini": {}, "grok": {}, "openai": {}}, "outputDeviceId": "",
             "idleMinutes": 3, "dailyCapMinutes": 60, "debugMode": False, "debugDays": 0})
         self.s.get_config()["transcriptionLanguages"].append("x")

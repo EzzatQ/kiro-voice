@@ -35,6 +35,11 @@ test('the card names the session and opens Send after 1.5 seconds', async () => 
   ui.button('Cancel').props.onClick()
   assert.equal(said('reject').length, 1)
 })
+test('the card says when it starts a session and how many wait behind it', async () => {
+  const ui = render(h(ConfirmCard, { pending: { ...pending, title: 'Trip plan', newSession: true, behind: 2 } }))
+  assert.match(ui.text(), /Start a new session: Trip plan\?/)
+  assert.match(ui.text(), /2 more after this/)
+})
 test('another card starts again, and a hidden page does not count', async () => {
   const ui = render(h(ConfirmCard, { pending }))
   await tick(1500)
