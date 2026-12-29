@@ -1,12 +1,12 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261228.42'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
-import { Band, CallBand, MoveOn, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.42'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261228.42'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.42'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.7'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.7'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
+import { Band, CallBand, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.7'
+import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261229.7'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.7'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -28,9 +28,24 @@ function Shown({ cards }) {
       h('button', { type: 'button', className: 'kv-b text', onClick: copy }, 'Copy'),
       h('button', { type: 'button', className: 'kv-b text', onClick: () => { setGone(newest); setId('') } }, 'Hide')),
     card.kind === 'link' ? h('a', { href: card.text, target: '_blank', rel: 'noopener noreferrer' }, card.text)
-      : h(card.kind === 'code' ? 'pre' : 'div', { className: 'kv-shown-text', tabIndex: 0, role: 'region', 'aria-label': card.title }, card.text),
+      : h(card.kind === 'code' ? 'pre' : 'div', { className: 'kv-shown-text', tabIndex: 0, role: 'region', 'aria-label': card.title }, card.kind === 'code' ? card.text : pieces(card.text).map((x, i) => h(Piece, { key: i, ...x }))),
     cards.length > 1 && h('div', { className: 'kv-acts' }, cards.map((c) => h('button', { key: c.id, type: 'button', className: 'kv-b text', 'aria-pressed': c === card, onClick: () => { setId(c.id); setNote('') } }, c.title))))
 }
+
+// A widget is made for its own chat. Here its title stands, and its code only for who wants it.
+const WIDGET = /<mcwidget\b([^>]*)>([\s\S]*?)(?:<\/mcwidget>|$)/g
+export function pieces(text) {
+  const out = []
+  let from = 0
+  for (const m of text.matchAll(WIDGET)) {
+    if (text.slice(from, m.index).trim()) out.push({ text: text.slice(from, m.index).trim() })
+    out.push({ widget: (/\btitle="([^"]*)"/.exec(m[1]) || [])[1] || 'Widget', text: m[2].trim() })
+    from = m.index + m[0].length
+  }
+  if (text.slice(from).trim() || !out.length) out.push({ text: from ? text.slice(from).trim() : text })
+  return out
+}
+const Piece = ({ widget, text }) => (widget === undefined ? h('div', null, text) : h('div', { className: 'kv-widget' }, h('strong', null, widget), h('small', null, 'A widget. It works in the chat it was made in.'), h('details', null, h('summary', null, 'Code'), h('pre', null, text))))
 
 // `@` offers tasks, Bots and sessions. The name goes into the text as typed, so the voice reads it like any other word.
 export function mentions(text, caret, v) {
@@ -46,7 +61,7 @@ export function mentions(text, caret, v) {
 
 const DRAFT = 'call'
 const MAX_ROWS = 5
-function TextBox({ api, v }) {
+function TextBox({ api, v, listed }) {
   const active = !v.starting && v.status !== 'reconnecting'
   const [text, setValue] = useState(() => store.drafts.get(DRAFT) || '')
   const setText = (t) => { store.drafts.set(DRAFT, t); setValue(t) }
@@ -81,7 +96,7 @@ function TextBox({ api, v }) {
         const saved = await api.request('/api/upload/file', { method: 'POST', body: form })
         const path = saved && saved.paths && saved.paths[0]
         if (!path) throw new Error('The upload did not return a file')
-        store.attach('file', f.name, path)
+        store.attach('file', f.name, path, f.type.startsWith('image/') ? URL.createObjectURL(f) : '')
         setNote('')
       } catch (e) { setNote(`${f.name} was not sent: ${errText(e)}`) }
     }
@@ -106,14 +121,14 @@ function TextBox({ api, v }) {
         onChange: (e) => { setText(e.target.value); track(e); setPick(0) }, onKeyUp: track, onClick: track, onKeyDown: onKey,
         onPaste: (e) => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); upload(files) } } }),
       h('button', { type: 'button', className: 'kv-go', disabled: !active || !text.trim(), 'aria-label': 'Send', title: 'Send', onClick: send }, h(Icon, { name: 'send' }))),
-    v.attached.length > 0 && h('small', null, 'Sent along: ' + v.attached.map((a) => a.name).join(', ')),
+    !listed && v.attached.length > 0 && h('small', null, 'Sent along: ' + v.attached.map((a) => a.name).join(', ')),
     note && h('small', { role: 'status' }, note))
 }
 
 // The conversation goes on from call to call: what was said before, then this call.
 const before = (v) => v.past.lines.map(([role, text]) => (role === 'break' ? { role, text: 'New call' } : { role: role === 'owner' ? 'user' : 'assistant', text }))
 export function talk(v, active) {
-  const live = v.lines.filter((l) => l.role === 'did' || (l.text || '').trim())
+  const live = v.lines.filter((l) => l.role === 'did' || l.role === 'file' || (l.text || '').trim())
   if (v.sessionKey) return active ? live : before(v)
   const past = before(v)
   return active && past.length ? [...past, { role: 'break', text: 'This call' }, ...live] : [...past, ...live]
@@ -121,13 +136,13 @@ export function talk(v, active) {
 
 const FEW = 5
 function Who({ v, go }) {
-  if (v.sessionKey) return h('span', null, `Talking to ${nameOf(v, v.sessionKey) || 'one session'}`)
+  if (v.sessionKey) return h(TalkingTo, { name: nameOf(v, v.sessionKey) || 'one session' })
   const item = (key, label) => ({ label, checked: v.directKey === key, onPick: () => { if (v.directKey !== key) go(key) } })
   const bots = v.bots.filter((b) => b.thread)
   const known = [...bots.map((b) => b.id), ...v.sessions.slice(0, FEW).map((s) => s.key)]
   return h(Menu, { label: 'Talk to', className: 'kv-who', items: [item('', 'Kiro Voice'), ...(v.directKey && !known.includes(v.directKey) ? [item(v.directKey, v.direct)] : []),
     ...(bots.length ? [{ title: 'Bots' }, ...bots.map((b) => item(b.id, b.name))] : []), ...(v.sessions.length ? [{ title: 'Sessions' }, ...v.sessions.slice(0, FEW).map((s) => item(s.key, s.title))] : [])] },
-  `Talking to ${v.direct || 'Kiro Voice'}`, h(Icon, { name: 'down' }))
+  h(TalkingTo, { name: v.direct || 'Kiro Voice' }), h(Icon, { name: 'down' }))
 }
 
 const FIRST_ASKS = ['What can you do?', 'What are my sessions doing?']
@@ -196,7 +211,7 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
       v.pending && h(ConfirmCard, { pending: v.pending }),
       layout === 'phone' && about && about.choices.length > 0 && h('div', { className: 'kv-about' }, h('strong', null, about.title), h(Answer, { item: about, api, small: true, onSent: refresh })))
   }
-  const foot = (typing) => h('div', { className: 'kv-foot' }, typing && !v.sessionKey && h(TextBox, { api, v }), h(Keys, { v, captions, onCaptions: toggleCaptions }))
+  const foot = (typing) => h('div', { className: 'kv-foot' }, typing && !v.sessionKey && h(TextBox, { api, v, listed: captions && !(layout === 'phone' && logging) }), h(Keys, { v, captions, onCaptions: toggleCaptions }))
   const band = h(CallBand, { v, who: h(Who, { v, go }) })
 
   if (active && layout === 'phone') {
@@ -253,6 +268,9 @@ export const CSS = `
 .kv-shown h3{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--text-strong,inherit)}
 .kv-shown a{color:var(--accent-ink,inherit)}
 .kv-shown-text{max-height:220px;margin:4px 0 2px;overflow-y:auto;white-space:pre-wrap}
+.kv-widget{display:grid;gap:2px;margin:8px 0;padding:8px 12px;border:1px solid var(--border-strong,var(--border,#888));border-radius:8px}
+.kv-widget summary{cursor:pointer}
+.kv-widget pre{max-width:100%;margin:4px 0 0;white-space:pre-wrap}
 .kv-shown pre{font:13px/20px ui-monospace,monospace}
 .kv .kv-shown .kv-b[aria-pressed=true]{background:var(--bg-hover,rgba(128,128,128,.2))}
 .kv-about{margin:0 12px 8px;padding:12px;display:grid;gap:10px;border-radius:12px;background:var(--accent-subtle,transparent)}

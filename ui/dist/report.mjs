@@ -1,6 +1,6 @@
 // Small notes from the page to the backend's log, for finding out later what went wrong. Never what was said.
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
-import { BUILD, PAGE_ID } from './build.mjs?v=0.1.0+dev.20261228.42'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
+import { BUILD, PAGE_ID } from './build.mjs?v=0.1.0+dev.20261229.7'
 
 const WAITING = 10
 const PER_MINUTE = 20
