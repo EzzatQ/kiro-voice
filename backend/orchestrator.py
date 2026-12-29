@@ -66,7 +66,10 @@ LINE_NEWS_START = ("You have only the start of this at hand, cut off where it en
 LINE_SCOPE = ("This is only your latest message, not all of your work. Asked about anything earlier, or for all of something, such as every file or decision, call send_to_task "
               "with the question. Never say that there was nothing else because it is not here.")
 KIRO_VOICE = ("kirovoice", "kirovoiceagent", "kirovoicebot", "thekirovoiceagent", "yourself", "assistant", "theassistant")
-_LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}\b(?:kiro|kyro|kira|caro|karo|carol|cairo|cara|chiro) ?voice\b")   # as it is heard
+_ITS_NAME = r"\b(?:kiro|kyro|kira|caro|karo|carol|cairo|cara|chiro) ?voice\b"      # as it is heard
+_LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}" + _ITS_NAME)
+_AROUND_BACK = frozenset("a again alright and back can connect could d forward go hey i just let like me now of ok okay on over pass please put return s so switch take talk "
+                         "thank thanks the then through to transfer uh um us want will with would you".split())
 MAX_PASTE = 60_000
 MAX_OTHERS = 30                  # other sessions named in one answer
 BOTS_FRESH_SECONDS = 15.0
@@ -305,6 +308,17 @@ def norm(name: Any) -> str:
     return re.sub(r"[\W_]+", "", str(name or "")).lower()
 
 
+def only_back(words: str) -> bool:
+    """Do these words ask for Kiro Voice, or to go back, and for nothing else?"""
+    rest, named = re.subn(_ITS_NAME + r"|\bback to (?:the )?\w+ voice\b", " ", words.lower())    # whatever its name was heard as
+    said = re.findall(r"[^\W_]+", rest)
+    return (named > 0 or "back" in said) and all(word in _AROUND_BACK for word in said)
+
+
+def is_kiro_voice(name: str) -> bool:
+    return norm(name) in KIRO_VOICE or re.fullmatch(_ITS_NAME, name.strip().lower()) is not None
+
+
 def ago(seconds: float) -> str:
     if seconds < 90:
         return "just now"
@@ -338,6 +352,7 @@ class Orchestrator(QueueTools):
         self.cards: list[Card] = []
         self._shown_cards = 0
         self._line_latest = self._talk_before = ""      # for whoever is on the line: their latest message, and what was said before
+        self._came_with = ""             # the owner's words that led back to Kiro Voice
         self._asked_to_leave = ""        # the owner's words that sounded like going back when they were to be sent
         self._asked: dict[str, tuple[str, str]] = {}    # sessions without a task here that wait for the owner, and with what
         self._held_back: dict[str, int] = {}     # the news of a waiting approval to which a message was held back once
@@ -704,7 +719,7 @@ class Orchestrator(QueueTools):
         if self.direct:
             return line.came(self.line_name(), words)
         done, self._meanwhile = "".join(f"{x}\n" for x in self._meanwhile), []
-        return line.went(left, self._end_of(as_talk(talk), line.TALK_CLIP - 200) if talk else "", words,
+        return line.went(left, self._end_of(as_talk(talk), line.TALK_CLIP - 200) if talk else "", "" if only_back(words) else words,
                          f"Meanwhile, on the screen:\n{done}Do not ask about that again.\n" if done else "", bool(self.untold()))
 
     async def search(self, text: str) -> dict[str, Any]:
@@ -1629,11 +1644,21 @@ class Orchestrator(QueueTools):
         hits = await self._crew.search_memory(query)
         return {"found": fence("\n".join(f"- {safe_line(h, 400)}" for h in hits), 2500) if hits else "nothing"}
 
+    def _names(self, target: str) -> bool:
+        """Did the owner just say this name, or a word of it?"""
+        said = set(re.findall(r"[^\W_]+", self.last_words.lower()))
+        return any(word in said for word in re.findall(r"[^\W_]{3,}", target.lower()))
+
     async def _t_put_through(self, args: dict[str, Any]) -> dict[str, Any]:
         target = str(args.get("target") or "").strip()
-        if target.lower() in ("back", "you", "end", "") or (self.direct and norm(target) in KIRO_VOICE):
+        if target.lower() in ("back", "you", "end", "") or (self.direct and is_kiro_voice(target)):
+            if self.direct:
+                self._came_with = self.last_words
             self._connect("")
             return {"status": "you are talking to the owner yourself again"}
+        same = not self.direct and bool(self._came_with) and self.last_words.startswith(self._came_with)
+        if same and (only_back(self.last_words) or not self._names(target)):
+            return dict(line.HERE)      # the words that led here do not lead away again, unless they name somebody as well
         task, peer, hits = await self._target(target)
         if hits:
             return self._which(hits)
@@ -1641,6 +1666,8 @@ class Orchestrator(QueueTools):
             self._connect(task.id)
         elif peer is not None:
             self._connect(f"{'session' if peer.get('session') else 'bot'}:{peer['name']}", peer)
+        elif same or is_kiro_voice(target):
+            return dict(line.HERE)
         else:
             rows = self._by_urgency(await self._crew.list_slots())
             return {"error": "no such task, Bot or session; use a name from these lists if one fits", "bots": [b["name"] for b in self.bots],
