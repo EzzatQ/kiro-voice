@@ -1,6 +1,6 @@
 # Repairs after the first calls
 
-**State:** in main since 2026-12-29. **Pull requests:** #23 the page, #25 the app, #28 words while speaking.
+**State:** in main since 2026-12-29. **Pull requests:** #23 the page, #25 the app, #28 words while speaking, #35 updates and a session's own work, #40 the screen said once.
 
 ## Goal
 
@@ -14,13 +14,20 @@ The first real calls showed faults that no test had. Each one is repaired and ha
 - **A tool's answer carries what the voice already said in that turn,** with the rule not to say it again.
 - **An answer with a numbered list near its start is recognised as the full text of its preview.** The voice had only 80 characters and went round in circles.
 - **Nova's planned words show at once, paler.** Nova sends the caption after the sound, so the voice could speak for ten seconds without words. Planned words are never kept as said.
+- **"Go on" after an interruption counts as told** when the voice tells the rest. That is judged by at least three words that the rest and the update share, so an update told in another language than it was
+  written in can still come twice.
+- **A session on the line that has only the start of its latest message looks in its own chat.** The app has the full message only if it arrived while the app was running.
+- **"Does anything need me?" is looked up every time.** If the voice spoke first, the list tells it to correct itself.
+- **The page and the app both log how a connection ended,** because the old logs did not show the cause of a drop.
+- **"It is on your screen" is said once.** The app waited one second for these words and then told the voice to say them. While the voice still speaks it now waits up to four.
 - One answer stays one line, also when the voice uses a tool in the middle of a sentence.
 
 ## Result
 
 - **Tested:** automated tests. With Nova, the last run of the app's part passed 13 of 13.
-- **Left:** at times the voice still says twice that something is on the screen.
+- **Later repairs, with Nova:** the four new cases of #35 passed 3 of 3 each, and 21 of 21 runs passed joined with #39. For #40, `show-me-the-command` passed 8 of 8; it had failed 3 of 8 before.
+- **Left:** why the connection dropped is not known. Talk splits a request at a pause of about three seconds.
 - **Not tested when it was merged:** another real call, and Gemini.
 
 Behaviours: `picks-up-after-a-drop`, `says-it-once`, `only-the-start`, `card-goes-away`, `the-right-one-on-the-line`, `more-while-an-approval-waits`, `not-told-once-replied`, `top-of-the-call`,
-`readable-conversation`, `words-while-speaking`, `control-goes-back`.
+`readable-conversation`, `words-while-speaking`, `control-goes-back`, `one-session-knows-its-work`.

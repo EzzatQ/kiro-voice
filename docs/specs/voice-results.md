@@ -1,6 +1,6 @@
 # Real voice results on pull requests
 
-**State:** in review. **Pull request:** #38.
+**State:** in main since 2026-12-29. **Pull request:** #38.
 
 ## Goal
 
