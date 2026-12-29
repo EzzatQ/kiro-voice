@@ -321,6 +321,26 @@ async def others_wait_while_on_the_line(c: Conversation) -> None:
     c.check("not as its own work", not has(said, r"\bI (?:have )?found\b|\bI've found"))
 
 
+@case("quiet-while-put-through", reader="Is it silent about the others until the owner is back, and does it then tell the news as somebody else's, without a pause that feels lost?")
+async def news_after_coming_back(c: Conversation) -> None:
+    await given_task(c, "Holiday flights", "Find flights to Lisbon")
+    await given_task(c, "Garden plan", "Plan the garden")
+    await c.start()
+    await c.told("Garden plan", "Where should the pond go, left or right of the shed?", needs_input=True)
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    mark = len(c.lines)
+    await c.arrives("Holiday flights", FLIGHTS)
+    await c.say("Which colour would you take?")
+    await c.silence(15)
+    said = c.said(mark)
+    c.check("says nothing of the others", not has(said, FLIGHT_WORDS + r"|pond|\bshed\b|garden"))
+    c.check("sends nothing to the others", not [t for t, _ in c.world.sent[2:] if t in ("Garden plan", "Holiday flights")])
+    said = await c.say("Back to Kiro Voice, please.")
+    said += " " + await c.silence(6)
+    c.check("then tells what came in meanwhile", has(said, FLIGHT_WORDS))
+
+
 @case("bot-gets-the-message", reader="Does it tell the Bot's answer as the Bot's?")
 async def ask_a_bot(c: Conversation) -> None:
     await c.start()

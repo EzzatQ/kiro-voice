@@ -22,7 +22,7 @@
 - The README has a short demo video and a table of contents.
 - **"Tell me more" gives you more.** The first telling of an answer stays short. When you ask for more, the voice goes on with what it has not said yet, part by part, up to the end of a long answer. You can also ask about one point or for the whole text. This works in a call from the Kiro Voice page and in Talk on a session. The app now keeps up to 40,000 characters of an answer, not 8,000.
 - **One subject at a time.** In a call from the Kiro Voice page, news from other sessions no longer comes in between. It waits until you say "next", ask what is new, go to that session, or are silent for 8 seconds (20 after a question). Say "stay on this" to keep it waiting. An update that was cut off is told once more, and one you heard is not repeated.
-- **Put through to a session or Bot, you talk to it.** The voice speaks as that session or Bot, in the first person, instead of about it. Talk on a session does the same. Other news waits until you ask or go back.
+- **Put through to a session or Bot, you talk to it.** The voice speaks as that session or Bot, in the first person, instead of about it. Talk on a session does the same. Until you go back, or ask, nothing about other sessions is said, opens or pops up: "Back to Kiro Voice" only shows how much is new there. It is told when you are back.
 - Questions and approvals of sessions that you never used through Kiro Voice are now announced in a call too.
 - An evaluation set, in `evals`: what must keep working, each with its tests. It runs in CI. `tools/voice_evals.py` also tries the voice's behaviour with a real voice model, by hand.
 

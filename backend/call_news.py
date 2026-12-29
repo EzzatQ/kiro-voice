@@ -88,7 +88,7 @@ class NewsQueue:
                  sleep: Callable[[float], Awaitable[Any]], busy: Callable[[], bool] = lambda: False,
                  asked: Callable[[], bool] = lambda: False,
                  cue: Callable[[list[Item], bool], Awaitable[None]] | None = None,
-                 changed: Callable[[], Awaitable[None]] | None = None, on_line: Callable[[], bool] = lambda: False) -> None:
+                 changed: Callable[[], Awaitable[None]] | None = None, on_line: Callable[[], str] = lambda: "") -> None:
         self._floor, self._give, self._blocked, self._spawn = floor, give, blocked, spawn
         self._clock, self._sleep, self._busy, self._asked, self._cue = clock, sleep, busy, asked, cue
         self._changed, self._on_line = changed, on_line
@@ -98,6 +98,8 @@ class NewsQueue:
         self._rest: _Telling | None = None       # what the voice said since it was cut off: perhaps the rest of it
         self._running = self._closed = self._next = False
         self._answered = False                   # the voice spoke since it was cut off
+        self._back_at: float | None = None       # the owner came back to Kiro Voice: what waited comes once the voice has greeted them
+        self._greeted = False
         self.topic: str | None = None            # None: nobody has begun one yet
         self.title = ""
         self.staying = False
@@ -128,6 +130,8 @@ class NewsQueue:
         return sorted(self._items, key=lambda item: (item.rank(), item.put_at))
 
     def _own(self, item: Item) -> bool:
+        if line := self._on_line():     # whatever was told there on request: the one on the line stays the subject
+            return item.topic in (None, line)
         return item.topic is None or item.topic == self.topic or (self.topic is None and not self._floor.owner_came)
 
     # What the owner wants
@@ -178,6 +182,13 @@ class NewsQueue:
             self._put_off = None
         self.topic, self.title = None, ""
 
+    def came_back(self) -> None:
+        """The owner left the one on the line. What waited meanwhile need not wait for a rest as well."""
+        self._back_at, self._greeted = self._clock(), False
+
+    def _welcome(self, now: float) -> bool:
+        return self._back_at is not None and (self._greeted or now - self._back_at >= TAKEN_WITHIN) and not (self._asked() or self._busy())
+
     # What happens in the call
 
     def voice_began(self) -> None:
@@ -208,6 +219,7 @@ class NewsQueue:
     def turn_done(self) -> bool:
         """Was this turn about the news?"""
         now = self._telling
+        self._greeted = True
         if now is None or now.began is None:
             if self._answered:
                 if self._rest is not None and self._rest.began is not None:
@@ -328,14 +340,15 @@ class NewsQueue:
         self._telling = _Telling(item, item.note(), self._clock(), (self.topic, self.title))
         self._put_off = self._rest = None
         self._next = self._next and not item.moves
-        if item.topic is not None and item.topic != self.topic:
+        self._back_at = None
+        if item.topic is not None and item.topic != self.topic and not self._on_line():
             self.topic, self.title, self.staying = item.topic, item.title, False
         self.count += 1
         return self._telling.text
 
     def _ready(self, now: float) -> Item | None:
         for item in self._waiting():
-            if not (self._own(item) or self._next or self.rest_left() == 0):
+            if not (self._own(item) or self._next or self._welcome(now) or self.rest_left() == 0):
                 item.due_at = None
                 continue
             if item.due_at is None:
@@ -388,7 +401,7 @@ class NewsQueue:
         """A sound for what has to wait: at once for an approval, else at the next pause, one for all."""
         assert self._cue is not None
         held = [item for item in self._waiting() if not self._own(item)]
-        for item in [item for item in held if item.approval()]:
+        for item in [item for item in held if item.approval()] if not self._on_line() else []:     # there it is one soft sign like the others
             again = item.sounded_at is not None
             if not again or now - item.sounded_at >= SOUND_AGAIN > item.sounded_at - item.put_at:
                 item.sounded_at = now
