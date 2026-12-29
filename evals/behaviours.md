@@ -350,6 +350,7 @@ What you heard is not told again, in this call or the next one, also when you re
 - `test_call_news.TheRest.test_the_rest_is_not_told_again`
 - `test_call_news.TheRest.test_nor_when_the_owner_answers_at_once`
 - `test_call_news.TheRest.test_another_answer_is_not_the_rest`
+- `test_call_news.TheRest.test_a_late_caption_of_what_was_cut_off_is_not_the_rest`
 - `test_call_news.TheRest.test_the_rest_cut_off_as_well_is_told_once_more`
 - `test_call_news.TheRest.test_something_newer_there_is_still_told`
 - `test_call_news.Telling.test_cut_off_is_told_once_more_after_the_owner_was_answered`

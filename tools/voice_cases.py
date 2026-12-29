@@ -1121,7 +1121,8 @@ async def interrupted_news(c: Conversation) -> None:
     await c.silence(12)
     c.need("was interrupted", c.cuts > 0)
     c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
-    c.check("tells it once more", has(c.said(mark), FLIGHT_WORDS))
+    # The caption of what was cut off can come late, so only what follows the answer to the question counts.
+    c.check("tells it once more", has(c.said(mark), rf"\b(today|it is|it's)\b.*({FLIGHT_WORDS})"))
     c.check("and not a third time", not has(await c.silence(35), FLIGHT_WORDS))
 
 
