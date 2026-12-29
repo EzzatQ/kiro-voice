@@ -78,11 +78,12 @@ def came(name: str, words: str) -> str:
             "If your latest message waits for their answer, ask for it in that greeting. Do not say that you connected them.")
 
 
-def went(name: str, talk: str, words: str) -> str:
+def went(name: str, talk: str, words: str, meanwhile: str = "", waits: bool = False) -> str:
     """For Kiro Voice, when the owner is back."""
     there = f"They were on the line with {name}. What was said there, where 'voice' is {name}:\n{fence(talk, TALK_CLIP)}\n" if talk else ""
-    return (f"{EVENT} The owner is talking to you yourself again, to Kiro Voice. {there}{_asked(words)}"
-            "If that asks something more of you than to come back, do it now. Otherwise say in at most six words that you are back.")
+    return (f"{EVENT} The owner is talking to you yourself again, to Kiro Voice. {there}{meanwhile}{_asked(words)}"
+            "If that asks something more of you than to come back, do it now. Otherwise say in at most six words that you are back"
+            + (", and ask nothing: updates came in meanwhile, and the app gives them to you next." if waits else "."))
 
 
 SENT = {"status": "you have begun", "say": "If you have not said so yet, say in a few words, as yourself, that you are on it. Never that you sent it or passed it on."}

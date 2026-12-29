@@ -62,6 +62,19 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `others-wait-while-on-the-line`
 - Real voice: `put-me-through`
 
+### quiet-while-put-through
+Put through to a session or Bot, nothing about the others comes by itself: no update, question or approval by voice, no "Next" and no "good moment to move on", nothing that opens or pops up on the page. This also holds after the owner asked what else is new, and for a question that was put before. The page only counts what waits, on "Back to Kiro Voice" and on the minimized control. Back in Kiro Voice, the voice says that it is back and then tells what waited, without another rest.
+
+- `test_line.Calls.test_other_news_waits_while_somebody_is_on_the_line`
+- `test_line.Calls.test_after_next_the_one_on_the_line_stays_the_subject`
+- `test_line.Calls.test_a_question_from_before_is_not_put_to_the_one_on_the_line`
+- `test_line.Calls.test_what_the_owner_does_on_the_screen_about_others_is_for_kiro_voice`
+- `reduce.test.mjs: the topic, what waits, and the moment to move on`
+- `ui/call.shot.mjs: elsewhere computer`
+- `ui/call.shot.mjs: elsewhere phone`
+- `ui/call.shot.mjs: elsewhere low`
+- Real voice: `news-after-coming-back`
+
 ### a-voice-for-each
 Each Bot and session speaks with a voice of its own when the owner is put through to it, with every voice service. Without a choice they differ from each other and from Kiro Voice as far as the service has voices for the owner's languages, and stay the same from call to call. In Settings the owner picks others or turns it off.
 

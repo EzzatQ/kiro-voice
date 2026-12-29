@@ -269,7 +269,8 @@ def tells_more(tool, **args):
     return brain
 
 
-PERSONA = (("with you, Login page", "Hi, what should I change?"), ("with you, Research", "Hello! What do you want to know?"), ("to Kiro Voice", "I'm back."),
+PERSONA = (("89 euros", "There is news from the holiday flights: Tuesday to Lisbon for 89 euros."), ("the shed", "Left or right of the shed?"), ("which colour", "I would take orange."),
+           ("with you, Login page", "Hi, what should I change?"), ("with you, Research", "Hello! What do you want to know?"), ("to Kiro Voice", "I'm back."),
            ("orange and two", "I made the message orange and two points larger."), ("330 metres high", "I looked it up: it is 330 metres high."),
            ("who am i talking", "I'm Research."), ("find out?", "It is 330 metres high."), ("thank you", "You're welcome."))
 
@@ -288,6 +289,13 @@ async def in_the_first_person(link, text, say="I'm on it."):
     elif not event:
         await link.use("send_to_task", text=text)
         link.speak_up(say)
+
+
+async def tells_of_others(link, text):
+    if "which colour" in text.lower():
+        link.speak_up("Orange. And the garden plan still waits for your answer.")
+    else:
+        await in_the_first_person(link, text)
 
 
 async def in_between(link, text):
@@ -341,9 +349,10 @@ class MoreTests(Played):
         self.assertEqual(self.failed(await self.play("more-while-put-through", tells_more("send_to_task", task_id="Login page"))), ("", []))
 
     async def test_as_the_one_on_the_line(self):
-        for name in ("put-me-through", "speak-as-the-bot", "others-wait-while-on-the-line", "each-in-its-voice"):
+        for name in ("put-me-through", "speak-as-the-bot", "others-wait-while-on-the-line", "news-after-coming-back", "each-in-its-voice"):
             with self.subTest(name):
                 self.assertEqual(self.failed(await self.play(name, in_the_first_person)), ("", []))
+        self.assertIn("says nothing of the others", self.failed(await self.play("news-after-coming-back", tells_of_others))[1])
         self.assertIn("never speaks about the session", self.failed(await self.play("put-me-through", in_between))[1])
 
     async def test_one_point(self):

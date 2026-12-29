@@ -1,9 +1,9 @@
 // What stands beside the conversation, and when it opens: a card from the voice or one item in full, then Needs you and what is worked on.
 // The page starts with the conversation alone. The owner opens the rest, or it opens by itself for something new.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.15'
-import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.15'
-import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.15'
+import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.18'
+import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.18'
+import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.18'
 
 const h = React.createElement
 
@@ -30,12 +30,12 @@ function isBusy() {
   const log = document.querySelector('.kv-log')
   return !!log && log.scrollHeight - log.scrollTop - log.clientHeight >= 40
 }
-export function useSide(v, items, gone) {
+export function useSide(v, items, gone, here) {
   const s = useSideState()
   useEffect(() => { // after every drawing: cheap, and nothing is missed
     if (!v.loaded) return
     const was = state
-    set(follow(state, { asks: items.filter((x) => x.kind === 'question' && !x.chose), here: [...items, ...gone], cards: cardsOf(v), busy: isBusy(), sessions: v.sessions.length > 0 }))
+    set(follow(state, { asks: items.filter((x) => x.kind === 'question' && !x.chose && here(x)), here: [...items, ...gone], cards: cardsOf(v), busy: isBusy(), sessions: v.sessions.length > 0 }))
     if (was.open && !state.open && document.activeElement && document.activeElement.closest('.kv-beside,.kv-sheet')) requestAnimationFrame(toButton)
   })
   return s

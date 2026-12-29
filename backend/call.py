@@ -158,7 +158,7 @@ class Call:
     def _new_queue(self) -> NewsQueue:
         return NewsQueue(self._floor, give=self._give, blocked=lambda: self._between, spawn=self._spawn,
                          clock=self._clock, sleep=self._sleep, busy=lambda: bool(self._tool_jobs) or self._owes_answer(), asked=self._voice_asked,
-                         cue=self._held_back, changed=self._show_topic, on_line=lambda: bool(self._desk and self._desk.direct))
+                         cue=self._held_back, changed=self._show_topic, on_line=lambda: self._desk.line_key() if self._desk else "")
 
     def _voice_asked(self) -> bool:
         """Did the last thing said come from the voice, and is it the owner's turn now?"""
@@ -971,7 +971,7 @@ class Call:
 
     async def _held_back(self, items: list[Item], again: bool) -> None:
         announce = items[0].announce or {}
-        kind = "approval" if items[0].approval() else announce.get("kind", "")
+        kind = announce.get("kind", "") if self._desk.line_key() else "approval" if items[0].approval() else announce.get("kind", "")
         await self._send({"t": "held", "kind": kind, "title": items[0].title, "count": len(items), "again": again})
 
     async def _show_topic(self) -> None:
@@ -981,7 +981,7 @@ class Call:
         news = self._news
         left = news.rest_left()
         ends = 0.0 if math.isinf(left) else self._clock() + left
-        view = {"topic": {"key": news.topic or "", "title": news.title}, "phase": news.phase, **self._desk.updates_view()}
+        view = {"topic": {"key": news.topic or "", "title": news.title}, "line": self._desk.line_key(), "phase": news.phase, **self._desk.updates_view()}
         if self._topic_shown[0] != view or abs(self._topic_shown[1] - ends) > 1:
             self._topic_shown = (view, ends)
             await self._send({"t": "topic", **view, "left": None if math.isinf(left) else math.ceil(left)})
@@ -1088,6 +1088,10 @@ class Call:
             self._start_renewal("the owner is put through" if key else "the owner is back", to=key)
             if greet:
                 await self._note(desk.connected_note(words, left, talk))
+                if not key:
+                    for update in desk.untold():
+                        self._put_update(update)
+                    self._news.came_back()
 
     # Trouble
 
