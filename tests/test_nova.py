@@ -106,6 +106,34 @@ class NovaTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(got[2].args, {"title": "Flight"})
         self.assertEqual(got[3].text.strip(), "On it.")
 
+    def sound(self, id_="a", pcm=b"\1\2"):
+        return {"audioOutput": {"contentId": id_, "content": base64.b64encode(pcm).decode()}}
+
+    async def test_the_rest_of_an_interrupted_answer_is_not_played(self):
+        cut = {"contentEnd": {"contentId": "a", "type": "AUDIO", "stopReason": "INTERRUPTED"}}
+        await self.feed(self.sound(), cut, self.sound(), *text("s", "ASSISTANT", "And then", "SPECULATIVE"), self.sound("b"), *text("u", "USER", "stop"), self.sound("c", b"\3\4"))
+        got = [await self.next() for _ in range(4)]
+        self.assertEqual([type(e) for e in got], [link.Sound, link.Cut, link.Words, link.Sound])
+        self.assertEqual(got[3].pcm, b"\3\4")
+
+    async def test_the_new_answer_is_played_when_its_question_came_before_the_interruption(self):
+        cut = {"contentEnd": {"contentId": "a", "type": "AUDIO", "stopReason": "INTERRUPTED"}}
+        await self.feed(self.sound(), *text("u", "USER", "stop"), cut, self.sound("b"))
+        self.assertEqual([type(await self.next()) for _ in range(4)], [link.Sound, link.Words, link.Cut, link.Sound])
+
+    async def test_an_interruption_without_words_mutes_nobody_for_long(self):
+        cut = {"contentEnd": {"contentId": "a", "type": "AUDIO", "stopReason": "INTERRUPTED"}}
+        await self.feed(self.sound(), cut)
+        self.assertEqual([type(await self.next()) for _ in range(2)], [link.Sound, link.Cut])
+        await self.p.note("news")
+        await self.feed(self.sound("b"))
+        self.assertIsInstance(await self.next(), link.Sound)
+        await self.feed(cut)
+        self.assertIsInstance(await self.next(), link.Cut)
+        self.clock.now += 6
+        await self.feed(self.sound("c"))
+        self.assertIsInstance(await self.next(), link.Sound)
+
     async def test_both_interruption_signals(self):
         await self.feed({"contentEnd": {"contentId": "a", "type": "AUDIO", "stopReason": "INTERRUPTED"}},
                         *text("i", "ASSISTANT", '{ "interrupted" : true }'))

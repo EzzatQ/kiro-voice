@@ -1,13 +1,14 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.35'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.35'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.35'
-import { Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.35'
-import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.35'
-import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.35'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.35'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.13'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.13'
+import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.13'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.13'
+import { Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.13'
+import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.13'
+import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.13'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.13'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -123,7 +124,7 @@ export function StartButtons({ label, disabled, onStart }) {
 }
 
 // How a call starts, from any surface.
-export const startOptions = (api, settings) => ({ api, provider: settings.config.provider, stay: true, halfDuplex: settings.config.audioOutput === 'speakers', audio: { deviceId: read(LS_MIC, ''), echoCancellation: true } })
+export const startOptions = (api, settings) => ({ api, provider: settings.config.provider, stay: true, speakers: heardAloud(settings.config.audioOutput), audio: { deviceId: read(LS_MIC, ''), echoCancellation: true } })
 
 function useWidth() {
   const ref = useRef(null)

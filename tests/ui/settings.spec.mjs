@@ -184,3 +184,16 @@ test('a time for debug logs that would delete some now asks first', async ({ pag
   await row.selectOption('Never')
   await expect.poll(days).toBe(0)
 })
+
+test('stop when I talk belongs to speakers', async ({ page, open }) => {
+  await open({ tab: 'settings', keys: 'saved' }, {})
+  const it = page.getByRole('switch', { name: 'Stop when I talk' })
+  await expect(it).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Speakers' }).check()
+  await expect(it).toBeChecked()
+  await it.click()
+  await expect.poll(async () => (await config(page)).audioOutput).toBe('speakers-only')
+  await expect(page.getByRole('radio', { name: 'Speakers' })).toBeChecked()
+  await it.click()
+  await expect.poll(async () => (await config(page)).audioOutput).toBe('speakers')
+})

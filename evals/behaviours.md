@@ -416,15 +416,40 @@ Speech that arrives much faster than it plays is played whole and in order. It n
 - Live (call): ask for an answer of about a minute and listen for jumps.
 
 ### interrupting
-Talking over the voice stops it at once when "I listen with" is Headset. With Speakers the microphone is off while it talks, on purpose.
+Talking over the voice makes it quiet within a second, before the voice service has noticed. If the service hears nobody, it was a noise, and the voice goes on
+where it was. This holds with a headset and with speakers, and also when the service has sent its whole answer and the page only plays the rest. With
+speakers the voice must not stop at its own echo: the page sends silence in its place until somebody speaks over it. With "Stop when I talk" off,
+the microphone is off while the voice talks. The debug log says what stopped the voice.
 
 - `worklets.test.mjs: flushing empties it and says so once`
 - `line.test.mjs: interrupted flushes; closed lets go of the microphone too`
+- `test_call_sound.Events.test_the_rest_of_the_sentence_does_not_hold_the_new_answer_back`
 - `test_nova.NovaTests.test_both_interruption_signals`
-- `test_call_sound.SoundUp.test_loudspeaker_mode`
+- `test_nova.NovaTests.test_the_rest_of_an_interrupted_answer_is_not_played`
+- `test_nova.NovaTests.test_the_new_answer_is_played_when_its_question_came_before_the_interruption`
+- `test_call_sound.SoundUp.test_the_microphone_stays_on_while_the_voice_plays`
+- `test_call_sound.Events.test_the_voice_is_quiet_at_once_when_the_owner_talks`
+- `test_call_sound.Events.test_after_a_noise_the_voice_goes_on_where_it_was`
+- `test_call_sound.Events.test_steady_noise_does_not_silence_the_voice_for_good`
+- `test_call_sound.Events.test_an_answer_to_words_over_the_rest_does_not_wait_behind_it`
+- `test_call_news.Telling.test_what_was_held_back_was_not_heard`
+- `worklets.test.mjs: held back, it is silent and keeps its place; flushing ends that`
+- `test_call_sound.Events.test_talking_over_the_rest_of_a_complete_answer_stops_it`
+- `test_call_sound.Events.test_a_late_transcript_of_the_question_stops_nothing`
+- `line.test.mjs: with speakers, echo goes on as silence and the owner is let through while the voice plays`
+- `gate.test.mjs: the owner comes through within half a second, first word included`
+- `gate.test.mjs: one short word is enough`
+- `ui/settings.spec.mjs: stop when I talk belongs to speakers`
+- `line.test.mjs: speakers without interrupting: only silence while the voice plays, all of it afterwards`
+- `test_call_sound.Events.test_the_log_tells_what_stopped_the_voice`
+- `gate.test.mjs: the echo of the voice never opens it`
+- `gate.test.mjs: a voice that was stopped by its own echo soon goes on undisturbed`
 - Real voice: `interrupt`
+- Real voice: `interrupt-with-one-word`
+- Real voice: `interrupt-the-rest`
 - Real voice: `stay-after-it-was-named`
 - Live (call): with a headset, interrupt a long answer.
+- Live (call): with speakers, on a computer and on a phone, let the voice give a long answer and say nothing: it must not stop. Then say "stop" over the next one.
 
 ### no-false-reconnect
 Talking for a long time without an answer is not a dead connection. A really dead one is replaced, and what is said meanwhile arrives.

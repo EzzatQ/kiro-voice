@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import logging
 import re
 import shutil
@@ -92,6 +93,8 @@ class Speech:
         return bool(self._tool)
 
     def __call__(self, text: str, language: str) -> bytes:
+        if (made := self._made.get((text, language))) is not None:
+            return made                  # not behind the line that another call has made just now: it would come late
         with self._one:
             return self._spoken(text, language)
 
@@ -251,6 +254,9 @@ class Conversation:
         self._mic: deque[bytes] = deque()
         self._open_calls: dict[str, tuple[str, dict[str, Any]]] = {}     # asked by the voice and not answered to it
         self._playing, self._plays_until, self._active_at = False, 0.0, 0.0
+        self._left: float | None = None     # seconds of the voice that are held back
+        self.goes_on = 0                    # times the voice went on after it was held back
+        self.quiet_at: float | None = None  # since when the voice is silent because the owner talked
         self._error = self._closed = ""
 
     # what the call sees as its page
@@ -260,8 +266,16 @@ class Conversation:
             self._write("voice" if m["role"] == "assistant" else "heard", m["text"], whole=m["cumulative"], join=True)
         elif kind == "interrupted":
             self.cuts += 1
-            self._plays_until = self.clock()
+            self._plays_until, self._left = self.clock(), None
+            self.quiet_at = self.quiet_at or self.clock()
             self._write("note", "The voice was interrupted.")
+        elif kind == "hush":
+            if m["on"]:
+                self._left, self._plays_until, self.quiet_at = max(0.0, self._plays_until - self.clock()), math.inf, self.clock()
+            elif self._left is not None:
+                self._plays_until, self._left, self.quiet_at = self.clock() + self._left, None, None
+                self.goes_on += 1
+            self._write("note", "The voice is quiet at once." if m["on"] else "The voice goes on where it was.")
         elif kind == "state" and m["state"] == "reconnecting":
             self.reconnects += 1
             self._write("note", "A new connection was opened.")
@@ -289,7 +303,11 @@ class Conversation:
     async def send_bytes(self, pcm: bytes) -> None:
         self._active_at = self.clock()
         self._playing = True
-        self._plays_until = max(self._plays_until, self.clock()) + len(pcm) / 2 / VOICE_RATE
+        seconds = len(pcm) / 2 / VOICE_RATE
+        if self._left is not None:
+            self._left += seconds
+            return
+        self._plays_until = max(self._plays_until, self.clock()) + seconds
 
     def _write(self, who: str, text: str, *, whole: bool = False, join: bool = False) -> None:
         last = self.lines[-1] if self.lines else None

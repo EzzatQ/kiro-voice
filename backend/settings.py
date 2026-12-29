@@ -152,7 +152,7 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "improvePrompts": (True, _yes_no),
     "confirmBeforeSending": (False, _yes_no),
     "allowOtherSessions": (False, _yes_no),
-    "audioOutput": ("headset", _one_of("headset", "speakers")),
+    "audioOutput": ("headset", _one_of("headset", "speakers", "speakers-only")),
     "voice": ("", _text(r"[A-Za-z0-9_\-]{1,64}", "is not a valid voice name")),
     "voiceName": (dict.fromkeys(VOICE_PROVIDERS, ""), _voices),
     "ownVoices": (True, _yes_no),       # each Bot and session that the owner is put through to has its own
