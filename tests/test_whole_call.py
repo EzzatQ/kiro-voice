@@ -108,6 +108,8 @@ class WholeCallTests(call_fakes.CallCase):
         await self.time.advance(5)
         await self.drops()
         self.assertIn("voice: one two three four five ...", self.link.setup.instructions("en-US"))
+        await self.time.advance(2)
+        self.assertIn("nobody heard it:\n<<<SESSION_DATA\nsix seven eight nine ten\n", self.notes("The connection of this call broke")[0])
 
     async def test_what_the_voice_said_before_a_tool_answered_is_not_said_again(self):
         await self.open()

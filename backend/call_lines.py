@@ -60,13 +60,21 @@ class Turn:
 
     def heard_since(self, now: float) -> str:
         """The words that were played by now and have no caption yet, as well as the length of the sound tells it."""
-        if self._began is None or not self.planned:
-            return ""
+        words, reached = self._reached(now)
+        return words[len(self.said.text):reached].strip()
+
+    def unsaid(self, now: float) -> str:
+        words, reached = self._reached(now)
+        return words[max(reached, len(self.said.text)):].strip()
+
+    def _reached(self, now: float) -> tuple[str, int]:
         words = " ".join(self.planned.split())
+        if self._began is None or not words:
+            return words, 0
         reached = int(len(words) * min(1.0, (now - self._began) / max(self._seconds, 0.1)))
         if reached < len(words):
             reached = words.rfind(" ", 0, reached + 1)
-        return words[len(self.said.text):max(0, reached)].strip()
+        return words, max(0, reached)
 
 
 @dataclass

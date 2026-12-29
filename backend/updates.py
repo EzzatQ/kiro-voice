@@ -26,6 +26,7 @@ class Stood:
     title: str = ""
     staying: bool = False
     cut: bool = False
+    unsaid: str = ""            # what the voice was about to say, as far as the vendor told it
 
 
 @dataclass

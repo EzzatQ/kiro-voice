@@ -63,6 +63,7 @@ What the voice said before a tool answered is not said again after it, and no an
 
 - `test_whole_call.WholeCallTests.test_what_the_voice_said_before_a_tool_answered_is_not_said_again`
 - `test_voice_evals.MoreTests.test_an_answer_that_begins_again_is_found`
+- Real voice: `show-me-the-command`
 
 ### only-the-start
 An answer reaches the voice in full, also when it has a numbered list near its start. If only the short start of it can be read, the voice says so once and does not guess the rest.
@@ -70,17 +71,20 @@ An answer reaches the voice in full, also when it has a numbered list near its s
 - `test_live.FeedTests.test_a_preview_matches_its_message_despite_markdown`
 - `test_orchestrator.BotChatTests.test_a_cut_off_answer_is_told_as_one_and_nobody_guesses_the_rest`
 - Real voice: `only-the-start`
+- Real voice: `a-list-in-a-bots-answer`
 
 ### more-while-an-approval-waits
 More work for a task that waits for an approval is sent on, or the owner hears plainly that it was not sent.
 
 - `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
+- `test_voice_rules.SaysWhatIsTrue.test_an_approval_that_the_owner_knows_is_not_announced_again_after_more_work`
 - Real voice: `more-while-an-approval-waits`
 
 ### the-right-one-on-the-line
 A session whose name ends with the name of a Bot is not mistaken for that Bot. If nothing fits, the voice asks.
 
 - `test_orchestrator.BotChatTests.test_a_session_whose_title_ends_with_a_bots_name_is_not_the_bot`
+- Real voice: `a-session-named-after-a-bot`
 
 ### tell-me-more
 "Tell me more" brings what was not said yet, never the same summary again, up to the end of a long answer. The owner can also ask about one point, or for the whole text word for word. The app remembers how far the voice has read. It says that something is not in an answer only after it has read all of it, and "that was all" only after it has told all of it. None of this goes to the session.
@@ -421,6 +425,7 @@ After a call its words stay on the page, also after a restart. "Continue call" g
 An update that the voice had begun to tell is not told again when the owner has written to that session or Bot since.
 
 - `test_orchestrator.BotChatTests.test_an_answer_the_owner_already_replied_to_is_not_told_again`
+- Real voice: `replied-before-it-was-told`
 
 ### picks-up-after-a-drop
 When the connection between page and app breaks and comes back, the call is still on the same subject, and "stay on this" still holds. Was the voice cut off, or the owner not answered, then the voice goes on there by itself.
@@ -620,6 +625,7 @@ During a call one line says what the call is about, how many updates wait elsewh
 - `ui/call.shot.mjs: topic low`
 - `reduce.test.mjs: the topic, what waits, and the moment to move on`
 - Live (Kiro Crew): let two sessions finish while you talk about a third. See the number go up, wait for the quiet, press "Stay on this", then say "next".
+- Real voice: `a-session-named-after-a-bot`
 
 ### held-sounds
 An update that waits makes one soft tick, an approval a clearer double sound. The tick has its own switch in Settings. A sound never cuts off what the person says.

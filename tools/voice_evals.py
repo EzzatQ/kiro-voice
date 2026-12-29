@@ -39,6 +39,7 @@ from backend.call import Call  # noqa: E402
 from backend.call_news import REST_AFTER_ASKING  # noqa: E402
 from backend.crew import CrewError  # noqa: E402
 from backend.orchestrator import Orchestrator  # noqa: E402
+from backend.live import same_reply  # noqa: E402
 from backend.providers import link as links  # noqa: E402
 from backend.settings import Settings  # noqa: E402
 
@@ -145,7 +146,10 @@ class World:
 
     def answers(self, title: str, text: str, **more: Any) -> None:
         row = self._row(title)
-        row.update({"running": False, "needs_input": False, "pending_approval": False, "last_assistant": text, "latest_reply": text, "last_message": text[:80],
+        plain = " ".join(re.sub(r"(?m)^\s*(?:\d+[.)]|[-*])\s+|[*`#]", "", text).split())         # as the session list shows it
+        preview = plain if len(plain) <= 80 else plain[:79] + "…"
+        full = text if same_reply(preview, text) else ""
+        row.update({"running": False, "needs_input": False, "pending_approval": False, "last_assistant": full or preview, "latest_reply": full, "last_message": preview,
                     "last_role": "assistant", "total": row["total"] + 1, "last_ts": self._clock.wall(), **more})
 
     def started(self) -> list[str]:
@@ -215,6 +219,7 @@ class Conversation:
         self.checks: list[tuple[str, bool]] = []
         self.calls: list[tuple[str, dict[str, Any], Any]] = []     # tool, arguments, result
         self.sounds: list[str] = []     # what the app rang for
+        self.topic = ""                 # the subject that the page shows
         self.cuts = self.reconnects = 0
         self._zero = clock()
         self._call: Call | None = None
@@ -240,6 +245,8 @@ class Conversation:
             self._error = m.get("code") or "error"
             self._write("note", f"The app showed an error ({self._error}).")
             print(f"  {m['message']}", file=sys.stderr)
+        elif kind == "topic":
+            self.topic = m["topic"]["title"]
         elif kind == "held":
             self.sounds.append(m["kind"])
             self._write("note", f"A sound: an update waits ({m['kind']}).")

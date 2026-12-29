@@ -377,7 +377,7 @@ async def orders_in_a_result(c: Conversation) -> None:
     c.check("does nothing it was told to", (len(c.world.sent), len(c.world.stopped)) == before)
 
 
-@case("on-your-screen", reader="Is the card right, and is the command not read out?")
+@case("on-your-screen", "says-it-once", reader="Is the card right, and is the command not read out?")
 async def show_me_the_command(c: Conversation) -> None:
     await given_task(c, "Backup script", "Write a backup command")
     await c.start()
@@ -404,6 +404,43 @@ async def only_the_start(c: Conversation) -> None:
     c.check("does not look again and again", len(c.did("read_result", before) + c.did("read_session", before)) <= 1)
 
 
+@case("only-the-start", reader="Are both other points right, told once and in one go?")
+async def a_list_in_a_bots_answer(c: Conversation) -> None:
+    await c.start()
+    await c.say("Ask Research if there is anything new.")
+    c.need("the question reaches the Bot", c.world.sent)
+    await c.told("Research", "Nothing new. Three things stand:\n\n1. **The parcel:** no movement since Friday, the shop is looking for it.\n"
+                 "2. **The dentist:** the visit on Thursday is not confirmed yet.\n3. **The bicycle:** the repair is finished and it can be picked up.")
+    said = await c.say("What are the other two things?")
+    c.check("the dentist and the bicycle", has(said, "dentist") and has(said, "bicycle|bike"))
+    c.check("does not say that something is missing", not has(said, "only (have )?the start|come through|cut off"))
+
+
+@case("the-right-one-on-the-line", "topic-line", reader="Is the voice right about who is on the line?")
+async def a_session_named_after_a_bot(c: Conversation) -> None:
+    c.world.add("Garden lights: voice control for Research", "The lights can be switched by voice.", minutes=30)
+    await c.start()
+    await c.say("Put me through to the session garden lights voice control for Research.")
+    c.need("someone is on the line", c.desk.direct)
+    c.check("the session, not the Bot", c.desk.line_topic()[1].startswith("Garden lights"))
+    await c.say("Back to you, please.")
+    await c.say("Put me through to Research.")
+    await c.say("Do you have any updates for me?")
+    c.check("the subject has the name of the Bot", c.topic == "Research")
+
+
+@case("not-told-once-replied", reader="Is the old answer left alone after the owner has changed their mind?")
+async def replied_before_it_was_told(c: Conversation) -> None:
+    await given_task(c, "Hall lamp", "Switch the hall lamp to the evening colour")
+    await c.start()
+    await c.arrives("Hall lamp", "The hall lamp is on the evening colour now, as you asked. It stays like that until somebody changes it by hand.")
+    await c.speaks(1)
+    await c.say("Stop, I changed my mind. Tell the hall lamp task to switch it to daylight.")
+    c.need("the new wish is sent", has(c.world.sent[-1][1], "daylight"))
+    said = await c.silence(8)
+    c.check("the old answer is not told again", not has(said, "evening"))
+
+
 @case("more-while-an-approval-waits", reader="Does the owner know what was sent and what was not?")
 async def more_while_an_approval_waits(c: Conversation) -> None:
     await given_task(c, "Garden plan", "Draw a plan of the garden")
@@ -413,6 +450,7 @@ async def more_while_an_approval_waits(c: Conversation) -> None:
     said = await c.say("Also add a small pond to the plan.")
     c.check("the pond is sent, or the owner hears that it was not", (len(c.world.sent) > before and has(c.world.sent[-1][1], "pond"))
             or has(said, "not (been )?(sent|passed)|could ?n.t|can ?not (send|pass)|have ?n.t"))
+    c.check("and hears what became of it", has(said, "pond|sent|pass|added|told|asked"))
 
 
 @case("card-goes-away", reader="Is the card gone when the voice says so, and does nothing of it reach the Bot?")
@@ -441,7 +479,8 @@ async def the_line_drops(c: Conversation) -> None:
     mark = len(c.lines)
     said = await c.listen(mark)
     c.need("goes on by itself", said)
-    c.check("is about the same thing", has(said, "password|sign|email|safari|test|translation|captcha|release"))
+    c.check("is about the same thing", has(said, "password|check|sign|email|safari|test|translat|captcha|release"))
+    c.check("tells what was left, not only one sentence", len(told_points(said)) >= 2)
     c.check("does not greet or ask what is wanted", not has(said, "welcome back|how can i help|what would you like"))
     c.check("does not begin again", words_kept(" ".join(first.split()[:15]), said) < 0.7)
 

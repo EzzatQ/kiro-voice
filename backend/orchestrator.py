@@ -1163,11 +1163,14 @@ class Orchestrator:
             if before.get("pending_approval") and self._hold_back(peer["id"], before.get("total") or 0):
                 return NOT_BY_WORDS
             sent = await self._crew.send_chat(peer["id"], self._brief(text))  # refused: no task is left behind
-            self.updates.settle(peer["id"], text)
+            if not before.get("pending_approval"):
+                self.updates.settle(peer["id"], text)
             self.updates.answered(peer["id"])
             _ABOUT.set(self._subject_of(None, peer))
             task = self._new(peer["name"], "chat", peer["id"])
             task.baseline = before.get("total") or 0
+            if before.get("pending_approval"):
+                task.status = APPROVAL          # as the owner was told before the message was held back
             self.ledger.save()
             out = {"task_id": task.id, "status": "queued behind its current step" if sent.get("queued") else "sent", "session": fence(peer["name"], 100)}
         else:
@@ -1210,11 +1213,14 @@ class Orchestrator:
             return {"status": "sent"}
         before = await self._read(task)
         sent = await self._crew.send_chat(task.target, self._brief(text))
-        self.updates.settle(task.target, text)
         self.updates.answered(task.target)
         task.again, task.followed = False, True
         task.baseline, task.sent_at = before.get("total") or 0, self._clock()
-        self._set(task, WORKING, "", told=True)
+        if task.status == APPROVAL and before.get("pending_approval"):      # it still waits for the tap, and the owner knows that
+            self.ledger.save()
+        else:
+            self.updates.settle(task.target, text)
+            self._set(task, WORKING, "", told=True)
         return {"status": "queued behind its current step" if sent.get("queued") else "sent"}
 
     async def _answered(self, title: str, text: str) -> None:

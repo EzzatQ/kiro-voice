@@ -46,6 +46,7 @@ REST_AFTER, REST_ANYWAY = 5.0, 60.0     # seconds of a pause until the connectio
 HELD_SOUND = 320_000                    # 10 s of the owner's words while a new connection opens
 END_WITHIN = 2.0
 ECHO_EVERY = 10
+CARD_WAIT = 0.5
 SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
 EVENT = "[SESSION EVENT]"
 
@@ -56,6 +57,7 @@ _CODE = re.compile(r"[A-Za-z0-9_:.\-]{1,60}")
 _OWN_TOOLS = {"set_language", "stop_listening"}
 _CALL_TOOLS = {*_OWN_TOOLS, "next_update", "stay_on_this"}
 _READS = {"read_result", "read_session"}
+_SHOWS = {"show_card", "hide_card"}
 _NO_SUBJECT = {"list_open", "put_through"}      # all of them at once, or back to the voice itself
 _ALREADY = ("You said this aloud before this answer came, and the owner heard it. Go on from there: say only what is new in the answer, and none of this again, "
             "not in other words either. If the answer shows that it was wrong, put it right in one sentence. If nothing is new, end your turn.")
@@ -385,7 +387,7 @@ class Call:
                     self._news.move(stood.key, stood.title)
                     self._news.staying = stood.staying
                 if stood.cut:
-                    self._news.put(Item(prompts.picking_up, wanted=lambda: not self._desk.last_words))
+                    self._news.put(Item(lambda: prompts.picking_up(stood.unsaid), wanted=lambda: not self._desk.last_words))
             await self._send_tasks()
             for update in self._desk.untold():
                 self._put_update(update)
@@ -693,6 +695,8 @@ class Call:
         await self._ready.wait()
         if link is None or not self._live:
             return
+        if call.name in _SHOWS and self._desk is not None and not self._turn.text:
+            await self._sleep(CARD_WAIT)        # "it is on your screen" is often on its way, and its words come after the call
         if self._desk is not None and isinstance(result, dict) and not self._turn.over and (said := self._turn.text):
             result = {**result, "already_said": said[-SAID_BEFORE:], "go_on": _ALREADY}
         if not await self._to_link(link.answer(call.id, call.name, result,
@@ -1070,8 +1074,9 @@ class Call:
 
     def _stands(self) -> Stood:
         line = self._lines.latest
-        return Stood(self._news.topic or "", self._news.title, self._news.staying,
-                     cut=self._floor.answering or self._floor.audible or (line is not None and line.who == "owner"))
+        speaking = self._floor.answering or self._floor.audible
+        return Stood(self._news.topic or "", self._news.title, self._news.staying, unsaid=self._turn.unsaid(self._clock()) if speaking else "",
+                     cut=speaking or (line is not None and line.who == "owner"))
 
     def _spoken(self) -> list[tuple[str, str]]:
         """The conversation, with what the owner has just heard of an answer that has no caption yet."""
