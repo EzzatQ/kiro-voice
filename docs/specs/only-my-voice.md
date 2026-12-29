@@ -76,7 +76,7 @@ A new section "Who it listens to" with both switches. "Confirm before sending" m
 - Both parts are built as described above, with a set-up step, the section "Who it listens to" in Settings, and the notices on the call page and the small control.
 - **Tested:** the automated checks, among them the model opening in Chromium under Kiro Crew's page and file rules, and the pages at computer and phone size and in a low window. With public recordings and the app's own code, words of the owner that came through: 94% in quiet, 91% with noise 15 dB below the voice, 80% at 8 dB, 23% at 3 dB. Of others: 0%, 0%, 2.9%, 0%.
 - **Not tested:** a real call, a real Kiro Crew, a phone, Safari, an office with this version, other languages, and voice services other than Nova.
-- **Left:** in loud surroundings the owner is missed often. "That was me" and push to talk help there.
-- **Real voice:** the cases of `confirm-before-sending` have not run yet.
+- **Left:** in loud surroundings the owner is missed often. "That was me" and push to talk help there. The repair of short results that are told twice is work of its own.
+- **Real voice (Nova):** the five new cases passed 28 of 30 runs, nine older cases 9 of 9, once each. Nothing went out before the press, and the voice never claimed that it had. Both failures, in `confirm-on-the-line`, told a result twice: an answer under 2 s counts as heard only when it has three longer words of the news in it, and "Done. The message is orange." has two. `main` does the same without this feature.
 
 Behaviours: `only-my-voice`, `confirm-before-sending` in `evals/behaviours.md`.
