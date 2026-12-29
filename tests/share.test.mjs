@@ -20,8 +20,8 @@ test('other scripts, spaces and signs', () => {
 })
 test('a name of one word that the app knows is replaced only as it is written', () => {
   assert.equal(S.hide('Build runs the build', S.labelled([{ kind: 'session', texts: ['Build'], exact: true }])), '[session 1] runs the build')
-  assert.deepEqual(S.namesIn({ type: 'direct', target: 'bot', name: 'Research' }, [{ kind: 'line', name: 'the session Login page' }, { kind: 'line', name: '' }, { kind: 'line', name: 'the Bot Release notes' }, { kind: 'update', name: 'Login page' }]),
-    [{ kind: 'bot', texts: ['Research'], exact: true }, { kind: 'session', texts: ['Login page'], exact: false }, { kind: 'bot', texts: ['Release notes'], exact: false }])
+  assert.deepEqual(S.namesIn({ type: 'direct', target: 'bot', name: 'Research' }, [{ kind: 'line', name: 'the session Login page' }, { kind: 'line', name: '' }, { kind: 'line', name: 'the Bot Release notes' }, { kind: 'line', name: 'the task t2 (Tax form)' }, { kind: 'update', name: 'Login page' }]),
+    [{ kind: 'bot', texts: ['Research'], exact: true }, { kind: 'session', texts: ['Login page'], exact: false }, { kind: 'bot', texts: ['Release notes'], exact: false }, { kind: 'session', texts: ['Tax form'], exact: false }])
 })
 test('each line is checked once, and what does not fit stays out', () => {
   const text = L.asText(LOGS[0], events)

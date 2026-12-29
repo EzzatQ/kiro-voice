@@ -1,9 +1,9 @@
 // Who pays for calls. Nova signs with an AWS profile from the machine that runs Kiro Crew; the page only ever sees profile
 // names and an account number, and nothing is saved until the owner has seen which account pays.
 import React, { useEffect, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
-import { errCode, errText } from './parts.mjs?v=0.1.0+dev.20261229.7'
-import { signIn } from './trouble.mjs?v=0.1.0+dev.20261229.7'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.31'
+import { errCode, errText } from './parts.mjs?v=0.1.0+dev.20261229.31'
+import { signIn } from './trouble.mjs?v=0.1.0+dev.20261229.31'
 
 const h = React.createElement
 export const shortAccount = (a) => `ending ${String(a).slice(-4)}`

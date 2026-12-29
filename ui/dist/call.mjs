@@ -1,12 +1,12 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.7'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.7'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
-import { Band, CallBand, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.7'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261229.7'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.7'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.31'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.31'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.31'
+import { Band, CallBand, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.31'
+import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261229.31'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.31'
 
 const h = React.createElement
 const POLL_MS = 5000

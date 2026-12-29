@@ -6,6 +6,8 @@ import { everyLook, expect, test } from './lib/base.mjs'
 
 const call = (more = {}) => ({ debug: { logs: [{ ...LOGS[0], ...more }, ...LOGS.slice(1)], events: EVENTS } })
 const isPhone = (page) => page.viewportSize().width < 760
+// The steps behind the conversation are folded.
+const steps = (time) => time.getByRole('button', { name: /^put_through.* steps$/ }).first().click()
 const openLog = async (page) => { await page.getByRole('button', { name: /^Kiro Voice Dec|^Kiro Voice / }).first().click(); await expect(page.getByRole('heading', { level: 2, name: 'Kiro Voice' })).toBeVisible() }
 
 everyLook((theme, size, look) => {
@@ -22,6 +24,7 @@ everyLook((theme, size, look) => {
     const time = page.getByRole('group', { name: 'Timeline' })
     await expect(time.getByRole('button').last()).toHaveAttribute('aria-current', 'true')
     await allRules(page, problems, 'a log')
+    await steps(time)
     await time.getByRole('button', { name: /result of put_through/ }).click()
     const side = page.getByRole('group', { name: 'Details' })
     await expect(side.getByRole('region', { name: 'Exact text' })).toContainText('The owner is connected to the session Login page')
@@ -114,6 +117,25 @@ test('turned on in Settings, the call page shows it', async ({ page, open }) => 
   await expect(page.getByRole('heading', { level: 1, name: 'Debug logs' })).toBeVisible()
 })
 
+test('who is who: names, folded steps and the full list', async ({ page, open }) => {
+  const events = [...EVENTS.slice(0, 31), { n: 40, t: 22, kind: 'line', conn: 2, key: 'research', name: 'the Bot Research', as: true }, { n: 41, t: 23, kind: 'said', conn: 2, text: 'Hi, Research here.' }, { n: 42, t: 24, kind: 'fault', conn: 2, text: 'HTTP 500' }]
+  await open({ tab: 'debug' }, { call: { debug: { logs: LOGS, events } } })
+  await openLog(page)
+  const time = page.getByRole('group', { name: 'Timeline' })
+  await expect(time.getByRole('button', { name: /^You 0:0\d What is going on/ })).toBeVisible()
+  await expect(time.getByRole('button', { name: /^Kiro Voice 0:0\d Two sessions/ })).toBeVisible()
+  await expect(time.getByRole('button', { name: /^R?\s?Research 0:23 Hi, Research here/ })).toBeVisible()
+  await expect(time.getByRole('button', { name: /^Changelog week session, update: finished/ })).toBeVisible()
+  await expect(time.getByRole('button', { name: /^Connected to Login page \(session\)/ })).toBeVisible()
+  await expect(time.getByRole('button', { name: /reported a problem/ })).toBeVisible()
+  await expect(time.getByRole('button', { name: /The voice called put_through/ })).toHaveCount(0)
+  await time.getByRole('button', { name: /Research here/ }).click()
+  await expect(page.getByRole('group', { name: 'Details' }).getByRole('heading', { name: 'Research', exact: true })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Show' }).selectOption('all')
+  await expect(time.getByRole('button', { name: /The voice called put_through/ })).toBeVisible()
+  await expect(time.getByRole('button', { name: /^0:23 Research/ })).toBeVisible()
+})
+
 test('in a low window the timeline and the details keep room', async ({ page, open }) => {
   await open({ tab: 'debug' }, { size: { width: 1100, height: 480 }, call: call() })
   await openLog(page)
@@ -166,6 +188,7 @@ everyLook((theme, size, look) => {
     for (const name of ['Mute', 'Pause', 'End call', 'Send']) expect(apart(await boxOf(live(page)), await boxOf(page.getByRole('button', { name, exact: true }))), `${name} stays free`).toBe(true)
     expect(apart(await boxOf(live(page)), await boxOf(page.locator('.kv-pane .kv-band')))).toBe(true)
     await allRules(page, problems, 'live log')
+    await steps(time)
     await time.getByRole('button', { name: /result of put_through/ }).click()
     await expect(live(page).getByRole('group', { name: 'Details' }).getByRole('region', { name: 'Exact text' })).toContainText('The owner is connected to the session Login page')
     await allRules(page, problems, 'a moment, live')
