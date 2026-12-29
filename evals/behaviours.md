@@ -889,6 +889,16 @@ A log can be shared with a label in place of each personal detail, or without al
 - `ui/debug.spec.mjs: a check that fails or is cancelled gives no file`
 - Live (Kiro Crew): share the log of a real call with **Hide personal details** and read the file. After a change of the request, also score a model's answer with `tools/personal_cases.py`.
 
+### share-several-calls
+Share stands on the list of logs. The owner chooses which calls go in, with or without personal details, and gets one zip file. The same detail has the same label in every call, and no session name is in a file name.
+
+- `share.test.mjs: what two searches found under the same text is one thing`
+- `share.test.mjs: each line is checked once, and what does not fit stays out`
+- `share.test.mjs: the zip file opens elsewhere, with every file whole`
+- `ui/debug.spec.mjs: share the chosen calls as a zip file`
+- `ui/debug.spec.mjs: a check that fails gives no zip file`
+- Live (Kiro Crew): share two real calls with **Hide personal details** and open the zip file.
+
 ## On the phone
 
 ### screen-stays-on

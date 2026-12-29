@@ -1,7 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import './stubs/pages-setup.mjs'
 const S = await import('../ui/dist/share.mjs?v=dev')
+const { zip } = await import('../ui/dist/zip.mjs?v=dev')
 const L = await import('../ui/dist/debug-log.mjs?v=dev')
 const { EVENTS, LOGS } = await import('./ui/lib/debug-data.mjs')
 
@@ -34,10 +39,31 @@ test('each line is checked once, and what does not fit stays out', () => {
   const over = S.partsOf(long)
   assert.deepEqual(over.parts, ['You\nshort'])
   assert.equal(S.without(long, over.rest), '#1  0:01  You\n[left out: too much to check]\n    short')
-  const many = Array.from({ length: 30000 }, (_, i) => `line ${i} שלום`).join('\n')
+  const many = Array.from({ length: 80000 }, (_, i) => `line ${i} שלום`).join('\n')
   const cut = S.partsOf(many)
-  assert.ok(new TextEncoder().encode(JSON.stringify({ parts: cut.parts })).length < 512 * 1024)
-  assert.ok(cut.parts.length <= 12 && cut.rest.size > 0)
+  const searches = S.searchesOf(cut.parts)
+  assert.deepEqual(searches.flat(), cut.parts)
+  assert.ok(searches.length > 1 && cut.rest.size > 0)
+  // What the backend takes in one request.
+  for (const parts of searches) assert.ok(parts.length <= 12 && new TextEncoder().encode(JSON.stringify({ parts })).length < 512 * 1024)
+})
+test('what two searches found under the same text is one thing', () => {
+  assert.deepEqual(S.joined([{ kind: 'person', texts: ['Dana Levi', 'Dana'] }, { kind: 'person', texts: ['Omar'] }, { kind: 'person', texts: ['dana', 'dlevi'] }, { kind: 'project', texts: ['heron'] }, { kind: 'person', texts: ['Omar', 'dlevi'] }]),
+    [{ kind: 'person', texts: ['Dana Levi', 'Dana', 'dana', 'dlevi', 'Omar'] }, { kind: 'project', texts: ['heron'] }])
+})
+test('the zip file opens elsewhere, with every file whole', async () => {
+  const files = [{ name: 'a.txt', text: 'one\n'.repeat(500) }, { name: 'שיחה.txt', text: 'שלום' }, { name: 'empty.txt', text: '' }]
+  const path = join(mkdtempSync(join(tmpdir(), 'zip-')), 'x.zip')
+  const check = async () => {
+    writeFileSync(path, Buffer.from(await (await zip(files)).arrayBuffer()))
+    const read = "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(json.dumps([{'name':n,'text':z.read(n).decode()} for n in z.namelist()]))"
+    assert.deepEqual(JSON.parse(execFileSync('python3', ['-c', read, path], { encoding: 'utf8' })), files)
+    return statSync(path).size
+  }
+  const small = await check()
+  const was = globalThis.CompressionStream
+  globalThis.CompressionStream = undefined // an older browser
+  try { assert.ok(await check() > small) } finally { globalThis.CompressionStream = was }
 })
 test('without what was said, no word of it is left', () => {
   const secret = 'heron'

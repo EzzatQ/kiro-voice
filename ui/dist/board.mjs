@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval is answered in its own card, see approval.mjs.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.15'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261229.15'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.15'
-import { Chevron, Choices, Ghost, Icon } from './parts.mjs?v=0.1.0+dev.20261229.15'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.17'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261229.17'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.17'
+import { Chevron, Choices, Ghost, Icon } from './parts.mjs?v=0.1.0+dev.20261229.17'
 
 const h = React.createElement
 
