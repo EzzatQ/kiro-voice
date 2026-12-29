@@ -62,8 +62,14 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `others-wait-while-on-the-line`
 - Real voice: `put-me-through`
 
+### back-once
+"Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name.
+
+- `test_line.Persona.test_the_words_that_led_back_are_not_done_again`
+- Real voice: `news-after-coming-back`
+
 ### no-made-up-opinion
-Asked on the line what it would choose, what it recommends or why it did something, the voice tells only what that session or Bot wrote. If that is not there, the question goes to it, and the voice says that it will think about it. It never makes up a choice or a reason.
+Asked on the line what it would choose, what it recommends or why it did something, the voice tells only what that session or Bot wrote. If that is not there, the question goes to it, as a question about its opinion and not the owner's. The voice never makes up a choice or a reason.
 
 - `test_line.Persona.test_an_opinion_is_asked_for_not_made_up`
 - Real voice: `asked-for-an-opinion`

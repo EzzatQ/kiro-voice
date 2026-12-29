@@ -18,6 +18,7 @@ from .call_lines import Pieces
 LOOK_EVERY = 0.25
 WAIT_AT_MOST = 20.0
 TAKEN_WITHIN = 6.0
+GREETED = 2.0               # the owner is back and the voice has said so: news that comes at once cuts that short with Nova
 REST = 8.0                  # nobody speaks and no tool runs for this long: the subject is over
 REST_AFTER_ASKING = 20.0    # the voice has just asked something: the owner may be thinking
 OWN_AFTER_ASKING = 10.0      # the same, before more news on the subject the question was about
@@ -97,7 +98,7 @@ class NewsQueue:
         self._running = self._closed = self._next = False
         self._answered = False                   # the voice spoke since it was cut off
         self._back_at: float | None = None       # the owner came back to Kiro Voice: what waited comes once the voice has greeted them
-        self._greeted = False
+        self._spoke = self._greeted = False
         self.topic: str | None = None            # None: nobody has begun one yet
         self.title = ""
         self.staying = False
@@ -181,10 +182,11 @@ class NewsQueue:
 
     def came_back(self) -> None:
         """The owner left the one on the line. What waited meanwhile need not wait for a rest as well."""
-        self._back_at, self._greeted = self._clock(), False
+        self._back_at, self._spoke, self._greeted = self._clock(), False, False
 
     def _welcome(self, now: float) -> bool:
-        return self._back_at is not None and (self._greeted or now - self._back_at >= TAKEN_WITHIN) and not (self._asked() or self._busy())
+        return self._back_at is not None and (
+            (self._greeted and now - self._floor.resting_since >= GREETED) or now - self._back_at >= TAKEN_WITHIN) and not (self._asked() or self._busy())
 
     # What happens in the call
 
@@ -194,7 +196,7 @@ class NewsQueue:
 
     def voice_sound(self, size: int) -> None:
         now = self._telling
-        self._answered = now is None
+        self._answered, self._spoke = now is None, True
         if now is not None and now.over_at is None:
             now.began = now.began if now.began is not None else self._clock()
             now.seconds += size / VOICE_BYTES
@@ -210,7 +212,7 @@ class NewsQueue:
     def turn_done(self) -> bool:
         """Was this turn about the news?"""
         now = self._telling
-        self._greeted = True
+        self._greeted = self._spoke
         if now is None or now.began is None:
             if self._answered:
                 for item in self._items:

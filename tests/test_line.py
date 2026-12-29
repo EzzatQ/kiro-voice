@@ -82,6 +82,35 @@ class Persona(test_orchestrator.Base):
         self.o.last_words = "go back to the green button"
         self.assertNotIn("error", await self.o.execute("send_to_task", {"text": "Go back to the green button"}))
 
+    async def test_the_words_that_led_back_are_not_done_again(self):
+        for words in ("Back to caro voice, please.", "Okay, go back to Kiro Voice.", "Can you connect me to carol voice again?", "back to kewl voice, please"):
+            with self.subTest(words):
+                self.o.last_words = "Put me through to the login page."
+                await self.through()
+                self.o.last_words = words
+                await self.o.execute("put_through", {"target": "back"})
+                self.assertNotIn(words, self.o.connected_note(words, "Login page"))
+                for target in ("caro voice", "Login page", "t3"):
+                    self.assertEqual(await self.o.execute("put_through", {"target": target}), line.HERE)
+                self.assertEqual(self.o.direct, "")
+        self.o.last_words = "Put me through to the login page."
+        await self.through()
+        self.o.last_words = "Zurück zu Kirow Weuß bitte"
+        await self.o.execute("put_through", {"target": "back"})
+        for target in ("Login page", "Kirow Weuß"):
+            self.assertEqual(await self.o.execute("put_through", {"target": target}), line.HERE, "also in words that the app does not know")
+        self.o.last_words = "Put me through to the login page."
+        await self.through()
+        self.o.last_words = "Back to Kiro Voice, and then the login page again."
+        await self.o.execute("put_through", {"target": "back"})
+        self.assertEqual((await self.o.execute("put_through", {"target": "Login page"}))["status"], "connected")
+        await self.o.execute("put_through", {"target": "back"})
+        for words in ("Back to Kiro Voice, and what is new?", "Back. Did the tests pass?"):
+            self.assertIn(words, self.o.connected_note(words, "Login page"))
+        self.o.last_words = "Put me back to the login page."
+        self.assertEqual((await self.o.execute("put_through", {"target": "Login page"}))["status"], "connected")
+        self.assertEqual((await self.o.execute("put_through", {"target": "caro voice"}))["status"], "you are talking to the owner yourself again")
+
     async def test_its_tools_need_no_name(self):
         everything = self.names()
         await self.through()
@@ -137,8 +166,13 @@ class Calls(test_whole_call.WholeCallTests):
         await self.happen(link.Words("user", "back", final=True), link.Call("b", "put_through", {"target": "back"}))
         self.assertIn("ask nothing", self.notes("to Kiro Voice")[-1])
         self.assertEqual(self.notes("Found one."), [], "first the voice says that it is back")
+        await self.happen(link.TurnDone())
+        await self.time.advance(3)
+        self.assertEqual(self.notes("Found one."), [], "the end of a turn without a sound is no greeting")
         await self.answer("I'm back.")
         await self.time.advance(1)
+        self.assertEqual(self.notes("Found one."), [], "news right behind the greeting cuts it short")
+        await self.time.advance(2)
         self.assertEqual(len(self.notes("Found one.")), 1, "then what waited, without another rest")
 
     async def flight_answers(self, text):
