@@ -3,8 +3,51 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from typing import Any
+
+
+class Trace:
+    """Where a call writes down what happens, for debug mode. This one writes nothing; `backend.trace.CallLog` does."""
+
+    id = ""     # of the log, for the page to show it
+
+    # From an adapter. It calls `sent` at the last step before the network, with the very message that goes out.
+    def opening(self, *, resumed: bool = False) -> int:
+        """A connection is being opened; returns its number. `resumed`: the vendor still has the conversation."""
+        return 0
+
+    def connection(self, number: int, state: str, reason: str = "") -> None:
+        """`state`: ready, refused or closed."""
+
+    def sent(self, number: int, *messages: dict[str, Any] | bytes, failed: str = "") -> None:
+        pass
+
+    # From the call
+    def add(self, kind: str, **more: Any) -> int:
+        """Returns the number of the event, for `because`."""
+        return 0
+
+    def cause(self) -> int:
+        """The event that what happens now goes back to."""
+        return 0
+
+    def because(self, event: int) -> AbstractContextManager[Any]:
+        """What happens inside goes back to this event."""
+        return nullcontext()
+
+    def words(self, words: Words) -> None:
+        pass
+
+    def heard(self, pcm: bytes) -> None:
+        """Sound of the voice; only its length is kept."""
+
+    def turn(self) -> None:
+        pass
+
+    def end(self) -> None:
+        pass
 
 
 @dataclass
@@ -18,6 +61,7 @@ class Setup:
     aws_profile: str = ""
     aws_region: str = ""
     patience: str = "patient"
+    trace: Trace = field(default_factory=Trace, repr=False)
 
 
 @dataclass

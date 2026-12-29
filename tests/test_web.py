@@ -197,6 +197,72 @@ def api_routes(app):
     return [(r.method, re.sub(r"\{\w+\}", "gemini", r.resource.canonical)) for r in app.router.routes()]
 
 
+class DebugLogs(WebCase):
+    async def test_list_read_share_and_delete(self):
+        self.assertEqual(await self.ask("GET", "/api/debug"), (200, {"on": False, "days": 0, "logs": []}))
+        await self.ask("PUT", "/api/settings", {"debugMode": True})
+        log = self.services.recorder.begin(type="direct", name="Build")
+        self.crew.on_sent("s1", "write to ann@example.com")
+        status, body = await self.ask("GET", "/api/debug")
+        self.assertEqual((status, body["on"], body["logs"][0]["id"], body["logs"][0]["live"]), (200, True, log.id, True))
+        path = f"/api/debug/{log.id}"
+        _, whole = await self.ask("GET", path)
+        self.assertEqual((whole["events"][1]["text"], whole["live"]), ("write to ann@example.com", True))
+        _, rest = await self.ask("GET", f"{path}?start={whole['next']}")
+        self.assertEqual(rest["events"], [])
+        _, shared = await self.ask("GET", f"{path}?start=0&share=1")
+        self.assertEqual(shared["events"][1]["text"], "write to [email]")
+        await self.ask("PUT", "/api/settings", {"debugMode": False})
+        self.assertFalse((await self.ask("GET", path))[1]["live"])
+        self.assertEqual(await self.ask("DELETE", path), (200, {"ok": True}))
+        for method in ("GET", "DELETE"):
+            await self.assert_code(404, "no_log", method, path)
+        self.assertEqual(await self.ask("DELETE", "/api/debug"), (200, {"on": False, "days": 0, "logs": []}))
+
+    async def test_a_shorter_time_counts_at_once(self):
+        with mock.patch.object(self.services.recorder, "expire") as expire:
+            await self.ask("PUT", "/api/settings", {"greeting": True})
+            expire.assert_not_called()
+            status, body = await self.ask("PUT", "/api/settings", {"debugDays": 7})
+        expire.assert_called_once_with()
+        self.assertEqual((status, body["config"]["debugDays"]), (200, 7))
+        self.assertEqual((await self.ask("GET", "/api/debug"))[1]["days"], 7)
+        await self.assert_code(400, "invalid_setting", "PUT", "/api/settings", {"debugDays": 366})
+
+    async def test_old_logs_are_looked_for_while_the_app_runs(self):
+        again = asyncio.Event()
+        loop, looks = asyncio.get_running_loop(), []
+
+        def expire():
+            looks.append(1)
+            if len(looks) == 1:
+                raise OSError
+            loop.call_soon_threadsafe(again.set)
+
+        with mock.patch.object(app_web, "EXPIRE_EVERY", 0), self.assertLogs("kiro-voice", "WARNING"):
+            job = asyncio.create_task(app_web._expire(SimpleNamespace(expire=expire)))
+            await asyncio.wait_for(again.wait(), 5)
+            job.cancel()
+
+
+class PersonalDetails(WebCase):
+    async def test_start_look_and_stop(self):
+        self.assertEqual((await self.ask("GET", "/api/personal"))[1], {"id": 0, "state": "idle"})
+        for bad in ({}, {"parts": []}, {"parts": [""]}, {"parts": [1]}, {"parts": ["x"] * 13}, {"parts": ["x" * 45_001]}):
+            await self.assert_code(400, "invalid_parts", "POST", "/api/personal", bad)
+        self.crew.create_session = mock.AsyncMock(side_effect=asyncio.Event().wait)
+        status, body = await self.ask("POST", "/api/personal", {"parts": ["You: hello"]})
+        self.assertEqual((status, body["id"], body["state"]), (200, 1, "working"))
+        self.assertEqual((await self.ask("DELETE", "/api/personal"))[1], {"id": 1, "state": "idle"})
+
+    async def test_the_text_to_check_does_not_go_into_the_log_of_a_running_call(self):
+        self.services.recorder.to_session = mock.Mock()
+        self.services.finder.key = "check"
+        self.crew.on_sent("check", "an old log")
+        self.crew.on_sent("s1", "please build")
+        self.services.recorder.to_session.assert_called_once_with("s1", "please build")
+
+
 class Admission(WebCase):
     def prepare(self):
         async def forgotten(_request):
@@ -209,7 +275,7 @@ class Admission(WebCase):
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.SIGNED}, SIGNED_ONLY)
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.OPEN}, {("GET", "/health")})
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.TICKET}, {("GET", "/ws")})
-        self.assertEqual(len(self.api), 23)
+        self.assertEqual(len(self.api), 30)
         self.assertTrue(all(path.startswith("/api/") for _, path in self.api))
 
     async def test_no_signature(self):
@@ -258,6 +324,8 @@ class Admission(WebCase):
     async def test_body_limit(self):
         for method, path in self.api:
             limit = {"/api/call/up": 512 * 1024, "/api/clientlog": 4096}.get(path, 64 * 1024)
+            if (method, path) == ("POST", "/api/personal"):
+                limit = 512 * 1024
             status = 400 if path == "/api/clientlog" else 413
             with self.subTest(route=(method, path)):
                 await self.assert_code(status, "too_large", method, path, raw=b"x" * (limit + 1), headers={})

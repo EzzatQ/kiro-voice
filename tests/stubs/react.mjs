@@ -5,8 +5,9 @@ export const useState = (first) => [typeof first === 'function' ? first() : firs
 export const useRef = (current = null) => ({ current })
 export const useMemo = (make) => make()
 export const useCallback = (fn) => fn
+export const memo = (part) => part
 export const useEffect = () => {}
 export const useLayoutEffect = useEffect
 export const useId = () => 'id'
 export const useSyncExternalStore = (_subscribe, get) => get()
-export default { Fragment, createElement, useState, useRef, useMemo, useCallback, useEffect, useLayoutEffect, useId, useSyncExternalStore }
+export default { Fragment, createElement, useState, useRef, useMemo, useCallback, memo, useEffect, useLayoutEffect, useId, useSyncExternalStore }

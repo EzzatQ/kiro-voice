@@ -75,6 +75,7 @@ class Crew:
         self._crew_token, self._crew_until = "", 0.0
         self._folder_lock = asyncio.Lock()
         self.live: LiveReplies | None = None
+        self.on_sent: Callable[[str, str], object] = lambda _to, _text: None     # what the app wrote to a session or Bot
 
     # Tokens and requests
 
@@ -172,6 +173,7 @@ class Crew:
                 raise CrewError("This Bot's chat is closed. Open the Bot once in Kiro Crew, and allow Bot chats for "
                                 "Kiro Voice on its page in Apps.", 404, "bot_chat_closed") from None
             raise
+        self.on_sent(slot, text)
         return {"queued": bool(_dict(answer).get("queued"))}
 
     async def create_session(self, name: str, title: str, agent: str = "") -> str:
@@ -241,6 +243,7 @@ class Crew:
 
     async def ask_bot(self, bot: str, text: str, conversation: str = "") -> dict:
         body = {"model": bot, "input": text} | ({"conversation": conversation} if conversation else {})
+        self.on_sent(bot, text)     # not afterwards: the answer can take many minutes
         answer = await self._crew_api("POST", "/v1/responses", json=body, timeout=_BOT_TIMEOUT)
         parts = [_str(part.get("text")) for item in _dicts(answer.get("output")) if item.get("type") == "message"
                  for part in _dicts(item.get("content")) if part.get("type") == "output_text"]

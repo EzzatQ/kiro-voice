@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.4'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261228.4'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.4'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.4'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261228.42'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261228.42'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -111,7 +111,17 @@ function Result({ item, api, navigate, onSent }) {
     err && h('div', { role: 'alert', className: 'kv-err' }, err))
 }
 
-function Item({ item, open, onFold, about, api, navigate, onSent }) {
+// What the call has told of an update: '' when nothing is known.
+const HELD = { new: 'New', open: 'Heard, still open', unsure: 'Not confirmed' }
+function heldOf(v, item) {
+  if (item.chose) return {}
+  if (!v.flow) return item.isNew ? { says: HELD.new, fresh: true } : {}
+  const mine = v.flow.waiting.filter((x) => (x.task ? x.task === item.task : x.key === item.to.session))
+  const state = ['new', 'unsure', 'open'].find((s) => mine.some((x) => x.state === s)) // one session can have several
+  return { says: HELD[state] || '', fresh: state === 'new', next: mine.includes(v.flow.next) }
+}
+
+function Item({ item, held = {}, open, onFold, about, api, navigate, onSent }) {
   const asks = item.kind === 'question' || item.kind === 'approval'
   const live = about && !item.chose
   const body = item.chose ? h('p', { className: 'kv-text' }, `You chose: ${item.chose}`)
@@ -125,7 +135,7 @@ function Item({ item, open, onFold, about, api, navigate, onSent }) {
   return h('li', { className: 'kv-it' + (live ? ' live' : '') }, h(Mark, { kind: item.chose ? 'working' : item.kind }),
     h('div', null,
       h('button', { type: 'button', className: 'kv-it-t', 'aria-expanded': open, onClick: onFold },
-        h('strong', null, item.title), item.isNew && h('small', { className: 'new' }, 'New'),
+        h('strong', null, item.title), held.next && h('span', { className: 'kv-tag' }, 'Next'), held.says && h('small', { className: held.fresh ? 'new' : '' }, held.says),
         h('small', null, item.chose ? 'Working' : RESULT[item.kind] ? RESULT[item.kind][1] : [item.by, ago(item.at)].filter(Boolean).join(', ')), h(Chevron)),
       open && body))
 }
@@ -172,7 +182,7 @@ export function Needs({ v, items, api, navigate, onSent }) {
       h('h2', { className: 'big' }, h('button', { type: 'button', className: 'kv-fold', 'aria-expanded': shown, onClick: () => { write(LS_NEEDS, shown ? '0' : '1'); setShown(!shown) } },
         h(Chevron), h('span', null, 'Needs you', h('i', null, ' ', left)))),
       shown && items.length > 1 && h('button', { type: 'button', className: 'kv-b text', onClick: () => folds.all(items, none) }, none ? 'Expand all' : 'Collapse all')),
-    shown && h(Scroll, { count: items.length, onRows: setRows }, items.map((x) => h(Item, { key: x.id, item: x, open: folds.isOpen(x), onFold: () => folds.toggle(x), about: !!v.about && v.about === x.task, api, navigate, onSent }))))
+    shown && h(Scroll, { count: items.length, onRows: setRows }, items.map((x) => h(Item, { key: x.id, item: x, held: heldOf(v, x), open: folds.isOpen(x), onFold: () => folds.toggle(x), about: !!v.about && v.about === x.task, api, navigate, onSent }))))
 }
 
 // -- rows ---------------------------------------------------------------------------------------------------------

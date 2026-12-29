@@ -51,6 +51,12 @@ test('state, closed, socket_closed, error', () => {
   assert.deepEqual((({ status, error, code }) => [status, error, code])(run(s, { t: 'error', message: 'm', code: 'c' })), ['listening', 'm', 'c'])
   assert.deepEqual((({ status, starting: x }) => [status, x])(run(starting, { t: 'error', message: 'm' })), ['idle', false])
 })
+test('the log of a call is known until the call is over', () => {
+  const s = run({ ...EMPTY, status: 'connecting', starting: true }, { t: 'state', state: 'listening', debug: 'a' }, { t: 'state', state: 'reconnecting' }, { t: 'state', state: 'listening' })
+  assert.equal(s.debugLog, 'a')
+  assert.equal(run(s, { t: 'state', state: 'listening', debug: 'b' }).debugLog, 'b')
+  assert.equal(run(s, { t: 'closed' }).debugLog, '')
+})
 test('what waits for an OK', () => {
   const s = run(live, { t: 'pending', pendingId: 'p', title: 'T' })
   assert.deepEqual([s.pending.title, s.pendingShownAt], ['T', 5000])
@@ -83,6 +89,16 @@ test('the board, and who is on the line', () => {
   assert.match(run(s, { t: 'tasks' }).lines[1].text, /Kiro Voice/)
   assert.equal(run(EMPTY, { t: 'tasks', direct: 'Ada' }).lines.length, 0)
   assert.equal(run(s, { t: 'announce', task: 'T1' }).about, 'T1')
+})
+test('the topic, what waits, and the moment to move on', () => {
+  const waiting = [{ id: 1, key: 'a', title: 'Login test', kind: 'question', state: 'open' }, { id: 3, key: 'c', title: 'Form colours', kind: 'done', state: 'unsure' }, { id: 2, key: 'b', title: 'Weekly report', kind: 'done', state: 'new' }, null]
+  const s = run(live, { t: 'topic', topic: { key: 'a', title: 'Login test' }, phase: 'rest', left: 20, waiting, approval: null })
+  assert.deepEqual([s.flow.title, s.flow.phase, s.flow.until, s.flow.fresh, s.flow.next.title], ['Login test', 'rest', 25000, 1, 'Weekly report'])
+  const own = run(s, { t: 'topic', topic: { key: 'b', title: 'Weekly report' }, phase: 'busy', left: null, waiting, approval: null })
+  assert.deepEqual([own.flow.fresh, own.flow.next], [0, null], 'more on this subject is no reason to move on')
+  const quiet = run(s, { t: 'topic', topic: { key: '', title: '' }, phase: '', left: null })
+  assert.deepEqual([quiet.flow.title, quiet.flow.until, quiet.flow.waiting, quiet.flow.next, quiet.flow.approval], ['', 0, [], null, null])
+  assert.equal(run(s, { t: 'closed' }).flow, null)
 })
 test('typed, attached and tools', () => {
   const s = run(live, { t: 'typed', text: 'x' })

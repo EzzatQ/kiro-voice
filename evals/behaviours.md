@@ -563,6 +563,23 @@ The floating control can be made small: only the logo is left, on every page and
 - `ui/call.shot.mjs: minimized low`
 - Live (Kiro Crew): minimize the control on a phone, drag it to each side, let a session ask for an approval, open it from the pop-up.
 
+### topic-line
+During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
+
+- `ui/call.shot.mjs: topic computer`
+- `ui/call.shot.mjs: topic phone`
+- `ui/call.shot.mjs: topic low`
+- `reduce.test.mjs: the topic, what waits, and the moment to move on`
+- Live (Kiro Crew): let two sessions finish while you talk about a third. See the number go up, wait for the quiet, press "Stay on this", then say "next".
+
+### held-sounds
+An update that waits makes one soft tick, an approval a clearer double sound. The tick has its own switch in Settings. A sound never cuts off what the person says.
+
+- `store.test.mjs: a held update ticks softly, an approval sounds twice, and each can be off`
+- `store.test.mjs: a held update never cuts off what the person says`
+- `ui/settings.spec.mjs: choices, dark 1100x900`
+- Live (Kiro Crew): the tick is heard without being annoying, on a phone and with a headset, and the microphone does not take it for speech.
+
 ### settings-menu-stays
 In Settings the menu stays in place while the right side scrolls.
 
@@ -581,6 +598,52 @@ When a call cannot start or breaks off, the page says what happened, and has the
 - `test_whole_call.AwsTests.test_known_troubles_are_recognised`
 - `ui/call.shot.mjs: trouble`
 - `ui/call.shot.mjs: set-up`
+
+## Debug mode
+
+### debug-log
+Off by default. Turned on, each call gets a log of what the voice was sent, what it did and why, kept on the machine of Kiro Crew. No key is written to it.
+
+- `test_trace.Files.test_off_writes_nothing`
+- `test_trace.Files.test_only_the_owner_can_read_it_and_it_stays`
+- `test_trace.Files.test_no_credential_is_written`
+- `test_trace.Files.test_trouble_with_the_disk_never_reaches_the_call`
+- `test_trace.InACall.test_an_update_and_what_the_voice_was_told_belong_together`
+- `test_trace.InACall.test_a_tool_its_effects_and_its_end`
+- `ui/debug.spec.mjs: turned on in Settings, the call page shows it`
+- Live (call): turn debug mode on and talk for a few minutes. The sound stays smooth, and the log has the call.
+
+### debug-context
+For any moment of a call, the log shows all that the voice knew, from the first text on.
+
+- `debug.test.mjs: the context grows with each event, and starts again with a new connection`
+- `debug.test.mjs: a service that keeps the conversation keeps the context, past an attempt that failed`
+- `debug.test.mjs: what was not sent is not known`
+
+### debug-live
+During a call the log can be opened next to the captions and closed again.
+
+- `ui/debug.spec.mjs: a log that is being written goes on by itself`
+- `ui/debug.spec.mjs: the live log does not pull away who scrolled up, and stays as it was left`
+- `ui/debug.spec.mjs: a call without a log offers none`
+
+### debug-logs-deleted
+Logs stay until the owner deletes them, or for as many days as the owner chose.
+
+- `test_trace.Files.test_delete`
+- `test_trace.Files.test_old_logs_go_only_when_the_owner_chose_a_time`
+
+### share-without-personal-details
+A log can be shared with a label in place of each personal detail, or without all that was said. The owner sees the file first. A check that fails gives no file.
+
+- `test_personal.Reading.test_only_what_is_in_the_text_counts`
+- `test_personal.Searching.test_no_readable_answer_is_a_failure_and_not_an_empty_list`
+- `test_personal.Cases.test_the_judge`
+- `share.test.mjs: one thing has one label, whatever its form`
+- `share.test.mjs: without what was said, no word of it is left`
+- `ui/debug.spec.mjs: personal details become labels, and the person has the last word`
+- `ui/debug.spec.mjs: a check that fails or is cancelled gives no file`
+- Live (Kiro Crew): share the log of a real call with **Hide personal details** and read the file. After a change of the request, also score a model's answer with `tools/personal_cases.py`.
 
 ## On the phone
 

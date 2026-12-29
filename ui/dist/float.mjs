@@ -1,10 +1,10 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.4'
-import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, Timer, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261228.4'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261228.4'
-import { trouble } from './trouble.mjs?v=0.1.0+dev.20261228.4'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
+import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261228.42'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261228.42'
+import { trouble } from './trouble.mjs?v=0.1.0+dev.20261228.42'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -161,11 +161,13 @@ function Panel({ v, resize }) {
   return h(Frame, null,
     h(Band, { name, mini: true }, h('span', { className: 'kvf-state', role: 'status' }, label), v.since > 0 && h(Timer, { since: v.since }),
       h('button', { type: 'button', className: 'kvf-min kvf-turn', 'aria-label': 'Minimize', title: 'Minimize', onClick: (e) => resize(true, e.currentTarget.closest('.kvf')) }, h(Icon, { name: 'less' }))),
+    h(TopicLine, { v, mini: true, onNeeds: () => onOpen() }),
     h('div', { className: 'kvf-text' },
       v.error ? h('p', { className: 'kv-err', role: 'alert' }, v.error) : v.pending && h('p', { role: 'alert' }, HOLD),
       lines.map((l, i) => h('p', { key: i, className: l.role === 'user' ? 'me' : 'it' }, h('b', null, l.role === 'user' ? 'You' : 'Kiro'), ' ', tail(l.text))),
-      v.direct ? link('Back to Kiro Voice', () => store.connect('')) : !about && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
+      v.direct ? link('Back to Kiro Voice', () => store.connect('')) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
     about && api && h('div', { className: 'kvf-ask', role: 'group', 'aria-label': about.title }, h('strong', null, about.title), h(Answer, { key: about.fold, item: about, api, small: true })),
+    h(MoveOn, { v, mini: true }),
     h('div', { className: 'kvf-acts' },
       h(Act, { icon: v.muted ? 'micOff' : 'mic', label: v.muted ? 'Unmute' : 'Mute', tone: v.muted ? 'on' : '', disabled: v.noMic, onClick: () => store.setMuted(!v.muted) }),
       h(Act, { icon: v.paused ? 'resume' : 'pause', label: v.paused ? 'Resume' : 'Pause', tone: v.paused ? 'on' : '', disabled: v.starting, onClick: () => store.setPaused(!v.paused) }),
@@ -205,6 +207,8 @@ function Mini({ v, resize }) {
   const items = waiting(v).filter((x) => !x.chose)
   const about = asked(v, items)
   const keys = items.filter((x) => x.kind === 'approval')
+  const f = v.flow
+  const resting = canMove(v)
   const fresh = keys.filter((x) => !closed.has(x.fold))
   const close = (list) => () => { list.forEach((x) => closed.add(x.fold)); again((n) => n + 1) }
   const call = h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => onOpen() }, 'Open the call'))
@@ -212,8 +216,10 @@ function Mini({ v, resize }) {
   const pop = v.error ? h(Pop, { key: 'error', title: 'Something went wrong', text: v.error, alert: true }, call)
     : v.pending ? h(Pop, { key: 'hold', title: 'Your message waits', text: HOLD, alert: true }, call)
       : about && api && !closed.has(about.fold) ? h(Pop, { key: about.fold, title: about.title, text: about.text, onClose: close([about]) }, h(Answer, { item: about, api, small: true }))
+        : resting ? h(Pop, { key: 'rest', title: `Next: ${f.next.title}`, text: f.phase === 'asked' ? 'Your answer is still open' : 'Good moment to move on' }, h(MoveOn, { v, mini: true }), h('div', { className: 'kvf-runs' }, h(RunsOut, { key: f.until, flow: f })))
         : fresh.length > 0 && h(Pop, { key: 'keys', tone: 'key', title: fresh.length === 1 ? 'Approval waits' : `${fresh.length} approvals wait`, text: fresh.map((x) => x.title).join(', '), alert: true, onClose: close(fresh) },
           h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => (to ? goTo(to) : onOpen()) }, to ? 'Open to approve' : 'Open the call')))
+  const n = f ? f.fresh : items.length
   const off = v.muted || v.noMic
   const says = [label, v.noMic && 'microphone off', keys.length > 0 && (keys.length === 1 ? 'an approval waits' : `${keys.length} approvals wait`),
     items.length > 0 && (items.length === 1 ? '1 thing needs you' : `${items.length} things need you`)].filter(Boolean).join(', ')
@@ -221,7 +227,7 @@ function Mini({ v, resize }) {
     h(Face, { asleep: v.paused || v.starting || v.status === 'reconnecting', speaking: name === 'speaking', label: 'Open the call control', says, onClick: (e) => resize(false, e.currentTarget.closest('.kvf')) }),
     h('span', { className: 'kv-sr', role: 'status' }, label),
     off && h('span', { className: 'kvf-dot off', 'aria-hidden': 'true' }, h(Icon, { name: 'micOff' })),
-    items.length > 0 && h('span', { className: 'kvf-dot' + (keys.length ? ' key' : ''), 'aria-hidden': 'true' }, keys.length ? h(Icon, { name: 'key' }) : items.length > 99 ? '99+' : items.length))
+    (n > 0 || keys.length > 0) && h('span', { className: 'kvf-dot' + (keys.length ? ' key' : ''), 'aria-hidden': 'true' }, keys.length ? h(Icon, { name: 'key' }) : n > 99 ? '99+' : n))
 }
 
 const CSS = `
@@ -271,6 +277,9 @@ const CSS = `
 .kvf-pop-t strong{font-size:14px;line-height:20px;font-weight:600;color:var(--text-strong,inherit)}
 .kvf-pop-t p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 .kvf-pop .kvf-end{padding:0}
+.kvf-pop .kv-moveon.mini{margin:0}
+.kvf-runs{position:relative;height:4px}
+.kvf-runs .kv-topic-r{border-radius:2px}
 .kv.kvf .kvf-pop .kv-b{min-height:40px}
 .kv .kvf-x{position:absolute;right:4px;top:4px;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:10px;background:none;color:var(--muted,inherit)}
 .kv .kvf-x:hover{background:var(--bg-hover,rgba(128,128,128,.2))}

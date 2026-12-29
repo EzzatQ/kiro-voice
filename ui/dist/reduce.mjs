@@ -9,10 +9,10 @@ export const EMPTY = {
   lines: [], pending: null, pendingShownAt: 0, error: '', code: '', notice: '', stopReason: '', meter: null, echo: null,
   tool: '', toolAt: 0, waitAt: 0, mic: null, noMic: false, muted: false, paused: false, chip: '', ttfa: [], awake: '',
   tasks: [], bots: [], sessions: [], sessionCount: 0, sessionTotal: 0, events: [], cards: [], past: NO_PAST,
-  direct: '', directKey: '', about: '', attached: [], answered: {},
+  direct: '', directKey: '', about: '', attached: [], answered: {}, debugLog: '', flow: null,
 }
 // What ends with a call, whatever ended it.
-export const OVER = { status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '' }
+export const OVER = { status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '', debugLog: '', flow: null }
 
 export const isActive = (s) => !!s.starting || s.status === 'listening'
 const inCall = (s) => isActive(s) || s.status === 'reconnecting'
@@ -45,13 +45,21 @@ function board(s, e) {
   return next
 }
 
+// What the call is about, whether this is a moment to switch, and the updates that are held back. Null before the backend tells.
+function flow(e, now) {
+  const waiting = (Array.isArray(e.waiting) ? e.waiting : []).filter((x) => x && x.title)
+  const others = waiting.filter((x) => x.state === 'new' && !(e.topic && e.topic.key && x.key === e.topic.key)) // more on this subject comes by itself
+  return { title: (e.topic && e.topic.title) || '', phase: e.phase || '', until: Number.isFinite(e.left) ? now + e.left * 1000 : 0, left: Number.isFinite(e.left) ? e.left : 0, waiting,
+    fresh: others.length, next: others[0] || null, approval: e.approval || null }
+}
+
 const SINK = { fallback: 'Your chosen speaker is not connected. The system’s speaker is used.', unsupported: 'This browser cannot choose a speaker. The system’s speaker is used.' }
 
 export function reduce(s, e, now = Date.now()) {
   switch (e.t) {
     case 'transcript': return transcript(s, e, now)
     case 'turn_complete': return { ...s, waitAt: 0, lines: s.lines.map((l) => (l.done ? l : { ...l, done: true })) }
-    case 'state': return { ...s, status: e.state, provider: e.provider || s.provider, starting: e.state === 'connecting' && s.starting }
+    case 'state': return { ...s, status: e.state, provider: e.provider || s.provider, starting: e.state === 'connecting' && s.starting, debugLog: e.debug || s.debugLog }
     case 'closed': return { ...s, ...OVER, stopReason: e.reason || '' }
     case 'socket_closed': return { ...s, ...OVER,
       ...(e.code === 4001 ? { code: 'moved', error: 'Voice moved to a newer window.' } : { code: s.code || (inCall(s) ? 'dropped' : '') }) }
@@ -67,6 +75,7 @@ export function reduce(s, e, now = Date.now()) {
     case 'mic': return { ...s, mic: contents(e), noMic: false }
     case 'ttfa': return Number.isFinite(e.ms) ? { ...s, ttfa: [...s.ttfa, e.ms].slice(-NUMBERS) } : s
     case 'tasks': return board(s, e)
+    case 'topic': return { ...s, flow: flow(e, now) }
     case 'announce': return { ...s, about: e.task || '' }
     case 'typed': return { ...s, waitAt: now, lines: add(s.lines, { role: 'user', text: e.text || '', done: true, typed: true }) }
     case 'attached': return { ...s, attached: [...s.attached, { id: e.id, name: e.name, kind: e.kind }].slice(-ATTACHED) }

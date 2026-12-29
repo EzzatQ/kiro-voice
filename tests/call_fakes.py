@@ -166,7 +166,7 @@ def task(id_: str = "t1", status: str = "done", news: int = 1, told: bool = Fals
 
 
 def news(key: str = "t1", kind: str = "done", id_: str = "") -> SimpleNamespace:
-    return SimpleNamespace(id=id_ or f"u-{key}", key=key, title=key.upper(), kind=kind, task=key)
+    return SimpleNamespace(id=id_ or f"u-{key}", key=key, title=key.upper(), kind=kind, task=key, text="")
 
 
 class FakeDesk:

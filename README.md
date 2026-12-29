@@ -64,7 +64,7 @@ There is one call at a time.
 - **Ask your Bots.** "Have Research compare a few laser projectors." The answer comes back into the call.
 - **Be put through.** "Put me through to Research." Now you talk to that Bot or session directly, until you say "Back."
 - **Ask "What needs me?"** It goes through every session that waits for you. Say the answer, or press one of the buttons.
-- **Hear news when it matters.** The voice tells you when a task is done or has a question. News on another subject waits until you say "next" or are silent for a while; "stay on this" keeps it waiting.
+- **Hear news when it matters.** The voice tells you when a task is done or has a question. News on another subject waits until you say "next" or are silent for a while; "stay on this" keeps it waiting. A line on the page shows what waits, and when it is quiet the same two pop up as buttons.
 - **See it instead of hearing it.** Commands, code and lists go on your screen.
 - **Give it files.** Paste or attach a file or a long text, and it goes to the right session.
 - **Hang up and call again.** Work goes on without you. The conversation is kept, and the next call starts with what changed.
@@ -146,6 +146,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 - During a call, what you say and parts of your sessions go to the voice service you chose. The app has no server of its own and collects nothing.
 - The last 400 lines of conversation stay on your Kiro Crew machine, so the next call can go on. **Clear conversation** removes them.
+- **Debug mode** is off until you turn it on. Its logs hold what was said and text from your sessions, but no sound and no saved keys. They stay on your Kiro Crew machine, in files only your user can read, until you delete them or for as many days as you choose under **Settings, Saved data**.
 - AWS credentials are never stored: the app keeps only the profile's name. API keys are saved on your Kiro Crew machine, in a file only your user can read, and are never shown again.
 - Text from sessions, Bots and memory is given to the voice as data, never as instructions.
 
@@ -168,6 +169,8 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 **Settings, Check for problems** tests your account, the service and the connection. Then [open an issue](https://github.com/EzzatQ/kiro-voice/issues/new/choose), without keys or private text.
 
+**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows, step by step, what the voice was sent, what it did, what was said, and everything it knew at any moment. During a call, **Show live log** opens it on the call page. You can delete it, or press **Share** to get one text file with the log and the diagnostics. **Hide personal details** lets a session on your own Kiro Crew find names, companies, projects and the like, and puts a label such as `[person 1]` in place of each. **Leave out what was said** keeps only steps, times, sizes and errors. Keys, e-mail and network addresses are always hidden. A model can miss something, for example a password that you said: read the file before you give it to anybody, and do not put it in a public issue.
+
 ## Develop
 
 The UI is plain JavaScript modules in `ui/dist`; there is no build. The backend is Python.
@@ -183,6 +186,8 @@ The last line runs the [evaluation set](evals/README.md): the behaviours that mu
 
 After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try your copy, run `kirocrew app install <folder>`. [RELEASING.md](RELEASING.md) explains releases and how the pictures are made.
 
+`python3 tools/personal_cases.py` prints a test request for **Hide personal details**, with invented details (`--long` for a longer one, about 20,000 characters). Give it to a model, save the answer, and `python3 tools/personal_cases.py answer.txt` says what was missed.
+
 <details>
 <summary>Where things are</summary>
 
@@ -190,6 +195,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | --- | --- |
 | `backend/orchestrator.py` | Task list, watcher and the tools the voice may use. Runs with or without a call |
 | `backend/call.py` | Audio, interruptions, and saying news at a quiet moment |
+| `backend/trace.py`, `backend/providers/wire.py` | Debug mode: writes the log of a call, and says what each message to a voice service means |
 | `backend/call_news.py`, `backend/updates.py` | When an update is told, and whether it was heard |
 | `backend/providers/` | One file for each voice service |
 | `backend/board.py`, `backend/live.py` | State, latest answer and activity of every session |
@@ -197,6 +203,8 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `backend/aws.py`, `backend/settings.py` | The chosen profile, settings and keys |
 | `ui/dist/call.mjs`, `ui/dist/board.mjs` | The call page: the call, Needs you, Working, Find and History |
 | `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
+| `ui/dist/debug.mjs`, `ui/dist/debug-log.mjs` | The debug logs, and what the voice knew at any moment |
+| `backend/personal.py`, `ui/dist/share.mjs` | A debug log to give away, without personal details |
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |

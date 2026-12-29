@@ -88,6 +88,25 @@ test('no chimes when they are off, and the chosen speaker is used', async () => 
   store.stop()
   assert.equal(chimes(), '')
 })
+test('a held update ticks softly, an approval sounds twice, and each can be off', async () => {
+  await talk()
+  const held = async (kind) => { env.tones = []; await say({ t: 'held', kind, title: 'Weekly report', count: 1, again: false }); return chimes() }
+  assert.equal(await held('done'), '520')
+  assert.equal(await held('approval'), '784 784')
+  await settings({ heldTick: false })
+  assert.deepEqual([await held('question'), await held('approval')], ['', '784 784'])
+  await settings({ soundCues: false })
+  assert.deepEqual([await held('question'), await held('approval')], ['', ''])
+})
+test('a held update never cuts off what the person says', async () => {
+  await talk()
+  await pass(1000)
+  const heard = async () => { const before = last().frames.filter((f) => f.type === 0).length; micNode().say(frame(5000)); await pass(100); return last().frames.filter((f) => f.type === 0).length - before }
+  await say({ t: 'chip', state: 'hearing' }, { t: 'held', kind: 'approval', title: 'Database move', count: 1, again: false })
+  assert.equal(await heard(), 1)
+  await say({ t: 'chip', state: 'listening' }, { t: 'held', kind: 'approval', title: 'Database move', count: 1, again: true })
+  assert.equal(await heard(), 0)
+})
 test('one call at a time', async () => {
   await talk({ sessionKey: 'a' })
   await store.start(options({ sessionKey: 'b' }))
