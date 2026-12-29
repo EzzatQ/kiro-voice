@@ -20,6 +20,7 @@ log = logging.getLogger("kiro-voice")
 KEPT_SECONDS = 3 * 3600.0       # a message that waited longer is not sent any more: the owner is told instead
 SHOWN = 300                     # characters of one waiting message, for the voice
 QUEUED = "queued behind its current step"
+HAS_TO_WAIT = {"status": QUEUED, "say": "Say in one short sentence that it waits until the work before it is done. Never say that it was added to that work."}
 _OWN_WORDS = re.compile(r'\n\n\(From a voice call\. The owner\'s own words, as transcribed: ".*?"\)(?=\n\n|\s*$)', re.S)
 _WORD = re.compile(r"[^\W_]+")
 _SMALL = {"the", "one", "message", "messages", "queued", "waiting", "about", "that", "this", "with", "and", "for", "to", "of", "a", "an", "it"}
@@ -265,7 +266,8 @@ class QueueTools:
             self.ledger.save()
         late = len(chosen) - len(gone)
         return self._result(key, status="cancelled", waits_for=fence(name, 100), cancelled=_listed(gone), still_waiting=len(left),
-                            **({"too_late_for": late} if late else {}), say="Say in one short sentence what was cancelled. What is already running goes on.")
+                            **({"too_late_for": late} if late else {}), say="Say in one short sentence what was cancelled" + (
+                                ", and that the work before it goes on." if (task := self._latest_task(key)) and task.status == "working" else "."))
 
     async def _t_merge_queued(self, args: dict[str, Any]) -> dict[str, Any]:
         found = await self._whose_queue(args.get("task_id"))

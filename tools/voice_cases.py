@@ -165,7 +165,7 @@ async def merge_the_queued(c: Conversation) -> None:
     key = await two_waiting(c)
     said = await c.say("Can you merge the queued messages?")
     c.check("one message is left, with both wishes", len(waits(c, key)) == 1 and has(waits(c, key)[0], "blue") and has(waits(c, key)[0], "memory"))
-    c.check("says so", has(said, r"merge|combin|one message|single|together|join"))
+    c.check("says so", has(said, r"merge|combin|one message|now one|single|together|join"))
     c.check("sends no message about it", len(c.world.sent) == 3)
 
 
@@ -185,7 +185,8 @@ async def take_it_back_from_a_bot(c: Conversation) -> None:
     c.need("connects", c.did("put_through"))
     await c.say("Compare three laser projectors for the living room.")
     c.need("the words reach the Bot", [t for t, _ in c.world.sent] == ["Research"])
-    await c.say("Also find out how loud they are.")
+    second = await c.say("Also find out how loud they are.")
+    c.check("says that it waits, not that it was added", has(second, r"wait|queue|once|when|after|until|next") and not has(second, r"\badded\b"))
     c.need("the second message waits", len(c.world.sent) == 1 and sum(len(c.desk.ledger.outbox.of(k)) for k in c.desk.ledger.outbox.keys()) == 1)
     said = await c.say("Actually, cancel that last message.")
     c.check("takes it back", not c.desk.ledger.outbox.keys())

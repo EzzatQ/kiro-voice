@@ -32,7 +32,7 @@ from .crew import CrewError
 from .live import MAX_ANSWER, only_start, same_reply
 from .privacy import outbound
 from .prompts import fence, language_rule, without_any_marks
-from .queued import QUEUE_TOOLS, QUEUED, Outbox, QueueTools
+from .queued import HAS_TO_WAIT, QUEUE_TOOLS, Outbox, QueueTools
 from .reading import Reading
 from .settings import Settings, write_private
 from .slots import BOT_PREFIX, bot_slug, state_of
@@ -1000,7 +1000,7 @@ class Orchestrator(QueueTools):
             await self._crew.send_chat(key, self._brief(text))
         self.ledger.save()
         _ABOUT.set((task.target, task.title))
-        return {"task_id": task.id, "status": QUEUED if self.ledger.outbox.of(task.target) else "started"}
+        return {"task_id": task.id, **(HAS_TO_WAIT if self.ledger.outbox.of(task.target) else {"status": "started"})}
 
     def _bot_in_words(self) -> str:
         """The Bot that the owner's last words name. Asked about once for the same words: a Bot's name can also be a plain word."""
@@ -1150,7 +1150,7 @@ class Orchestrator(QueueTools):
             task = self._new(peer["name"], "chat", peer["id"])
             task.baseline = before.get("total") or 0
             self.ledger.save()
-            out = {"task_id": task.id, "status": QUEUED if queued else "sent", "session": fence(peer["name"], 100)}
+            out = {"task_id": task.id, **(HAS_TO_WAIT if queued else {"status": "sent"}), "session": fence(peer["name"], 100)}
         else:
             text = str(args.get("text") or "").strip()
             out = await self._t_start_task({"title": text[:40], "task": text, "bot": peer["name"], "attach": args.get("attach")})
@@ -1185,7 +1185,7 @@ class Orchestrator(QueueTools):
                     task.target, task.baseline, task.sent_at = bot["thread"], total, self._clock()
                     task.again, task.followed = False, True
                     self._set(task, WORKING, "", told=True)
-                    return {"status": QUEUED if self.ledger.outbox.of(task.target) else "sent"}
+                    return dict(HAS_TO_WAIT) if self.ledger.outbox.of(task.target) else {"status": "sent"}
             self._set(task, WORKING, "", told=True)
             self._run_bot(task, self._brief(text))
             return {"status": "sent"}
@@ -1195,12 +1195,12 @@ class Orchestrator(QueueTools):
         if queued and task.kind != "session":       # kept here, and whatever runs there goes on as it was
             if ended:
                 self._set(task, WORKING, task.detail, told=True)
-            return {"status": QUEUED}
+            return dict(HAS_TO_WAIT)
         self.updates.settle(task.target, text)
         task.again, task.followed = False, True
         task.baseline, task.sent_at = before.get("total") or 0, self._clock()
         self._set(task, WORKING, "", told=True)
-        return {"status": QUEUED if queued else "sent"}
+        return dict(HAS_TO_WAIT) if queued else {"status": "sent"}
 
     async def _answered(self, title: str, text: str) -> None:
         """The voice must not go on asking what the owner just answered with a button."""

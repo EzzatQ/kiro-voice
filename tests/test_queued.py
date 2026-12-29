@@ -124,6 +124,7 @@ class ForABot(Base):
 
     async def test_a_message_to_a_busy_bot_waits_and_then_goes_out_in_turn(self):
         self.assertEqual([o["status"] for o in self.outs], ["started", "queued behind its current step", "queued behind its current step"])
+        self.assertIn("Never say that it was added", self.outs[1]["say"])
         self.assertEqual(self.sent(BOT), ["Compare three projectors"])
         await self.o.poll()
         self.assertEqual(len(self.sent(BOT)), 1)
@@ -142,6 +143,7 @@ class ForABot(Base):
         out = await self.do("cancel_queued", which="the last one")
         self.assertEqual((out["status"], out["still_waiting"]), ("cancelled", 1))
         self.assertIn("noise level", out["cancelled"])
+        self.assertIn("the work before it goes on", out["say"])
         for _ in range(3):
             self.gw.answer(BOT, "ok")
             await self.o.poll()
@@ -242,7 +244,7 @@ class ForAChatTheOwnerUses(Base):
     async def test_a_cancelled_only_message_leaves_no_open_task(self):
         self.gw.rows[CHAT]["running"] = True
         await self.send("Login page", "Make it orange")
-        await self.do("cancel_queued")
+        self.assertNotIn("goes on", (await self.do("cancel_queued"))["say"])
         self.assertEqual(self.o.ledger.tasks["t1"].status, "stopped")
         self.gw.answer(CHAT, "Something else.")
         await self.o.poll()
