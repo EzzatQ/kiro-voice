@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 IN_TEMPLATE = re.compile(r"\$\{\s*(?:BASE|API|apiBase)\s*\}")
 IN_SUM = re.compile(r"(?<![\w.$])(?:BASE|API|apiBase)(?=\s*\+)")
 PLUS = re.compile(r"\s*\+\s*")
-QUOTED = re.compile(r"""(['"])((?:\\.|(?!\1).)*)\1""")
+QUOTED = re.compile(r"""(['"])((?:\\.|(?!\1)[^\\\n])*)\1""")
 CLOSING = {"(": ")", "[": "]", "{": "}"}
 
 
