@@ -29,6 +29,8 @@
 ### Fixed
 
 - The waves at the top of the call are smooth again in a wide window.
+- A card of a Bot under "Needs you" leads to its chat and shows its name, not an internal id.
+- What sessions say shows without `**` and backticks on the cards.
 - **You can interrupt the voice with speakers too.** The microphone was off while the voice talked. Now it stays on, and the app tells you from the echo of the voice. The voice is quiet as soon as you talk, also when the voice service needs seconds to notice; after a mere noise it goes on where it was. Speaking over an answer also stops it when the voice service has already sent all of it. If the voice stops by itself in your room, turn off **Stop when I talk** in Settings, under **Sound**. The debug log shows what stopped the voice.
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
 - In a low window, a long card on your screen no longer pushes "Start call" out of reach.

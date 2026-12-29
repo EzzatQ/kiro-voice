@@ -651,6 +651,18 @@ Under "Needs you" every item is one line. A press shows it in full above the lis
 - `ui/call.shot.mjs: needs you`
 - `ui/call.shot.mjs: beside low`
 
+### open-from-a-card
+Every opened card under "Needs you" has a button that leads to its session, or to the chat of its Bot. It shows the Bot's name, never an internal id, and its text without the signs of Markdown.
+
+- `needs.test.mjs: everything that waits leads to where it came from`
+- `needs.test.mjs: a Bot has its name and its chat, by whichever id a task knows it`
+- `needs.test.mjs: a Bot that is not in the list shows its short name, never the long id`
+- `plain.test.mjs: bold words, code and headings lose their signs`
+- `plain.test.mjs: other text stays as it is`
+- `ui/call.shot.mjs: card of a Bot computer`
+- `ui/call.shot.mjs: card of a Bot phone`
+- `ui/call.shot.mjs: card of a Bot low`
+
 ### dismiss-what-waits
 Every card under "Needs you" can be dismissed, also a question or an approval. That answers nothing: it is hidden in Kiro Voice, the voice no longer brings it up, and it can be undone or brought back later. It shows again by itself when the session asks something new. A dismissed approval still counts as waiting on the call.
 

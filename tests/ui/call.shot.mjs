@@ -207,6 +207,30 @@ await part('Working').getByText('Step 3 of 5: Run the slow tests again').waitFor
 
 })
 
+// The opened card of a Bot: its name, its words without the signs of Markdown, and the way to its chat.
+for (const [size, width, height] of [['computer', 1360, 860], ['phone', 390, 844], ['low', 1280, 560]]) section(`card of a Bot ${size}`, async () => {
+const chat = 'member-lamp-keeper.memory-member-lamp-keeper-0123456789abcdef0123456789abcdef'
+const asks = { id: 'b1', title: 'Lamp keeper', kind: 'bot', target: chat, status: 'question', detail: '**Next step:** tell me whether to delete the two old timers and `lamp_12` too.', choices: ['Delete the two old timers too', 'Delete lamp_12 as well', 'Leave them and go on'], told: true, updated: now - 1080 }
+const own = { ...asks, id: 's1', title: 'Photo album', kind: 'session', target: 'chat-7', detail: 'Which folder?', choices: ['Old', 'New'], updated: now - 60 }
+const page = await open({ theme: size === 'low' ? 'light' : 'dark', width, height, touch: size === 'phone', data: { TASKS: [asks, own], BOTS: [{ id: 'lamps', name: 'Lamp keeper', busy: false, thread: chat, agent: 'lamp-keeper' }], BOARD: { ...BOARD, sessions: [], events: [], cards: [] } } })
+const card = page.getByRole('region', { name: 'On your screen' })
+const needs = page.getByRole('region', { name: 'Needs you' })
+await beside(page)
+await needs.getByRole('button', { name: /^Lamp keeper/ }).click()
+await card.getByText('Next step: tell me whether to delete the two old timers and lamp_12 too.').waitFor()
+const text = await card.innerText()
+check(/Question · Bot · 18 min/.test(text) && !/member-|\*\*|`/.test(text), 'the card has a name and plain words: ' + text.slice(0, 160))
+check(await inView(button(card, 'Open chat: Lamp keeper')), 'the way to the chat is in view')
+await page.screenshot({ path: `${out}/bot-card-${size}.png` })
+await accessible(page, `card of a Bot ${size}`)
+await button(card, 'Open chat: Lamp keeper').click()
+check(await page.evaluate(() => window.__went.at(-1)) === '/members?member=lamp-keeper', 'it leads to the chat of the Bot')
+if (size === 'low' && await page.locator('.kv-slim button[aria-expanded=false]').count()) await page.locator('.kv-slim button').click()
+await needs.getByRole('button', { name: /^Photo album/ }).click()
+await button(card, 'Open session: Photo album').click()
+check(await page.evaluate(() => window.__went.at(-1)) === '/chat?sid=chat-7', 'it leads to the session')
+})
+
 section('dismiss', async () => {
   let page
   const { part, needsYou } = finders(() => page)
@@ -361,7 +385,7 @@ for (const direct of ['', long]) {
   await button(page, `Talking to ${direct || 'Kiro Voice'}`).waitFor()
   for (const width of [360, 390, 600, 760, 900, 1000, 1100, 1200, 1300, 1440, 1900]) {
     await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(100)
-    const wrong = await page.evaluate(() => {
+    const look = () => page.evaluate(() => {
       const band = document.querySelector('.kv-band-in')
       const parts = [...band.children].map((e) => { const r = document.createRange(); r.selectNodeContents(e); const own = e.getBoundingClientRect(); const c = r.getBoundingClientRect(); return { is: e.className, left: Math.max(own.left, c.left), right: e.matches('.kv-sub') ? own.right : Math.max(own.right, c.right), top: c.top, bottom: c.bottom } })
       const pane = band.getBoundingClientRect()
@@ -369,6 +393,8 @@ for (const direct of ['', long]) {
       parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1) found.push(`${a.is} and ${b.is} overlap`) }))
       return found
     })
+    let wrong = await look()
+    for (let i = 0; wrong.length && i < 20; i++) { await page.waitForTimeout(100); wrong = await look() } // a busy computer draws later
     check(!wrong.length, `top of the call at ${width}${direct ? ', long name' : ''}: ${wrong.join(', ')}`)
     if ([360, 1100, 1440].includes(width)) await page.screenshot({ path: `${out}/top-${typed ? 'typed' : 'call'}-${width}${direct ? '-long' : ''}.png` })
   }
