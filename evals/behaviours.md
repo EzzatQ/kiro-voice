@@ -665,6 +665,13 @@ For any moment of a call, the log shows all that the voice knew, from the first 
 - `debug.test.mjs: a service that keeps the conversation keeps the context, past an attempt that failed`
 - `debug.test.mjs: what was not sent is not known`
 
+### debug-who-is-who
+A log opens as a conversation. It is plain at a glance who spoke: the owner, Kiro Voice, or the session or Bot that the voice speaks as. Technical steps are folded, and nothing is lost.
+
+- `debug.test.mjs: the conversation: who spoke, who was on the line, and the steps folded`
+- `debug.test.mjs: the voice has the name of the session or Bot it speaks as`
+- `ui/debug.spec.mjs: who is who: names, folded steps and the full list`
+
 ### debug-live
 During a call the log can be opened next to the captions and closed again.
 

@@ -1,10 +1,10 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.8'
-import { clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261229.8'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261229.8'
-import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261229.8'
-import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.8'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.32'
+import { Chevron, Ghost, clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261229.32'
+import { Tabs } from './board.mjs?v=0.1.0+dev.20261229.32'
+import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261229.32'
+import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, speakers, stepsTitle, storyOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.32'
 
 const h = React.createElement
 const LIVE_MS = 1000
@@ -48,7 +48,36 @@ export function Logs({ api, go }) {
         h('strong', null, callName(x)), h('small', null, [when(x.at), clock(x.seconds * 1000), serviceName(x), sizeOf(x.bytes)].filter(Boolean).join(' · ')), x.live && h('span', { className: 'kv-rec' }, 'Being written')))))))
 }
 
-const Timeline = memo(function Timeline({ rows, chosen, follow, onPick }) {
+const Row = ({ e, title, text, group, chosen, onPick }) => h('button', { type: 'button', className: `kv-dbg-ev ${group}`, 'aria-current': e.n === chosen ? 'true' : undefined, onClick: () => onPick(e.n) },
+  h('span', { className: 'kv-dbg-t' }, clock(e.t * 1000)), h('span', { className: 'kv-dbg-what' }, h('b', null, title), h('small', null, text.slice(0, 140))))
+
+function Steps({ x, chosen, onPick }) {
+  const [open, setOpen] = useState(false)
+  const inside = x.events.some((e) => e.n === chosen)
+  return h('div', { className: 'kv-st-steps' + (open ? ' open' : '') },
+    h('button', { type: 'button', className: 'kv-st-more', 'aria-expanded': open, 'aria-current': inside && !open ? 'true' : undefined, onClick: () => setOpen(!open) }, h(Chevron), stepsTitle(x.events)),
+    open && h('div', { className: 'kv-st-in' }, x.events.map((e) => { const d = describe(e); return h(Row, { key: e.n, e, title: d.title, text: d.text, group: d.group, chosen, onPick }) })))
+}
+
+const Face = ({ who, name }) => (who === 'voice' ? h(Ghost) : h('span', { className: `kv-st-face ${who}`, 'aria-hidden': 'true' }, who === 'app' ? '→' : name.slice(0, 1).toUpperCase()))
+
+// The conversation: who spoke is plain at a glance, and the steps behind it are one press away.
+function Story({ story, chosen, onPick }) {
+  return story.map((x, i) => {
+    const current = { 'aria-current': x.n === chosen ? 'true' : undefined, onClick: () => onPick(x.n) }
+    if (x.type === 'steps') return h(Steps, { key: x.n, x, chosen, onPick })
+    if (x.type === 'line') return h('button', { key: `l${x.n}`, type: 'button', className: 'kv-st-line' + (x.line ? ' other' : ''), ...(x.n ? current : { disabled: true }) },
+      h('span', null, x.line ? [x.line.as ? 'Now talking to ' : 'Connected to ', h('b', { key: 'b' }, x.line.name), x.line.kind && ` (${x.line.kind})`] : ['Back to ', h('b', { key: 'b' }, 'Kiro Voice')]), h('small', null, clock(x.t * 1000)))
+    if (x.type === 'plain') return h('button', { key: x.n, type: 'button', className: 'kv-st-plain', ...current }, x.title, h('small', null, clock(x.t * 1000)))
+    if (x.type === 'trouble') return h('button', { key: x.n, type: 'button', className: 'kv-st-trouble', ...current }, h('b', null, x.title), h('small', null, clock(x.t * 1000)), x.text && h('span', null, x.text.slice(0, 300)))
+    return h('button', { key: x.n, type: 'button', className: `kv-st-say ${x.who}${x.again ? ' again' : ''}${x.update ? ' update' : ''}`, ...current },
+      !x.again && x.who !== 'you' && h(Face, x),
+      !x.again && h('span', { className: 'kv-st-who' }, h('b', null, x.name), (x.kind || x.tag) && h('span', { className: 'kv-st-tag' }, [x.kind, x.tag].filter(Boolean).join(', ')), h('small', null, clock(x.t * 1000))),
+      h('span', { className: 'kv-st-text' }, x.text))
+  })
+}
+
+const Timeline = memo(function Timeline({ rows, story, who, chosen, follow, onPick }) {
   const box = useRef(null)
   const reading = useRef(false) // scrolled up: new events must not pull the page away
   const [all, setAll] = useState(false)
@@ -58,32 +87,32 @@ const Timeline = memo(function Timeline({ rows, chosen, follow, onPick }) {
   const scrolled = ({ currentTarget: el }) => { if (el.clientHeight) reading.current = el.scrollHeight - el.scrollTop - el.clientHeight > 40 }
   return h('div', { ref: box, className: 'kv-dbg-time', role: 'group', 'aria-label': 'Timeline', tabIndex: 0, onScroll: scrolled },
     shown.length < rows.length && h('button', { type: 'button', className: 'kv-b text', onClick: () => setAll(true) }, `Show ${rows.length - shown.length} earlier events`),
-    shown.map(({ e, title, group }) => h('button', { key: e.n, type: 'button', className: `kv-dbg-ev ${group}`, 'aria-current': e.n === chosen ? 'true' : undefined, onClick: () => onPick(e.n) },
-      h('span', { className: 'kv-dbg-t' }, clock(e.t * 1000)), h('span', { className: 'kv-dbg-what' }, h('b', null, title), h('small', null, describe(e).text.slice(0, 140))))),
+    story ? h('div', { className: 'kv-st' }, h(Story, { story: shown, chosen, onPick })) : shown.map(({ e, title, group }) => h(Row, { key: e.n, e, title: e.kind === 'said' && who.has(e.n) ? who.get(e.n).name : title, text: describe(e).text, group, chosen, onPick })),
     !rows.length && h('p', { className: 'kv-dbg-none' }, 'Nothing of this kind.'))
 })
 
 const Exact = ({ label, children }) => h('pre', { tabIndex: 0, role: 'region', 'aria-label': label }, children)
 
-const Moment = memo(function Moment({ events, n, provider, onPick }) {
+const Moment = memo(function Moment({ events, who, n, provider, onPick }) {
   const e = events.find((x) => x.n === n)
   const context = useMemo(() => contextAt(events, n), [events, n])
   if (!e) return h('p', { className: 'kv-dbg-none' }, 'Choose an event.')
   const { title, text } = describe(e)
+  const self = who.get(n)
   const cause = e.because && events.find((x) => x.n === e.because)
   const led = events.filter((x) => x.because === n).slice(0, 12)
   const link = (x) => h('button', { key: x.n, type: 'button', className: 'kv-b', onClick: () => onPick(x.n) }, `${clock(x.t * 1000)} ${describe(x).title}`)
   const part = (name, x, more) => x && h('details', { key: name, className: x.n === n ? 'new' : '', open: x.n === n || undefined }, h('summary', null, `${name}, ${more}`, x.n === n && h('em', null, 'added now')), h(Exact, { label: name }, x.text))
   return h('div', { className: 'kv-dbg-moment' },
-    h('section', { 'aria-label': 'Event' }, h('h2', null, title), h('p', { className: 'kv-help' }, [`Event ${e.n}`, clock(e.t * 1000), e.conn && `connection ${e.conn}`, text && lengthOf(text)].filter(Boolean).join(' · ')),
+    h('section', { 'aria-label': 'Event' }, h('h2', { className: self ? `kv-by ${self.who}` : '' }, self ? self.name : title), h('p', { className: 'kv-help' }, [`Event ${e.n}`, clock(e.t * 1000), e.conn && `connection ${e.conn}`, text && lengthOf(text)].filter(Boolean).join(' · ')),
       cause && h('div', { className: 'kv-acts' }, h('small', null, 'Because of'), link(cause)), led.length > 0 && h('div', { className: 'kv-acts' }, h('small', null, 'Led to'), led.map(link)),
       text && h(Exact, { label: 'Exact text' }, text), e.wire && h('details', null, h('summary', null, 'The message as it was sent'), h(Exact, { label: 'Message' }, JSON.stringify(e.wire, null, 2)))),
     h('section', { 'aria-label': 'Context' }, h('h2', null, 'What the voice knew at this moment'),
       !context.conn ? h('p', { className: 'kv-help' }, 'There was no connection yet.') : h(React.Fragment, null,
         h('p', { className: 'kv-help' }, `Connection ${context.conn}, ${contextSize(context).toLocaleString('en-US')} characters of text.${context.resumed ? ' The service kept the conversation of the connection before.' : ''}${provider === 'gemini' ? ' Gemini shortens its own memory in long calls and does not say what it left out.' : ''}`),
         part('Instructions', context.instructions, context.instructions && lengthOf(context.instructions.text)), part('Tools', context.tools, context.tools && String(context.tools.list.length)),
-        h('ol', { className: 'kv-dbg-ctx', 'aria-label': 'Added since the start' }, context.items.map((x, i) => h('li', { key: i, className: x.n === n ? 'new' : '' }, h('b', null, x.label), h('small', null, clock(x.t * 1000), x.n === n && h('em', null, 'added now')),
-          x.text.length > 400 ? h('details', null, h('summary', null, `${x.text.slice(0, 160)}… (${lengthOf(x.text)})`), h(Exact, { label: x.label }, x.text)) : h('p', null, x.text)))),
+        h('ol', { className: 'kv-dbg-ctx', 'aria-label': 'Added since the start' }, context.items.map((x, i) => h('li', { key: i, className: (x.n === n ? 'new' : '') + (who.has(x.n) ? '' : ' step') }, h('b', { className: who.has(x.n) ? `kv-by ${who.get(x.n).who}` : '' }, who.has(x.n) ? who.get(x.n).name : x.label), h('small', null, clock(x.t * 1000), x.n === n && h('em', null, 'added now')),
+          x.text.length > (who.has(x.n) ? 400 : 60) ? h('details', null, h('summary', null, `${x.text.slice(0, who.has(x.n) ? 160 : 60)}… (${lengthOf(x.text)})`), h(Exact, { label: x.label }, x.text)) : h('p', null, x.text)))),
         !context.items.length && h('p', { className: 'kv-help' }, 'Nothing was added to the starting text yet.'))))
 })
 
@@ -112,18 +141,20 @@ function useLog(api, id) {
 // The timeline and the details, side by side or one at a time.
 function Reader({ log: { head, events, live }, children }) {
   const [picked, setPicked] = useState(0) // 0: the newest
-  const [group, setGroup] = useState('all')
+  const [group, setGroup] = useState('story')
   const [tab, setTab] = useState('time')
   const known = useMemo(() => named(events), [events])
-  const rows = useMemo(() => rowsOf(known, group), [known, group])
-  const n = picked || (rows.length ? rows[rows.length - 1].e.n : 0)
+  const rows = useMemo(() => (group === 'story' ? storyOf(head, known) : rowsOf(known, group)), [head, known, group])
+  const story = useMemo(() => (group === 'story' ? rows : storyOf(head, known)), [head, known, rows, group])
+  const who = useMemo(() => speakers(story), [story])
+  const n = picked || (group === 'story' ? (known.length ? known[known.length - 1].n : 0) : rows.length ? rows[rows.length - 1].e.n : 0)
   const pick = useCallback((x) => { setPicked(x); setTab('moment') }, [])
   return h(React.Fragment, null,
     h('div', { className: 'kv-dbg-pick' + (picked ? ' picked' : '') }, h('select', { className: 'kv-select', 'aria-label': 'Show', value: group, onChange: (e) => { setGroup(e.target.value); setPicked(0) } }, GROUPS.map(([v, text]) => h('option', { key: v, value: v }, text))),
       picked > 0 && h('button', { type: 'button', className: 'kv-b', onClick: () => { setPicked(0); setTab('time') } }, live ? 'Follow the call' : 'Go to the end'),
       h('div', { className: 'kv-dbg-tabs' }, h(Tabs, { label: 'Log', list: [['time', 'Timeline'], ['moment', 'Details']], value: tab, onChange: setTab, panel: 'kv-dbg-body' })), children),
-    h('div', { id: 'kv-dbg-body', className: `kv-dbg-body ${tab}` }, h(Timeline, { rows, chosen: n, follow: !picked, onPick: pick }),
-      h('div', { className: 'kv-dbg-side', role: 'group', 'aria-label': 'Details', tabIndex: 0 }, h(Moment, { events: known, n, provider: head && head.provider, onPick: pick }))))
+    h('div', { id: 'kv-dbg-body', className: `kv-dbg-body ${tab}` }, h(Timeline, { rows, story: group === 'story', who, chosen: n, follow: !picked, onPick: pick }),
+      h('div', { className: 'kv-dbg-side', role: 'group', 'aria-label': 'Details', tabIndex: 0 }, h(Moment, { events: known, who, n, provider: head && head.provider, onPick: pick }))))
 }
 
 // The log of the running call, on the call page. It only reads, so the call does not notice it.
@@ -164,7 +195,7 @@ export const CSS = SHARE + `
 .kv-dbg-pick{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:0 4px}
 .kv-dbg-pick .kv-select{flex:0 1 260px;width:auto}
 .kv-dbg-tabs{display:none}
-.kv-dbg-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(260px,2fr) minmax(0,3fr);gap:16px}
+.kv-dbg-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1fr);gap:16px}
 .kv-dbg-time,.kv-dbg-side{min-height:0;overflow-y:auto;border:1px solid var(--border,#8886);border-radius:12px;scrollbar-width:thin}
 .kv-dbg-side{padding:14px 16px}
 .kv-dbg-time>.kv-dbg-none{padding:14px 16px}
@@ -173,6 +204,42 @@ export const CSS = SHARE + `
 .kv .kv-dbg-ev:hover{background:var(--bg-hover,rgba(128,128,128,.2))}
 .kv .kv-dbg-ev[aria-current]{background:var(--bg-hover,rgba(128,128,128,.2));border-left-color:var(--accent-ink,#8238f7)}
 .kv-dbg-ev.trouble b::before{content:'! ';color:var(--danger-text,inherit)}
+.kv-dbg{--other:#1a63c4;--other-bg:#1a63c414}
+@supports (color:light-dark(#000,#fff)){.kv-dbg{--other:light-dark(#1a63c4,#7ab8ff);--other-bg:light-dark(#1a63c414,#7ab8ff1f)}}
+.kv .kv-by.voice{color:var(--accent-ink,inherit)}
+.kv .kv-by.other{color:var(--other)}
+.kv-dbg-ctx .step{font-size:13px;color:var(--muted,inherit)}
+.kv-st{display:flex;flex-direction:column;gap:4px;padding:14px 12px}
+.kv .kv-st button{font:inherit;color:inherit;text-align:left;border:0;background:none}
+.kv-st small{font-size:12px;font-weight:400;color:var(--muted,inherit);font-variant-numeric:tabular-nums}
+.kv .kv-st .kv-st-say{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 10px;width:100%;margin-top:10px;padding:6px 8px;border-radius:10px;align-items:center}
+.kv .kv-st .kv-st-say.again{margin-top:0}
+.kv .kv-st .kv-st-say.update{border:1px solid var(--other);margin-block:10px 4px}
+.kv-st-say>.kv-st-who,.kv-st-say>.kv-st-text{grid-column:2}
+.kv-st-say>.kv-ghost,.kv-st-face{grid-column:1;width:28px;height:28px;border-radius:50%}
+.kv-st-face{display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--other-bg);color:var(--other)}
+.kv-st-face.app{background:var(--bg-hover,rgba(128,128,128,.2));color:var(--muted,inherit)}
+.kv-st-who{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0;overflow-wrap:anywhere}
+.kv-st-who b{font-weight:650;color:var(--text-strong,inherit)}
+.kv-st-say.voice .kv-st-who b{color:var(--accent-ink,inherit)}
+.kv-st-say.other .kv-st-who b{color:var(--other)}
+.kv-st-tag{font-size:12px;color:var(--muted,inherit)}
+.kv-st-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.kv-st-say.app .kv-st-text{color:var(--muted,inherit)}
+.kv .kv-st .kv-st-say.you{align-self:flex-end;display:block;width:auto;max-width:82%;padding:8px 14px 10px;border-radius:16px 16px 4px 16px;background:var(--bg-hover,rgba(128,128,128,.2))}
+.kv .kv-st .kv-st-line{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;margin:16px 0 4px;padding:8px 12px;border-radius:8px;background:var(--accent-subtle,#8238f733);opacity:1}
+.kv .kv-st .kv-st-line.other{background:var(--other-bg)}
+.kv-st-line.other b{color:var(--other)}
+.kv .kv-st .kv-st-plain{align-self:center;display:flex;gap:8px;align-items:baseline;margin:8px 0;padding:4px 10px;border-radius:8px;font-size:13px;color:var(--muted,inherit)}
+.kv .kv-st .kv-st-trouble{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;width:100%;margin:8px 0;padding:8px 12px;border-radius:8px;border-left:3px solid var(--danger,#c33);background:var(--bg-elevated,transparent)}
+.kv-st-trouble b::before{content:'! '}.kv-st-trouble b{color:var(--danger-text,inherit)}.kv-st-trouble span{flex-basis:100%;overflow-wrap:anywhere}
+.kv .kv-st .kv-st-more{display:inline-flex;align-items:center;gap:7px;margin-left:38px;padding:4px 8px;border-radius:8px;font-size:12px;color:var(--muted,inherit);max-width:calc(100% - 38px);overflow-wrap:anywhere}
+.kv-st-steps.open .kv-chev{transform:rotate(90deg)}
+.kv-st button:hover small,.kv-st button[aria-current] small,.kv-st button[aria-current] .kv-st-tag,.kv-st button:hover .kv-st-tag,.kv-st .you small,.kv-st-line small,.kv .kv-st .kv-st-plain:hover,.kv .kv-st .kv-st-more:hover,.kv-st .kv-st-say.app:hover .kv-st-text{color:var(--text,inherit)}
+.kv-st-in{margin:4px 0 8px 38px;border:1px solid var(--border,#8886);border-radius:10px;overflow:hidden}
+.kv .kv-st button:not(.kv-dbg-ev):hover:enabled{box-shadow:inset 0 0 0 1px var(--muted,#888)}
+.kv .kv-st .kv-st-say:not(.you):hover{background:none}
+.kv .kv-st button:not(.kv-dbg-ev)[aria-current]{box-shadow:inset 0 0 0 2px var(--accent-ink,#8238f7)}
 .kv-dbg-t{font-size:12px;color:var(--muted,inherit);font-variant-numeric:tabular-nums}
 .kv-dbg-ev[aria-current] .kv-dbg-t,.kv-dbg-ev[aria-current] small,.kv-dbg-ev:hover .kv-dbg-t,.kv-dbg-ev:hover small{color:var(--text,inherit)}
 .kv-dbg-what{min-width:0}
