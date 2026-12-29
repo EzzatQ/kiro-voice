@@ -193,6 +193,36 @@ await part('Working').getByText('Step 3 of 5: Run the slow tests again').waitFor
 
 })
 
+section('dismiss', async () => {
+  let page
+  const { part, needsYou } = finders(() => page)
+for (const [size, width, height] of [['desk', 1280, 800], ['phone', 390, 844]]) {
+page = await open({ theme: 'dark', width, height, touch: size === 'phone' })
+const heading = (n) => needsYou.getByRole('heading', { name: `Needs you ${n}` }).waitFor()
+const last = () => page.evaluate(() => JSON.stringify(window.__backend.calls.filter((c) => c.path.endsWith('/tasks/dismiss')).at(-1).body))
+await heading(7)
+await button(needsYou, 'Dismiss Mobile app release').click()
+await needsYou.getByText('Mobile app release dismissed. The session still waits.').waitFor()
+await heading(6)
+check(await last() === `{"session":"chat-1","updated":${now - 600},"back":false}`, 'a session: ' + await last())
+check(await page.evaluate(() => document.activeElement.textContent) === 'Undo', 'the focus goes to Undo')
+await page.screenshot({ path: `${out}/dismiss-${size}.png` })
+await accessible(page, `dismissed ${size}`)
+await button(needsYou, 'Undo: Mobile app release').click()
+await heading(7)
+await button(needsYou, 'Dismiss Mobile app release').waitFor()
+await button(needsYou, 'Dismiss Database move').click()
+await button(needsYou, 'Dismiss Fix the login test').click()
+check(await last() === '{"task":"t3","updated":3,"back":false}', 'a task: ' + await last())
+await needsYou.getByText('Database move dismissed.').waitFor({ state: 'detached', timeout: 12000 })
+await button(needsYou, '2 dismissed').click()
+await page.screenshot({ path: `${out}/dismiss-${size}-list.png` })
+await button(needsYou, 'Bring back: Database move').click()
+await button(needsYou, 'Dismiss Database move').waitFor()
+await button(needsYou, '1 dismissed').waitFor()
+}
+})
+
 section('find', async () => {
   let page
   const { part, needsYou, side, box, float, last, asked } = finders(() => page)

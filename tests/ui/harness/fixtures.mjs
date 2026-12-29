@@ -61,6 +61,11 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     'GET /tasks': board,
     'DELETE /talk': () => { call().board = { ...call().board, past: { at: 0, lines: [] } }; return board() },
     'POST /tasks/seen': ({ task }) => { const t = (call().tasks || []).find((x) => x.id === task); if (t) t.told = true; return { ok: true } },
+    'POST /tasks/dismiss': ({ task, session, back }) => {
+      const x = task ? (call().tasks || []).find((t) => t.id === task) : (board().sessions || []).find((s) => s.key === session)
+      if (x) x.dismissed = !back
+      return { ok: true }
+    },
     'POST /tasks/reply': () => ({ status: 'sent' }),
     'POST /sessions/search': ({ text }) => ({ sessions: (board().sessions || []).filter((s) => s.title.toLowerCase().includes(String(text).toLowerCase())) }),
     'GET /briefing': briefing,

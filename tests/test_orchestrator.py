@@ -217,6 +217,39 @@ class FromThePageTests(Base):
         self.assertEqual(await self.o.seen("t1", self.task("t1").updated), {"status": "ok"})
         self.assertTrue(self.task("t1").told)
 
+    async def test_a_dismissed_question_stays_away_until_the_task_asks_again(self):
+        seen, told, sent = (await self.ask())["updated"], [], len(self.gw.sent)
+
+        async def tell(text):
+            told.append(text)
+        self.o.tell_voice = tell
+        self.assertEqual((await self.o.dismiss("t1", "", seen - 1))["code"], "stale")
+        self.assertEqual((await self.o.dismiss("gone", "", seen))["code"], "stale")
+        self.assertEqual(await self.o.dismiss("t1", "", seen), {"status": "ok"})
+        card = self.o.view()["tasks"][0]
+        self.assertEqual((card["dismissed"], card["status"], len(self.gw.sent)), (True, o.QUESTION, sent))
+        self.assertEqual((self.o.untold(), "still_open" in self.o.still_open()), ([], False))
+        self.assertIn("nothing was sent", told[0])
+        self.assertIn("dismissed by the owner", self.o.instructions("en-US"))
+        self.assertNotIn("say", await self.o.execute("list_open", {}))
+        again = Orchestrator(self.gw, Settings(self.dir.name))
+        self.assertTrue(again.view()["tasks"][0]["dismissed"], "also after a restart")
+        await self.o.dismiss("t1", "", seen, False)
+        self.assertEqual((self.o.view()["tasks"][0]["dismissed"], "still_open" in self.o.still_open(), len(told)), (False, True, 1))
+        await self.o.dismiss("t1", "", seen)
+        self.gw.finish(self.gw.sent[0][0], "And which one after that?", needs_input=True)
+        self.now[0] += 5
+        await self.o._news(self.task("t1"), o.QUESTION, "And which one after that?")
+        self.assertFalse(self.o.view()["tasks"][0]["dismissed"])
+        self.assertEqual(len(self.o.untold()), 1)
+
+    async def test_a_dismissed_approval_still_holds_the_task_up(self):
+        await self.call()
+        await self.start()
+        await self.o._news(self.task("t1"), o.APPROVAL, "It wants to delete a folder.")
+        await self.o.dismiss("t1", "", self.task("t1").updated)
+        self.assertEqual((self.o.untold(), self.o.updates_view()["approval"]), ([], {"title": "Flight", "count": 1}))
+
     async def test_the_owner_changes_who_is_on_the_line_and_back(self):
         await self.call()
         self.assertEqual(await self.o.connect("mine"), "")

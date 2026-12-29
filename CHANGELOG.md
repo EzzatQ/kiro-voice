@@ -7,6 +7,7 @@
 - Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. For any moment, the log shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
 - **What the call is about, and when to move on.** One line on the call page and on the small control names the topic, counts what is new elsewhere and shows when an approval waits. When it is quiet, "Stay on this" and "Next" pop up. The cards under Needs you say what is new, next, heard but still open, or not confirmed.
 - A soft tick when an update waits for its turn, with a switch in Settings, and a clearer sound when an approval waits.
+- **Dismiss anything under Needs you.** Each card has a × now, also questions and approvals. This only hides it in Kiro Voice, on every device: the session goes on waiting, the voice stops bringing it up, and it shows again when the session asks something new. "Undo" and "dismissed" bring it back.
 - The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
 
 ### Changed

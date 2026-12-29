@@ -492,6 +492,15 @@ The call on the left reaches the bottom of the window, before, during and after 
 
 - `ui/call.shot.mjs: folding`
 
+### dismiss-what-waits
+Every card under "Needs you" can be dismissed, also a question or an approval. That answers nothing: it is hidden in Kiro Voice, the voice no longer brings it up, and it can be undone or brought back later. It shows again by itself when the session asks something new. A dismissed approval still counts as waiting on the call.
+
+- `test_orchestrator.FromThePageTests.test_a_dismissed_question_stays_away_until_the_task_asks_again`
+- `test_orchestrator.FromThePageTests.test_a_dismissed_approval_still_holds_the_task_up`
+- `test_board.OrchestratorBoardTests.test_a_dismissed_question_of_a_session_comes_back_when_it_says_something_newer`
+- `ui/call.shot.mjs: dismiss`
+- Real voice: `dismissed-question`
+
 ### needs-you-height
 "Needs you" takes the free height of the page and scrolls in its own space.
 

@@ -150,6 +150,31 @@ class OrchestratorBoardTests(Base):
         self.assertEqual(self.gw.sent, [])
         self.assertEqual((await self.o.reply_session("chat-1", "Yes", 950.0))["status"], "sent")
 
+    async def test_a_dismissed_question_of_a_session_comes_back_when_it_says_something_newer(self):
+        ask = lambda at, **more: row(options=["Yes", "No"], last_ts=at, last_message="Shall I?", **more)
+        shown = lambda: [(s["key"], s["dismissed"]) for s in self.o.view()["sessions"]]
+
+        async def look(*rows):
+            self.rows(*rows)
+            self.o._board_at = 0.0
+            self.now[0] += 60
+            await self.o.refresh_board()
+        await look(ask(5))
+        self.assertEqual((await self.o.dismiss("", "chat-1", 4))["code"], "stale")
+        self.assertEqual((await self.o.dismiss("", "gone", 5))["code"], "stale")
+        await self.o.dismiss("", "chat-1", 5)
+        self.assertEqual(shown(), [("chat-1", True)])
+        await look(ask(5))
+        self.assertEqual(shown(), [("chat-1", True)])
+        await self.o.dismiss("", "chat-1", 5, False)
+        self.assertEqual(shown(), [("chat-1", False)])
+        await self.o.dismiss("", "chat-1", 5)
+        await look(ask(6))
+        self.assertEqual((shown(), self.o.ledger.dismissed), ([("chat-1", False)], {}))
+        await self.o.dismiss("", "chat-1", 6)
+        await look(row(running=True, last_ts=6))
+        self.assertEqual(self.o.ledger.dismissed, {}, "it went on")
+
     async def test_a_session_past_the_first_forty_is_found(self):
         self.rows(*[row(f"chat-{i}", f"Session {i}", last_ts=1000.0 - i) for i in range(60)], row("old", "Login test", last_ts=1.0),
                   row("said", "Other", last_message="the LOGIN page works", last_ts=5.0), row("bot", "x", bot="Login Bot"))
