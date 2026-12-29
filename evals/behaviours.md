@@ -167,6 +167,8 @@ A finished session is noticed within 2.5 seconds. News on the subject you are on
 Nothing barges in. News on another subject waits until you say "next", ask what is new, go to that subject, or rest for 20 seconds (60 after a question of the voice). Then the voice says how many updates wait and names the subject first. Questions come before results.
 
 - `test_call_news.OtherSubjects.test_waits_for_a_rest`
+- `test_whole_call.WholeCallTests.test_the_subject_ends_when_the_owner_goes_back_or_asks_about_all`
+- `test_orchestrator.BotWithAChatTests.test_what_the_owner_says_is_no_title`
 - `test_call_news.OtherSubjects.test_never_while_the_owner_goes_on_talking`
 - `test_call_news.OtherSubjects.test_a_long_speech_without_a_transcript_is_no_rest`
 - `test_call_news.OtherSubjects.test_a_noisy_street_does_not_hold_it_back_for_ever`
@@ -391,6 +393,16 @@ After a call its words stay on the page, also after a restart. "Continue call" g
 - `ui/call.shot.mjs: continue`
 - Real voice: `next-call`
 
+### picks-up-after-a-drop
+When the connection between page and app breaks and comes back, the call is still on the same subject, and "stay on this" still holds. Was the voice cut off, or the owner not answered, then the voice goes on there by itself.
+
+- `test_whole_call.WholeCallTests.test_a_broken_call_goes_on_where_it_stood`
+- `test_whole_call.WholeCallTests.test_nothing_is_picked_up_when_nothing_was_left_unsaid`
+- `test_whole_call.WholeCallTests.test_the_owner_speaks_first_after_a_drop`
+- `test_whole_call.WholeCallTests.test_a_call_begun_by_hand_or_much_later_starts_fresh`
+- `test_orchestrator.SavedDuringTheCallTests.test_after_a_crash_the_subject_is_known`
+- Real voice: `the-line-drops`
+
 ### saved-during-the-call
 The conversation is saved while the call runs, so a crash loses only the last seconds.
 
@@ -541,6 +553,12 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - `test_voice_rules.SaysWhatIsTrue.test_a_card_comes_with_what_to_say`
 - `ui/call.shot.mjs: cards`
 - Real voice: `show-me-the-command`
+
+### card-goes-away
+Asked to take something off the screen, the voice does it, also while the owner is put through to a session or Bot. It says that it is gone only when it is.
+
+- `test_board.OrchestratorBoardTests.test_a_card_is_taken_away`
+- Real voice: `take-it-off-the-screen`
 
 ### find-and-history
 One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.

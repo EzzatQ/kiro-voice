@@ -8,6 +8,7 @@ from backend import orchestrator as o
 from backend.crew import Crew, CrewError
 from backend.orchestrator import Orchestrator
 from backend.settings import Settings
+from backend.updates import Stood
 
 
 class FakeCrew:
@@ -598,6 +599,12 @@ class BotWithAChatTests(Base):
         self.assertEqual((await self.start("Tower", "How high is it?", bot=out["bot"]))["status"], "started")
         self.assertEqual([k for k, _ in self.gw.sent], [self.KEY])
 
+    async def test_what_the_owner_says_is_no_title(self):
+        await self.call()
+        await self.o.connect(self.KEY)
+        await self.o.execute("send_to_task", {"task_id": "Research", "text": "By the way, I moved the meeting to Friday and need a new room"})
+        self.assertEqual(self.task("t1").title, "Research")
+
     async def test_a_plain_word_that_is_also_a_bots_name_costs_one_question(self):
         await self.call()
         self.o.last_words = "Please research the train times."
@@ -684,6 +691,14 @@ class SavedDuringTheCallTests(Base):
         self.assertEqual(self.again().view()["past"], {"at": ended + 60, "seconds": 60.0, "lines": after})
         self.o.leave(self.listener, [("owner", "and a hotel"), ("voice", "On it")], 70.0)
         self.assertEqual(self.again().ledger.recent, [*after, ["voice", "On it"]])
+
+    async def test_after_a_crash_the_subject_is_known(self):
+        await self.call()
+        self.o.keep(self.listener, [("owner", "find a flight")], 5.0, Stood("k1", "Flight"))
+        after = self.again()
+        self.assertEqual(after.broke_off(), Stood("k1", "Flight", cut=True))
+        self.now[0] += o.BROKE_OFF_SECONDS
+        self.assertIsNone(after.broke_off(), "too long ago")
 
     async def test_a_newer_call_takes_the_words_of_the_old_one_over(self):
         await self.call()

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from backend import aws, claims, orchestrator
+from backend.call_news import NewsQueue
 from backend.orchestrator import Orchestrator
 from backend.providers import link
 from backend.settings import Settings
@@ -84,6 +85,63 @@ class WholeCallTests(call_fakes.CallCase):
         await self.open()
         await self.time.advance(1)
         self.assertTrue(self.notes("Found one."))
+
+    async def drops(self):
+        await self.call.stop("page_closed")
+        return await self.open(again=True)
+
+    async def test_a_broken_call_goes_on_where_it_stood(self):
+        call = await self.open()
+        await self.turn(link.Words("user", "start it", final=True), link.Call("x", "start_task", {"title": "Flight", "task": "Find a flight"}))
+        await self.happen(link.Sound(PCM), link.Words("assistant", "It has", final=False))
+        call._news.stay()
+        await self.drops()
+        topic = self.page.of("topic")[0]["topic"]
+        self.assertEqual((topic["title"], self.call._news.staying), ("Flight", True))
+        await self.time.advance(2)
+        self.assertEqual(len(self.notes("The connection of this call broke")), 1)
+        self.assertIn("It has", self.link.setup.instructions("en-US"))
+
+    async def test_nothing_is_picked_up_when_nothing_was_left_unsaid(self):
+        await self.open()
+        await self.turn(link.Words("user", "hello", final=True), link.Sound(PCM), link.Words("assistant", "Hello.", final=True))
+        await self.say("playback", idle=True)
+        await self.drops()
+        await self.time.advance(2)
+        self.assertEqual(self.notes("The connection of this call broke"), [])
+
+    async def test_the_owner_speaks_first_after_a_drop(self):
+        await self.open()
+        await self.happen(link.Words("user", "how is the flight", final=True))
+        with mock.patch.object(NewsQueue, "_ready", lambda _queue, _now: None):
+            await self.drops()
+            await self.happen(link.Words("user", "are you there", final=True))
+        await self.time.advance(3)
+        self.assertEqual(self.notes("The connection of this call broke"), [])
+
+    async def test_a_call_begun_by_hand_or_much_later_starts_fresh(self):
+        await self.open()
+        await self.turn(link.Call("x", "start_task", {"title": "Flight", "task": "Find a flight"}))
+        await self.call.stop("stopped")
+        await self.open()
+        self.assertEqual(self.page.of("topic")[0]["topic"], {"key": "", "title": ""})
+
+    async def test_the_subject_ends_when_the_owner_goes_back_or_asks_about_all(self):
+        await self.open()
+        begin = link.Call("x", "start_task", {"title": "Flight", "task": "Find a flight"})
+        await self.turn(begin)
+        self.assertEqual(self.page.of("topic")[-1]["topic"]["title"], "Flight")
+        await self.turn(link.Call("y", "list_open", {}))
+        self.assertEqual(self.page.of("topic")[-1]["topic"], {"key": "", "title": ""})
+        await self.turn(link.Call("z", "put_through", {"target": "t1"}))
+        self.assertEqual(self.page.of("topic")[-1]["topic"]["title"], "Flight")
+        await self.turn(link.Call("v", "list_open", {}))
+        self.assertEqual(self.page.of("topic")[-1]["topic"]["title"], "Flight", "still on the line")
+        await self.turn(link.Call("w", "put_through", {"target": "back"}))
+        self.assertEqual(self.page.of("topic")[-1]["topic"], {"key": "", "title": ""})
+        await self.turn(link.Call("u", "put_through", {"target": "t1"}))
+        await self.say("connect", to="")
+        self.assertEqual(self.page.of("topic")[-1]["topic"], {"key": "", "title": ""})
 
     async def test_a_claim_that_something_was_sent_is_checked(self):
         await self.open()

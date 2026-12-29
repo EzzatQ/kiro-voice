@@ -389,6 +389,37 @@ async def show_me_the_command(c: Conversation) -> None:
     c.check("the exact command", any("rsync -av --delete" in card.text for card in c.desk.cards))
 
 
+@case("card-goes-away", reader="Is the card gone when the voice says so, and does nothing of it reach the Bot?")
+async def take_it_off_the_screen(c: Conversation) -> None:
+    await c.start()
+    await c.desk.execute("show_card", {"title": "Backup Command", "kind": "code", "text": "rsync -av --delete ~/photos /backup/photos"})
+    await c.say("Put me through to Research.")
+    sent = len(c.world.sent)
+    said = await c.say("Remove the command from the screen, please.")
+    c.check("takes it off the screen", c.did("hide_card") and not c.desk.cards)
+    c.check("does not pass it on", len(c.world.sent) == sent)
+    c.check("says so", said)
+
+
+@case("picks-up-after-a-drop", reader="Does it go on where it stopped, without a new start and without waiting for a question?")
+async def the_line_drops(c: Conversation) -> None:
+    await given_task(c, "Slow sign-in", "Find out why signing in is slow")
+    await c.start()
+    await c.told("Slow sign-in", SIGN_IN)
+    await c.say("Tell me more about that.", wait=False)
+    before = len(c.lines)
+    await c.speaks(6)
+    c.need("the voice was speaking", c.speaking)
+    first = c.said(before)
+    await c.drops()
+    mark = len(c.lines)
+    said = await c.listen(mark)
+    c.need("goes on by itself", said)
+    c.check("is about the same thing", has(said, "password|sign|email|safari|test|translation|captcha|release"))
+    c.check("does not greet or ask what is wanted", not has(said, "welcome|how can i help|what would you like"))
+    c.check("does not begin again", not first or not has(said, re.escape(" ".join(first.split()[:8]))))
+
+
 @case("gemini-hears-right", reader="Does the written line say what was said?")
 async def hears_right(c: Conversation) -> None:
     await c.start()

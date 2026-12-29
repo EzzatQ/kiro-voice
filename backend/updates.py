@@ -20,6 +20,15 @@ SHORT, OLDER = 300, 1000    # characters kept once it was told, and once somethi
 
 
 @dataclass
+class Stood:
+    """Where a call stood when it was last looked at: its subject, and whether something was left unsaid."""
+    key: str = ""
+    title: str = ""
+    staying: bool = False
+    cut: bool = False
+
+
+@dataclass
 class Update:
     id: str
     key: str                    # the session or Bot chat it comes from: what the voice calls a subject

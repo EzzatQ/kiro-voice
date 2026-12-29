@@ -150,6 +150,18 @@ class OrchestratorBoardTests(Base):
         self.assertEqual(self.gw.sent, [])
         self.assertEqual((await self.o.reply_session("chat-1", "Yes", 950.0))["status"], "sent")
 
+    async def test_a_card_is_taken_away(self):
+        def hide(**args):
+            return self.o.execute("hide_card", args)
+        self.assertIn("error", await hide())
+        for title in ("Flights", "Backup command", "Shopping list"):
+            await self.o.execute("show_card", {"title": title, "text": "x"})
+        self.assertEqual((await hide(title="the flights card"))["cards_left"], ["Backup command", "Shopping list"])
+        self.assertEqual((await hide(title="Recipe"))["cards"], ["Backup command", "Shopping list"])
+        self.assertEqual([c.title for c in self.o.cards], ["Backup command", "Shopping list"])
+        self.assertEqual((await hide())["cards_left"], [])
+        self.assertEqual(self.o.view()["cards"], [])
+
     async def test_a_session_past_the_first_forty_is_found(self):
         self.rows(*[row(f"chat-{i}", f"Session {i}", last_ts=1000.0 - i) for i in range(60)], row("old", "Login test", last_ts=1.0),
                   row("said", "Other", last_message="the LOGIN page works", last_ts=5.0), row("bot", "x", bot="Login Bot"))

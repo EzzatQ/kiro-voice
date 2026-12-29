@@ -26,6 +26,9 @@
 - The voice is told to say what a task wants when it waits for your approval, not only that it waits.
 - The voice is told not to start work for a plain remark, not to call something saved that was not, and to put a card on your screen before it says so.
 - Asked for a story, the voice is told to tell one.
+- When the connection to the page breaks during a call and comes back, the call is still on the same subject, and the voice goes on where it was cut off.
+- The voice can take a card off your screen. It used to say so without doing it.
+- "On this now" shows the name of the Bot or session, no longer the start of your message to it, and it goes away when you go back to Kiro Voice or ask about all sessions.
 - A question for one of your Bots goes to that Bot. The voice could start an ordinary session and still say that it had asked the Bot.
 - The voice is told the dates of the coming days: it could give a task the wrong date for "tomorrow".
 - Asked how your sessions stand, the voice is told to begin with the one that waits for you.

@@ -30,6 +30,7 @@ from .speech import Utterances
 from .talk_tools import TOOLS, TalkTools
 from .textclean import clean
 from .tidy import tidy
+from .updates import Stood
 
 log = logging.getLogger("kiro-voice")
 
@@ -54,6 +55,7 @@ _CODE = re.compile(r"[A-Za-z0-9_:.\-]{1,60}")
 _OWN_TOOLS = {"set_language", "stop_listening"}
 _CALL_TOOLS = {*_OWN_TOOLS, "next_update", "stay_on_this"}
 _READS = {"read_result", "read_session"}
+_NO_SUBJECT = {"list_open", "put_through"}      # all of them at once, or back to the voice itself
 _STAYS = {"status": "you stay on this; what is new waits", "say": "Say in at most five words that you stay on it. Then wait for the owner."}
 
 
@@ -372,7 +374,14 @@ class Call:
             self._news.put(Item(self._greeting, wanted=lambda: not self._floor.owner_came, retry=False))
         if self._desk is not None:
             self._attached = True
-            await self._desk.attach(self._desk_news, self._desk_changed)
+            stood = self._desk.broke_off() if again else None
+            await self._desk.attach(self._desk_news, self._desk_changed, goes_on=stood is not None)
+            if stood is not None:
+                if stood.key and self._news.topic is None:
+                    self._news.move(stood.key, stood.title)
+                    self._news.staying = stood.staying
+                if stood.cut:
+                    self._news.put(Item(prompts.picking_up, wanted=lambda: not self._desk.last_words))
             await self._send_tasks()
             for update in self._desk.untold():
                 self._put_update(update)
@@ -647,6 +656,9 @@ class Call:
                     self._news.move(*about)
                     if call.name in _READS and result.get("status" if call.name == "read_result" else "state"):
                         self._tells_news(about[0], call.args, result)
+                    await self._show_topic()
+                elif call.name in _NO_SUBJECT and not result.get("error") and self._desk.line_topic() is None:
+                    self._news.leave()
                     await self._show_topic()
         except Exception as exc:
             result = result if result is not None else {"error": "tool_failed"}
@@ -937,7 +949,9 @@ class Call:
             return
         if (line := self._desk.line_topic()) is not None:
             self._news.move(*line)
-            await self._show_topic()
+        else:
+            self._news.leave()
+        await self._show_topic()
         await self._note(self._desk.connected_note())
 
     # Trouble
@@ -1032,11 +1046,16 @@ class Call:
                 self._start_renewal("the owner speaks and nothing comes back")
             await self._refresh()
 
+    def _stands(self) -> Stood:
+        line = self._lines.latest
+        return Stood(self._news.topic or "", self._news.title, self._news.staying,
+                     cut=self._floor.answering or self._floor.audible or (line is not None and line.who == "owner"))
+
     def _save_talk(self) -> None:
         if not self._attached:
             return
         try:
-            self._desk.keep(self._desk_news, self._lines.spoken(), self._clock() - self._began_at)
+            self._desk.keep(self._desk_news, self._lines.spoken(), self._clock() - self._began_at, self._stands())
         except Exception as exc:  # a full disk must not end the call, nor its limits
             log.warning("call: the conversation was not saved (%s)", type(exc).__name__)
 
@@ -1079,7 +1098,7 @@ class Call:
             self._own_tools.close()     # hanging up also stops a request that is not sent yet
         if self._attached:
             try:
-                self._desk.leave(self._desk_news, self._lines.spoken(), self._clock() - self._began_at)
+                self._desk.leave(self._desk_news, self._lines.spoken(), self._clock() - self._began_at, self._stands())
             except Exception as exc:
                 log.error("call: leaving the desk failed (%s)", type(exc).__name__)
         self._trace.end()

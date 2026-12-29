@@ -167,6 +167,13 @@ class NewsQueue:
             self._put_off = None
         self.topic, self.title = topic, title
 
+    def leave(self) -> None:
+        """The owner went to no subject in particular."""
+        if self.topic is not None:
+            self.staying = self._next = False
+            self._put_off = None
+        self.topic, self.title = None, ""
+
     # What happens in the call
 
     def voice_began(self) -> None:

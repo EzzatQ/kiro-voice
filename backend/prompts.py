@@ -134,6 +134,12 @@ def talk_instructions(language: str, *, attached: bool, locked: bool, follow: bo
     return "\n\n".join([*parts, _DATA_RULE, language_rule(language, follow, others)])
 
 
+def picking_up() -> str:
+    return ("[SESSION EVENT] The connection of this call broke and is back. You were cut off, or the owner's last words were not answered: the end of "
+            "the conversation above shows where. Say in two or three words that you are back, then go on exactly there and finish it. Do not start "
+            "again from the beginning, do not greet, and do not ask what they want. If you need facts for it that you do not have, call the tool again.")
+
+
 def greeting(language: str, going_on: bool = False) -> str:
     say = ("welcome the owner back and name the last subject you talked about" if going_on
            else "say that you are ready and ask what the owner would like to do")

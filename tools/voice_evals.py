@@ -284,25 +284,32 @@ class Conversation:
         return link
 
     # the steps of a case
-    async def start(self, session: str = "") -> None:
+    async def start(self, session: str = "", again: bool = False) -> None:
         self.desk.start()
         self._call = Call(page=self, settings=self.settings, crew=self.world, make_link=self._tapped, desk=self.desk, clock=self.clock, sleep=self.clock.sleep)
-        await self._call.message({"t": "start", "timeZone": "Europe/Berlin", **({"sessionKey": session} if session else {})})
+        await self._call.message({"t": "start", "timeZone": "Europe/Berlin", **({"sessionKey": session} if session else {}), **({"again": True} if again else {})})
         await self._until(lambda: self._call._live or self._error, 60)
         if not self._call._live:
             raise NoResult(self._error or "connect")
         self._jobs = [asyncio.create_task(self._microphone()), asyncio.create_task(self._loudspeaker())]
         await self.clock.sleep(1)
 
-    async def hang_up(self) -> None:
+    async def drops(self) -> None:
+        """The page loses its connection to the app, and comes back by itself."""
+        await self.hang_up("page_closed")
+        self._write("note", "The connection broke, and the page came back.")
+        await self.clock.sleep(2)
+        await self.start(again=True)
+
+    async def hang_up(self, reason: str = "stopped") -> None:
         if self._call is not None:
-            await self._call.stop("stopped")
+            await self._call.stop(reason)
         for job in self._jobs:
             job.cancel()
         await asyncio.gather(*self._jobs, return_exceptions=True)
         self._jobs, self._call = [], None
         self._mic.clear()
-        self._playing, self._closed = False, ""
+        self._playing, self._closed, self._plays_until = False, "", 0.0
 
     async def close(self) -> None:
         await self.hang_up()
@@ -353,6 +360,15 @@ class Conversation:
     def _answers(self, title: str, text: str, more: dict[str, Any]) -> None:
         self._write("note", f"The session {title or 'just started'!r} answers: {text}")
         self.world.answers(title, text, **more)
+
+    @property
+    def speaking(self) -> bool:
+        return self._playing
+
+    async def speaks(self, seconds: float) -> None:
+        """Waits until the voice has begun and has spoken for so long."""
+        await self._until(lambda: self._playing, ANSWER_WITHIN)
+        await self.clock.sleep(seconds)
 
     async def silence(self, seconds: float) -> str:
         """Nobody asks anything. Returns what the voice said in that time."""
