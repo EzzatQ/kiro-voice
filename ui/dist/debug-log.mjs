@@ -1,5 +1,6 @@
 // Reads the debug log of a call: a title for each event, and what the voice knew at any moment. No page here.
-import { clock } from './parts.mjs?v=0.1.0+dev.20261229.17'
+import { deviceLines } from './device.mjs?v=0.1.0+dev.20261229.18'
+import { clock } from './parts.mjs?v=0.1.0+dev.20261229.18'
 
 export const GROUPS = [['story', 'Conversation'], ['all', 'Every event'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
 const SERVICE = { nova: 'Amazon Nova', gemini: 'Gemini', grok: 'Grok', openai: 'OpenAI', test: 'Test tone' }
@@ -118,6 +119,7 @@ export const when = (at) => new Date(at * 1000).toLocaleString([], { dateStyle: 
 export function asText(head, events, note = 'Keys, e-mail addresses, network addresses and user names in paths are hidden.') {
   const by = speakers(storyOf(head, events))
   const top = [`Kiro Voice debug log`, `Call: ${callName(head)}`, `Started: ${new Date(head.at * 1000).toISOString()}`, `Voice service: ${serviceName(head)} ${head.model || ''}`.trim(), `Language: ${head.language || ''}`,
+    ...(head.app ? [`App: ${head.app}`, `Kiro Crew: ${head.crew}`] : []), ...(head.device ? ['Browser and sound of this call:', ...deviceLines(head.device).map((x) => `  ${x}`)] : []),
     '', 'Each event has a number and the time since the start. "Because of" names the event that led to it.', '"To the voice" is the text that was sent.', note]
   return [...top, ...events.map((e) => {
     const { title: plain, text } = describe(e)

@@ -130,6 +130,8 @@ everyLook((theme, size, look) => {
     await allRules(page, problems, 'the zip file')
     await page.getByRole('combobox', { name: 'In the zip' }).selectOption('Diagnostics')
     await expect(file).toContainText('call listening provider=gemini')
+    await expect(file).toContainText(/The browser that made this file:\s+browser: .*Chrome\/\d+ /)
+    await expect(file).toContainText(/microphone allowed: \w+/)
     const saved = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download zip' }).click()
     const got = await saved

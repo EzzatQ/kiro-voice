@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import './stubs/pages-setup.mjs'
 const S = await import('../ui/dist/share.mjs?v=dev')
 const { zip } = await import('../ui/dist/zip.mjs?v=dev')
+const { device, deviceLines } = await import('../ui/dist/device.mjs?v=dev')
 const L = await import('../ui/dist/debug-log.mjs?v=dev')
 const { EVENTS, LOGS } = await import('./ui/lib/debug-data.mjs')
 
@@ -64,6 +65,18 @@ test('the zip file opens elsewhere, with every file whole', async () => {
   const was = globalThis.CompressionStream
   globalThis.CompressionStream = undefined // an older browser
   try { assert.ok(await check() > small) } finally { globalThis.CompressionStream = was }
+})
+test('a log says which versions and which browser it came from, also without what was said', () => {
+  Object.assign(navigator, { userAgent: 'Mozilla/5.0 (Macintosh) Chrome/143.0.0.0 Safari/537.36', language: 'en-US' })
+  const about = device({ echoCancellation: false, sampleRate: 48000, speakers: 'speakers' })
+  // As it is, the version would pass for a network address and be hidden.
+  assert.equal(about.browser, 'Mozilla/5.0 (Macintosh) Chrome/143 Safari/537.36')
+  assert.ok(Object.values(about).every((x) => typeof x === 'string' && x))
+  assert.equal(device().microphone, undefined)
+  assert.ok(deviceLines(about).some((x) => /^microphone: echo cancellation off/.test(x)))
+  const head = { ...LOGS[0], app: 'v=1 build=2', crew: '0.17.0', device: about }
+  for (const text of [L.asText(head, events), L.asText(...S.stepsOnly(head, events))]) assert.match(text, /App: v=1 build=2\nKiro Crew: 0\.17\.0\nBrowser and sound of this call:\n {2}browser: .*Chrome\/143 /)
+  assert.doesNotMatch(L.asText(LOGS[0], events), /undefined|Kiro Crew:/) // an older log
 })
 test('without what was said, no word of it is left', () => {
   const secret = 'heron'

@@ -2,10 +2,11 @@
 // the diagnostics. Personal details become labels, or what was said stays out altogether. The person sees every file
 // before anything leaves the page.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.17'
-import { clock, errText } from './parts.mjs?v=0.1.0+dev.20261229.17'
-import { asText, callName, lengthOf, lineOf, named, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.17'
-import { zip } from './zip.mjs?v=0.1.0+dev.20261229.17'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.18'
+import { clock, errText } from './parts.mjs?v=0.1.0+dev.20261229.18'
+import { asText, callName, lengthOf, lineOf, named, serviceName, sizeOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.18'
+import { abilities, device, deviceLines } from './device.mjs?v=0.1.0+dev.20261229.18'
+import { zip } from './zip.mjs?v=0.1.0+dev.20261229.18'
 
 const h = React.createElement
 const POLL_MS = 2000
@@ -100,8 +101,8 @@ const OWN = new Set(['n', 't', 'call', 'conn', 'because', 'kind', 'state', 'stat
 const ERRORS = { connection: 'reason', renew: 'reason', stop: 'reason', draft_gone: 'reason', error: 'text', fault: 'text', tool: 'name', tool_done: 'name' }
 const size = (x) => { const text = typeof x === 'string' ? x : JSON.stringify(x); return text ? `(${lengthOf(text)})` : '' }
 export function stepsOnly(head, events) {
-  const { format, id, at, type, target, provider, model, language, again } = head
-  return [{ format, id, at, type, target, provider, model, language, again, name: 'name left out' }, events.map((e) => Object.fromEntries(Object.entries(e).map(([key, x]) => {
+  const { format, id, at, type, target, provider, model, language, again, app, crew, device: from } = head
+  return [{ format, id, at, type, target, provider, model, language, again, app, crew, device: from, name: 'name left out' }, events.map((e) => Object.fromEntries(Object.entries(e).map(([key, x]) => {
     if (OWN.has(key) || typeof x === 'number' || typeof x === 'boolean' || ERRORS[e.kind] === key) return [key, x]
     if (key === 'parts') return [key, x.map((p) => ({ what: p.what, ...(p.role ? { role: p.role } : {}), ...(p.name ? { name: p.name } : {}), ...(p.tools ? { tools: p.tools.map((t) => ({ name: t.name, description: '', parameters: '' })) } : { text: size(p.text || '') }) }))]
     return [key, x === null || x === undefined ? '' : size(x)]
@@ -119,7 +120,11 @@ async function read(api, id) {
   }
   return [rows.find((e) => !e.kind) || {}, named(rows.filter((e) => e.kind))]
 }
-const diagnostics = async (api) => { try { return (await api.get(`${apiBase}/diagnostics`)).text || '' } catch (_) { return 'The diagnostics could not be read.' } }
+async function diagnostics(api) {
+  let text = 'The diagnostics could not be read.'
+  try { text = (await api.get(`${apiBase}/diagnostics`)).text || '' } catch (_) { /* the rest still helps */ }
+  return `The browser that made this file:\n${deviceLines({ ...device(), ...await abilities() }).map((x) => `  ${x}`).join('\n')}\n\n${text}`
+}
 
 function save(name, blob) {
   const url = URL.createObjectURL(blob)
