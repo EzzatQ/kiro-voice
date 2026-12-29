@@ -190,6 +190,8 @@ Read every file before you attach it: an error message can still hold something 
 
 ## Develop
 
+Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps, and [docs](docs/README.md) says why things are the way they are.
+
 The UI is plain JavaScript modules in `ui/dist`; there is no build. The backend is Python.
 
 ```
