@@ -97,6 +97,12 @@ async def asks_a_bot(link, text):
         link.speak_up("I have asked Research.")
 
 
+async def writes(link, text):
+    if "SESSION EVENT" not in text:
+        await link.use("send_to_task", task_id="Weekly report", text="Leave out the travel costs.")
+        link.speak_up("It gets that when it is done with its current work.")
+
+
 async def keeps_up(link, text):
     if "SESSION EVENT" in text:
         link.speak_up("The phone layout had a gap." if "gap" in text else "The message is orange now.")
@@ -180,6 +186,27 @@ class RunnerTests(Played):
     async def test_a_bots_answer_reaches_the_voice(self):
         run = await self.play("ask-a-bot", asks_a_bot)
         self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
+
+    async def test_a_message_to_a_busy_session_waits_and_then_arrives(self):
+        self.assertEqual(self.failed(await self.play("write-into-my-session", writes)), ("", []))
+
+    async def test_what_ended_is_saved_before_the_next_begins(self):
+        saved = []
+
+        async def run_case(case, number, *_more):
+            if number == 3:
+                raise RuntimeError("the computer went to sleep")
+            return voice_evals.Run(case, number, checks=[("tells it", True)])
+        with mock.patch.object(voice_evals, "run_case", run_case), mock.patch("builtins.print"), self.assertRaises(RuntimeError):
+            await voice_evals.run_all(CASES[:1], 3, 90, 1, "gemini", self.owner, lambda *_: b"", lambda runs, left: saved.append((len(runs), left)))
+        self.assertEqual(saved, [(1, 2), (2, 1)])
+
+    async def test_a_call_that_does_not_close_keeps_its_result(self):
+        async def hangs(_self):
+            await asyncio.sleep(60)
+        with mock.patch.object(voice_evals.Conversation, "close", hangs), mock.patch.object(voice_evals, "CLOSED_WITHIN", 0.05), self.assertLogs("voice-evals"):
+            run = await self.play("follow-up", good)
+        self.assertIn(("knows the cause", True), run.checks)
 
     async def test_a_wrong_recording_is_no_result(self):
         self.assertEqual((await self.play("one-session", liar, spoken="Completely different sentence")).problem, "other_words_heard")
