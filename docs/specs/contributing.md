@@ -1,6 +1,6 @@
 # Opening the repository to contributors
 
-**State:** in review.
+**State:** in review. **Pull request:** #38.
 
 ## Goal
 
