@@ -1,10 +1,10 @@
 // What waits for the owner's approval, at the foot of the conversation: what is asked in full, where it comes from, and the owner's own answer.
 // Nothing but a press of these buttons answers one. The text of a request is untrusted: it is only ever rendered as React text, and all of it.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.15'
-import { shown, parts } from './request.mjs?v=0.1.0+dev.20261229.15'
-import { Chevron, Icon, useSteady } from './parts.mjs?v=0.1.0+dev.20261229.15'
-import { ago, since } from './board.mjs?v=0.1.0+dev.20261229.15'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.18'
+import { shown, parts } from './request.mjs?v=0.1.0+dev.20261229.18'
+import { Chevron, Icon, useSteady } from './parts.mjs?v=0.1.0+dev.20261229.18'
+import { ago, since } from './board.mjs?v=0.1.0+dev.20261229.18'
 
 const h = React.createElement
 const DONE_MS = 6000
@@ -26,7 +26,7 @@ function Body({ item, busy, err, onAnswer, navigate, onDismiss }) {
   return h('div', { className: 'kv-appr-body' },
     h('div', { className: 'kv-appr-read' },
       asks && (asks.tool || asks.input) ? h(Request, { asks }) : h('p', null, 'What it wants to do can only be read in its chat.'),
-      h('dl', null, h('dt', null, 'From'), h('dd', null, item.by ? `Your Bot ${item.by}` : item.task ? 'A session that Kiro Voice follows' : 'A session of yours', since(item.at) ? `, asked ${since(item.at)}` : ''),
+      h('dl', null, h('dt', null, 'From'), h('dd', null, item.by ? `Your Bot${item.by === 'Bot' ? '' : ' ' + item.by}` : item.task ? 'A session that Kiro Voice follows' : 'A session of yours', since(item.at) ? `, asked ${since(item.at)}` : ''),
         asks && asks.purpose && [h('dt', { key: 'a' }, 'Why'), h('dd', { key: 'b' }, shown(asks.purpose))],
         item.text && [h('dt', { key: 'c' }, 'It said last'), h('dd', { key: 'd' }, item.text)])),
     err && h('div', { role: 'alert', className: 'kv-err' }, err),
