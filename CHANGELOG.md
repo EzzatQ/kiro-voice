@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- An update that you talked over with Amazon Nova is told once more, as it should be. The late caption of the cut-off sentence counted as told.
 - The voice no longer says twice in a row that something is on your screen.
 - "Back to Kiro Voice" no longer leads straight back to the session when the name was misheard.
 - Asked what it would choose, the voice of a session or Bot no longer makes up an answer. It tells what the session wrote, or asks the session.
