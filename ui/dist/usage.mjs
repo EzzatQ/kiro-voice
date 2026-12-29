@@ -1,7 +1,7 @@
 // Minutes, tokens and what they roughly cost, per model. Only documented prices count: a part without one is named, never guessed.
 import React, { useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.32'
-import { errText } from './parts.mjs?v=0.1.0+dev.20261229.32'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.33'
+import { errText } from './parts.mjs?v=0.1.0+dev.20261229.33'
 
 const h = React.createElement
 const MODELS = {
