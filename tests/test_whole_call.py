@@ -116,12 +116,16 @@ class WholeCallTests(call_fakes.CallCase):
         look = {"title": "Flight", "task": "Find a flight"}
         await self.turn(link.Words("user", "find a flight", final=True), link.Call("a", "start_task", look))
         self.assertNotIn("already_said", self.link.all("answer")[-1][2])
+        await self.happen(link.Words("user", "and a hotel", final=True), link.Words("assistant", "Let me start that."), link.Call("h", "start_task", {"title": "Hotel", "task": "Find a hotel"}))
+        await self.time.advance(1)
+        self.assertIn("none of this again", self.link.all("answer")[-1][2]["go_on"])
+        await self.happen(link.TurnDone())
         for before in (link.Words("assistant", "I am looking at your sessions."), link.Planned("I am looking at your sessions.")):
             await self.happen(link.Words("user", "how are they", final=True), before, link.Call("b", "list_open", {}))
             await self.time.advance(1)
             answer = self.link.all("answer")[-1][2]
             self.assertEqual(answer["already_said"], "I am looking at your sessions.")
-            self.assertIn("none of this again", answer["go_on"])
+            self.assertIn("Only the list shows how things stand now", answer["go_on"])
             await self.happen(link.TurnDone(), link.Call("c", "list_open", {}))
             await self.time.advance(1)
             self.assertNotIn("already_said", self.link.all("answer")[-1][2], "that was another turn")

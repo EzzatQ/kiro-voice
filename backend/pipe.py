@@ -10,6 +10,7 @@ import base64
 import json
 import secrets
 import struct
+import time
 from collections import deque
 from collections.abc import AsyncIterator
 from typing import Any, Protocol
@@ -63,6 +64,9 @@ class Pipe:
         self._waiting: deque[Frame] = deque()
         self._waiting_bytes = 0
         self._news = asyncio.Event()
+        self._began = self._down_at = self._up_at = time.monotonic()
+        self._writing_since: float | None = None
+        self._broke = ""
 
     # Down
 
@@ -86,13 +90,23 @@ class Pipe:
             if self.ended:
                 return
             try:
+                self._writing_since = time.monotonic()
                 async with asyncio.timeout(WRITE_TIMEOUT):
                     await self._response.write(data)
-            except (OSError, RuntimeError):   # the page is gone, or takes nothing any more (TimeoutError)
-                last = True
+                self._down_at = time.monotonic()
+            except (OSError, RuntimeError) as exc:   # the page is gone, or takes nothing any more (TimeoutError)
+                last, self._broke = True, type(exc).__name__
             finally:
+                self._writing_since = None
                 if last:
                     self.end()
+
+    def stood(self) -> str:
+        """For the log: how the stream stands on this side. The page logs its own side when it breaks."""
+        now = time.monotonic()
+        stuck = f", a write waits for {now - self._writing_since:.0f}s" if self._writing_since is not None else ""
+        return (f"open {now - self._began:.0f}s, last down {now - self._down_at:.0f}s ago, last up {now - self._up_at:.0f}s ago, posts {self._counter}"
+                + stuck + (f", write failed: {self._broke}" if self._broke else ""))
 
     def end(self) -> None:
         self.ended = True
@@ -110,7 +124,7 @@ class Pipe:
         if self._waiting_bytes + sum(len(f) for f in frames if isinstance(f, str)) > MAX_TEXT_WAITING:
             self.end()
             return False
-        self._counter = counter
+        self._counter, self._up_at = counter, time.monotonic()
         for frame in frames:
             size = len(frame) if frame is not None else 0
             if isinstance(frame, bytes) and self._waiting_bytes + size > MAX_WAITING:

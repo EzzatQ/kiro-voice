@@ -35,7 +35,7 @@ class Link {
     this.over = true
     this.open = false
     this.#code = code
-    this.#why = why.slice(0, 60)
+    this.#why = why.slice(0, 160)
     this.release()
     this.#tellGone()
   }
@@ -93,6 +93,8 @@ class Stream extends Link {
   #cause = null
   #opened = null
   #answer = 0 // the status of the last post
+  #from = 0 // when the stream was opened, and when something last came down it
+  #came = 0
 
   constructor(api) { super(); this.#api = api }
 
@@ -114,6 +116,7 @@ class Stream extends Link {
     try {
       const res = await this.#api.raw(`${apiBase}/call/stream`, { method: 'GET', cache: 'no-store', headers: { accept: 'text/event-stream' }, signal: this.#down.signal })
       if (this.over) { if (res.body) res.body.cancel().catch(() => {}); return }
+      this.#from = this.#came = Date.now()
       if (!res.ok) throw Object.assign(new Error(`the server answered ${res.status}`), { status: res.status, body: await res.text() })
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
@@ -121,12 +124,21 @@ class Stream extends Link {
       while (!this.over) {
         const { done, value } = await reader.read()
         if (done) break
+        this.#came = Date.now()
         const lines = (rest + decoder.decode(value, { stream: true })).split('\n')
         rest = lines.pop()
         for (const line of lines) if (line.startsWith('data:')) this.#take(line.slice(5).trim())
       }
     } catch (e) { this.#cause ||= e }
-    this.end(this.#goodbye ? 1000 : LOST, this.#cause ? `incoming: ${reason(this.#cause)}` : 'incoming: ended')
+    this.end(this.#goodbye ? 1000 : LOST, `incoming: ${this.#cause ? reason(this.#cause).slice(0, 60) : 'ended'}${this.#stood()}`)
+  }
+
+  // How the stream stood when it broke. The app sends something every few seconds, so a long quiet time means that nothing came through.
+  #stood() {
+    if (!this.#from) return ''
+    const ago = (t) => Math.round((Date.now() - t) / 1000)
+    const { onLine } = globalThis.navigator || {}
+    return `; open ${ago(this.#from)}s, quiet ${ago(this.#came)}s, last post ${this.#answer || 'none'}${onLine === false ? ', offline' : ''}${globalThis.document && document.visibilityState === 'hidden' ? ', hidden' : ''}`
   }
 
   #take(data) {

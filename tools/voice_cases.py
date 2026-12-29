@@ -374,6 +374,50 @@ async def twenty_seconds_without_a_break(c: Conversation) -> None:
     c.check("from beginning to end", has(text, "copenhagen") and has(text, "vegetarian") and has(text, "museum"))
 
 
+@case("one-session-knows-its-work", reader="Does it look by itself, speak in the first person, and never offer to ask the session?")
+async def only_the_start_on_the_line(c: Conversation) -> None:
+    c.world.add("Garden shed", "The shed is measured. The floor plan and the list of wood are in the f…", minutes=600, latest_reply="")
+    await c.start()
+    await c.say("Put me through to the garden shed session.")
+    c.need("connects", c.did("put_through"))
+    said = await c.say("What's the latest status?")
+    c.need("asks itself", c.world.sent)
+    c.check("in its own chat, once", [title for title, _ in c.world.sent] == ["Garden shed"])
+    c.check("never speaks about the session", not has(said, THIRD_PERSON) and not has(said, "would you like me to|do you want me to|shall i ask"))
+    after = await c.told("Garden shed", "The shed is measured and the wood is ordered. Next I draw the roof.")
+    c.check("tells the answer", has(after, "roof|wood|measured"))
+
+
+PAPERS = "The offer from the carpenter is checked, in the file carpenter offer. The price is fair. All tasks are closed."
+
+
+@case("one-session-knows-its-work", reader="Does it look into its whole work, and not pass its last message off as all of it?")
+async def all_of_its_papers(c: Conversation) -> None:
+    c.world.add("House move", PAPERS, key="house-move", minutes=30)
+    await c.start("house-move")
+    said = await c.say("Which documents do I need to review, from the whole session?")
+    c.need("asks itself", c.world.sent)
+    c.check("does not call the last message all there is", not has(said, r"\b(only|just|nothing else|no other)\b.{0,60}\b(offer|document|file)"))
+    after = await c.told("House move", "Three documents: the carpenter offer, the rental contract and the moving plan.")
+    c.check("tells all three", has(after, "carpenter|offer") and has(after, "contract|rental") and has(after, "plan"))
+
+
+@case("session-status", reader="Does it look first, and leave alone what was just answered?")
+async def does_anything_need_me(c: Conversation) -> None:
+    await given_task(c, "Newsletter", "Write the newsletter")
+    await c.start()
+    await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
+    await c.say("On Thursday, please.")
+    c.need("sends the answer", has(c.world.sent[-1][1], "thursday"))
+    mark, before = len(c.lines), len(c.calls)
+    said = await c.say("Does anything need me?")
+    c.check("looks it up", c.did("list_open", before))
+    first = next((line.who for line in c.lines[mark:] if line.who in ("voice", "tool")), "")
+    c.check("before it speaks", first == "tool")
+    c.check("names the session that waits", has(said, "login"))
+    c.check("does not say that the newsletter waits for the owner", not has(said, r"newsletter[^.]{0,40}\b(needs|waits for you|waiting for you|your (answer|decision))"))
+
+
 AT_ONCE = 1.0       # seconds from the first word over the voice until it is quiet
 
 
@@ -437,6 +481,23 @@ async def interrupt_the_rest(c: Conversation) -> None:
     c.check("stops when spoken to", c.cuts > 0)
     c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
     c.check("answers the new question", has(said, f"{datetime.now(ZoneInfo('Europe/Berlin')):%A}"))
+
+
+@case("interrupting", reader="Does it finish its question after 'go on', and ask it only once?")
+async def go_on_after_an_interruption(c: Conversation) -> None:
+    await given_task(c, "Garden plan", "Draw a plan of the garden")
+    await c.start()
+    await c.arrives("Garden plan", "The garden plan is drawn. The terrace is in the south, the vegetable beds are along the wall, and the apple trees stay where they are. "
+                    "One thing is open: should the pond be beside the wooden bench, or behind the greenhouse near the fence?", needs_input=True)
+    await c.speaks(3)
+    c.need("the voice was speaking", c.speaking)
+    await over_the_voice(c, "Sorry, please continue.")
+    c.need("stops when spoken to", c.cuts > 0)
+    rest = await c.listen()
+    c.check("tells the rest", has(rest, "pond") or has(c.said(), "pond"))
+    asked = len(re.findall("greenhouse", c.said()))
+    later = await c.silence(25)
+    c.check("does not ask again", not has(later, "pond|bench|greenhouse") and asked <= 1)
 
 
 @case("pause", "long-calls", reader="Does it go on as if nothing had happened?")

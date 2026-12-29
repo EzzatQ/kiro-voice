@@ -64,6 +64,8 @@ _SHOWS = {"show_card", "hide_card"}
 _NO_SUBJECT = {"list_open", "put_through"}      # all of them at once, or back to the voice itself
 _ALREADY = ("You said this aloud before this answer came, and the owner heard it. Go on from there: say only what is new in the answer, and none of this again, "
             "not in other words either. If the answer shows that it was wrong, put it right in one sentence. If nothing is new, end your turn.")
+_GUESSED = ("You said this aloud before the list came, so it was a guess. Only the list shows how things stand now. If it says something else, first correct yourself in one sentence. "
+            "Then tell what the list has and you have not said, and repeat nothing that was right.")
 _STAYS = {"status": "you stay on this; what is new waits", "say": "Say in at most five words that you stay on it. Then wait for the owner."}
 
 
@@ -781,7 +783,7 @@ class Call:
             while "screen" not in self._turn.text and self._clock() < until and self._live:
                 await self._sleep(0.1)
         if self._desk is not None and isinstance(result, dict) and not self._turn.over and (said := self._turn.text):
-            result = {**result, "already_said": said[-SAID_BEFORE:], "go_on": _ALREADY}
+            result = {**result, "already_said": said[-SAID_BEFORE:], "go_on": _GUESSED if call.name == "list_open" else _ALREADY}
         if not await self._to_link(link.answer(call.id, call.name, result,
                                                when_idle=call.name in self._background_tools)):
             return
