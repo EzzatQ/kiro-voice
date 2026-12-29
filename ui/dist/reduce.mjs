@@ -18,7 +18,23 @@ export const isActive = (s) => !!s.starting || s.status === 'listening'
 const inCall = (s) => isActive(s) || s.status === 'reconnecting'
 const add = (lines, line) => [...lines, line].slice(-LINES)
 const swap = (lines, i, line) => lines.map((l, n) => (n === i ? line : l))
+// The line broke: what was said stays, and what comes next is a new line. Nothing can be moved on to until the call is back.
+export const broken = (s) => ({ lines: s.lines.map((l) => (l.done ? l : { ...l, done: true })), flow: s.flow && { ...s.flow, phase: '', until: 0, left: 0 } })
+
 const contents = ({ t: _t, ...rest }) => rest
+
+// Where a piece of an answer goes on: a tool that ran in the middle of a sentence does not break the line.
+const SENTENCE_END = /[.!?…:;]["'”’)\]*]*$/
+function openLine(lines, role) {
+  let i = lines.length - 1
+  while (role === 'assistant' && i > 0 && lines[i].role === 'did') i -= 1
+  const l = lines[i]
+  if (!l || l.role !== role || l.done || l.itemId) return -1
+  return i === lines.length - 1 || !SENTENCE_END.test(l.text.trim()) ? i : -1
+}
+
+// Two sentences that come without a space between them.
+const join = (said, text) => said + (/[a-z)][.!?]$/.test(said) && /^[A-Z]/.test(text) ? ' ' : '') + text
 
 function transcript(s, { role, text = '', final = false, cumulative = false, itemId }, now) {
   const heard = text.trim() ? { waitAt: role === 'user' ? now : role === 'assistant' ? 0 : s.waitAt } : {}
@@ -29,18 +45,17 @@ function transcript(s, { role, text = '', final = false, cumulative = false, ite
     if (i < 0) return text ? { ...s, ...heard, lines: add(s.lines, line) } : s
     return { ...s, ...heard, lines: swap(s.lines, i, { ...line, text: text || s.lines[i].text }) }
   }
-  const i = s.lines.length - 1
-  const open = i >= 0 && s.lines[i].role === role && !s.lines[i].done && !s.lines[i].itemId // anything in between begins a new line
-  if (!open) return text ? { ...s, ...heard, lines: add(s.lines, { role, text, done: !!final }) } : s
+  const i = openLine(s.lines, role)
+  if (i < 0) return text.trim() ? { ...s, ...heard, lines: add(s.lines, { role, text, done: !!final }) } : s
   const said = s.lines[i].text
-  return { ...s, ...heard, lines: swap(s.lines, i, { role, text: cumulative ? text || said : said + text, done: !!final }) }
+  return { ...s, ...heard, lines: swap(s.lines, i, { role, text: cumulative ? text || said : join(said, text), done: !!final }) }
 }
 
 function board(s, e) {
   const list = (x) => (Array.isArray(x) ? x : [])
   const sessionCount = e.sessionCount ?? 0
   const next = { ...s, tasks: list(e.tasks), bots: list(e.bots), sessions: list(e.sessions), events: list(e.events), cards: list(e.cards),
-    sessionCount, sessionTotal: e.sessionTotal ?? sessionCount, past: e.past || s.past, direct: e.direct || '', directKey: e.directKey || '' }
+    sessionCount, sessionTotal: e.sessionTotal ?? sessionCount, past: e.past || s.past, direct: (e.direct || '').replace(/^the task \S+ \((.*)\)$/s, 'the task $1'), directKey: e.directKey || '' }
   if (next.direct !== s.direct && inCall(s)) next.lines = add(s.lines, { role: 'break', text: `${next.direct || 'Kiro Voice'} is on the line`, done: true })
   return next
 }
@@ -78,7 +93,7 @@ export function reduce(s, e, now = Date.now()) {
     case 'topic': return { ...s, flow: flow(e, now) }
     case 'announce': return { ...s, about: e.task || '' }
     case 'typed': return { ...s, waitAt: now, lines: add(s.lines, { role: 'user', text: e.text || '', done: true, typed: true }) }
-    case 'attached': return { ...s, attached: [...s.attached, { id: e.id, name: e.name, kind: e.kind }].slice(-ATTACHED) }
+    case 'attached': return { ...s, lines: add(s.lines, { role: 'file', kind: e.kind, text: e.name || '', url: e.url || '', done: true }), attached: [...s.attached, { id: e.id, name: e.name, kind: e.kind }].slice(-ATTACHED) }
     case 'tool':
       if (e.status === 'start') return { ...s, tool: e.name, toolAt: now, waitAt: 0 }
       return { ...s, tool: '', toolAt: 0, waitAt: now, lines: e.ok === false ? s.lines : add(s.lines, { role: 'did', name: e.name, text: e.target || '', done: true }) }

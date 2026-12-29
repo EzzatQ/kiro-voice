@@ -1,7 +1,7 @@
 // One call, from the page's side: the connection, the microphone and the speaker, and what passes between them.
-import { openLink } from './link.mjs?v=0.1.0+dev.20261229.4'
-import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.4'
-import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.4'
+import { openLink } from './link.mjs?v=0.1.0+dev.20261229.5'
+import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.5'
+import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.5'
 
 const SPEECH = 600   // RMS of a frame somebody speaks in
 const FULL = 6000    // RMS that fills the level
@@ -63,7 +63,7 @@ export class Line {
     if (this.over) { link.close(); throw ended() }
     this.#link = link
     link.onMessage = (m) => (typeof m === 'string' ? this.#message(m) : this.#sound(m))
-    link.onClose = (code) => { if (!this.over) { this.#release(); this.#emit({ t: 'socket_closed', code }) } }
+    link.onClose = (code, why) => { if (!this.over) { this.#release(); this.#emit({ t: 'socket_closed', code, ...(why && { why }) }) } }
   }
 
   #message(text) {
@@ -174,7 +174,7 @@ export class Line {
 
   drop() {
     if (this.over) return
-    if (this.#link) this.#link.drop(); else { this.#release(); this.#emit({ t: 'socket_closed', code: 1006 }) }
+    if (this.#link) this.#link.drop('no sign of life'); else { this.#release(); this.#emit({ t: 'socket_closed', code: 1006 }) }
   }
 
   #release() {

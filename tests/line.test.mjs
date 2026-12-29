@@ -146,7 +146,7 @@ test('a lost connection releases the sound and is told once', async () => {
   const line = await started()
   last().say({ t: '_close', code: 4001 })
   await settle()
-  assert.deepEqual(of('socket_closed'), [{ t: 'socket_closed', code: 4001 }])
+  assert.deepEqual(of('socket_closed'), [{ t: 'socket_closed', code: 4001, why: 'closed by the app' }])
   quiet()
   line.drop(); line.close()
   assert.equal(of('socket_closed').length, 1)
@@ -180,7 +180,7 @@ test('wake: without a new awake the line counts as lost', async () => {
   assert.equal(last().told('wake').length, 1)
   assert.equal(of('socket_closed').length, 0)
   await pass(1)
-  assert.deepEqual(of('socket_closed'), [{ t: 'socket_closed', code: 1006 }])
+  assert.deepEqual(of('socket_closed'), [{ t: 'socket_closed', code: 1006, why: 'no sign of life' }])
   quiet()
 })
 test('wake: answered, sound runs again unless held', async () => {

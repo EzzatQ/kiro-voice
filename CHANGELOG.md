@@ -4,7 +4,7 @@
 
 ### Added
 
-- Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. For any moment, the log shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
+- Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. It reads as a conversation with the name of who spoke, and the technical steps are folded in between. For any moment, it shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
 - **What the call is about, and when to move on.** One line on the call page and on the small control names the topic, counts what is new elsewhere and shows when an approval waits. When it is quiet, "Stay on this" and "Next" pop up. The cards under Needs you say what is new, next, heard but still open, or not confirmed.
 - A soft tick when an update waits for its turn, with a switch in Settings, and a clearer sound when an approval waits.
 - The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
@@ -24,6 +24,14 @@
 - **You can interrupt the voice with speakers too.** The microphone was off while the voice talked. Now it stays on, and the app tells you from the echo of the voice. Speaking over an answer also stops it when the voice service has already sent all of it. If the voice stops by itself in your room, turn off **Stop when I talk** in Settings, under **Sound**. The debug log shows what stopped the voice.
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
 - A single "Needs you" card is no longer cut off in a low window.
+- The time of the call no longer covers "Listening" in a call without a microphone, and who you talk to stays on one line, on a phone and in a window of medium width.
+- When the connection drops, what was said stays on the screen, also in the small control.
+- One answer of the voice shows as one line, also when it puts something on the screen in the middle of a sentence.
+- A picture that you send along shows in the conversation. Before, only its file name was listed.
+- A widget of a session on a card shows its title, with the code folded away.
+- The words of the conversation no longer touch the line with the topic.
+- The conversation no longer scrolls on into empty space.
+- The small control grows for a question and comes back down after the answer, also a spoken one. Opened from the button for what popped up, it goes back to the button. In a call with a Bot or a session it shows the name in full.
 - The voice is told to say what a task wants when it waits for your approval, not only that it waits.
 - The voice is told not to start work for a plain remark, not to call something saved that was not, and to put a card on your screen before it says so.
 - Asked for a story, the voice is told to tell one.

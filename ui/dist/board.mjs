@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.4'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261229.4'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.4'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261229.4'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.5'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261229.5'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.5'
+import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261229.5'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'

@@ -292,10 +292,124 @@ const frames = () => page.evaluate(() => window.__frames || 0)
 await button(page, 'Type instead').click(); await box.waitFor()
 const before = await frames(); await page.waitForTimeout(300)
 check(await frames() === before && await button(page, 'Mute').isDisabled(), 'a typed call opens no microphone')
-await button(page, 'Turn on microphone').click()
+await button(page, 'Turn on mic').click()
 await page.getByText('Mic on').waitFor(); await page.waitForTimeout(300)
 check(await frames() > before, 'the microphone can join later')
 
+})
+
+// In every window the words on top of the call stay apart and on one line each, also in a typed call.
+for (const typed of [false, true]) section(`top of a ${typed ? 'typed ' : ''}call`, async () => {
+const page = await open({ theme: 'dark', width: 1360, height: 800 })
+if (typed) { await button(page, 'Type instead').click(); await listening(page) } else await start(page)
+const long = 'A session with a name that is quite a bit longer than most'
+for (const direct of ['', long]) {
+  await push(page, board({ direct, directKey: direct && 'chat-long' }))
+  await button(page, `Talking to ${direct || 'Kiro Voice'}`).waitFor()
+  for (const width of [360, 390, 600, 760, 900, 1000, 1100, 1200, 1300, 1440, 1900]) {
+    await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(100)
+    const wrong = await page.evaluate(() => {
+      const band = document.querySelector('.kv-band-in')
+      const parts = [...band.children].map((e) => { const r = document.createRange(); r.selectNodeContents(e); const own = e.getBoundingClientRect(); const c = r.getBoundingClientRect(); return { is: e.className, left: Math.max(own.left, c.left), right: e.matches('.kv-sub') ? own.right : Math.max(own.right, c.right), top: c.top, bottom: c.bottom } })
+      const pane = band.getBoundingClientRect()
+      const found = parts.filter((a) => a.right > pane.right - 6 || a.bottom - a.top > 34).map((a) => `${a.is} is cut or on two lines`)
+      parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1) found.push(`${a.is} and ${b.is} overlap`) }))
+      return found
+    })
+    check(!wrong.length, `top of the call at ${width}${direct ? ', long name' : ''}: ${wrong.join(', ')}`)
+    if ([360, 1100, 1440].includes(width)) await page.screenshot({ path: `${out}/top-${typed ? 'typed' : 'call'}-${width}${direct ? '-long' : ''}.png` })
+  }
+}
+await page.setViewportSize({ width: 1100, height: 800 })
+await accessible(page, `top of a ${typed ? 'typed ' : ''}call`)
+})
+
+// What went wrong in the first real calls: with invented sessions.
+for (const [size, width, height] of [['computer', 1360, 800], ['phone', 390, 844]]) section(`a real call ${size}`, async () => {
+const none = { ...BOARD, sessions: [], events: [], cards: [] }
+const page = await open({ theme: 'dark', width, height, touch: size === 'phone', data: { TASKS: [], BOTS, BOARD: none } })
+const flow = (more) => push(page, { t: 'topic', topic: { key: 'a', title: 'Shop page' }, phase: 'busy', left: null, waiting: [], approval: null, ...more })
+await page.route('**/api/upload/file', (r) => r.fulfill({ json: { paths: ['/up/image.png'] } }))
+await start(page)
+await flow({})
+const log = page.getByRole('log', { name: 'Conversation' })
+await page.evaluate(async () => { // a picture as it is pasted
+  const c = document.createElement('canvas'); c.width = 600; c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#5a9'; x.fillRect(0, 0, 600, 300)
+  const blob = await new Promise((r) => c.toBlob(r)); const d = new DataTransfer(); d.items.add(new File([blob], 'image.png', { type: 'image/png' }))
+  document.querySelector('textarea').dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: d }))
+})
+await page.waitForFunction(() => window.__sent.some((m) => m.t === 'attach'))
+await push(page, { t: 'attached', kind: 'file', id: 'p1', name: 'image.png', chars: 9 })
+await log.getByRole('img', { name: 'image.png' }).waitFor()
+check(await page.getByText('Sent along').count() === 0, 'a picture is not named a second time')
+for (let i = 0; i < 6; i++) await push(page, ...said('user', 'Make the buttons of the shop page a bit larger, please.'), ...said('assistant', 'The buttons are larger now, and the page still fits on a phone.'))
+const gap = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { gap: r('.kv-log').top - r('.kv-topic').bottom, mask: getComputedStyle(document.querySelector('.kv-log')).maskImage } })
+check(gap.gap >= 8 || size === 'phone', 'the words do not run under the topic: ' + JSON.stringify(gap))
+const past = await page.evaluate(() => { const o = []; for (let e = document.querySelector('.kv-log').parentElement; e; e = e.parentElement) if (!e.matches('#app,.kv-body') && e.scrollHeight > e.clientHeight + 1) o.push(e.className); return o })
+check(!past.length, 'nothing around the conversation scrolls on into empty space: ' + past)
+check(/gradient/.test(gap.mask), 'the words fade out at the top')
+await push(page, { t: 'transcript', role: 'assistant', text: 'The new page is ' }, { t: 'tool', status: 'done', ok: true, name: 'show_card' }, { t: 'transcript', role: 'assistant', text: 'on your screen.' }, { t: 'turn_complete' })
+check(await log.locator('p.now').innerText().then((t) => /The new page is on your screen\./.test(t)), 'one answer is one line')
+const card = { id: 'c1', title: 'Shop page', kind: 'text', text: 'All buttons are larger.\n\n<mcwidget title="Shop (large)">\n<style>.a{color:red}</style>\n</mcwidget>\nTell me if it fits.' }
+await push(page, { t: 'tasks', tasks: [], bots: BOTS, direct: '', ...none, cards: [card] })
+const shown = page.getByRole('region', { name: 'On your screen' })
+await shown.getByText('Shop (large)').waitFor()
+check(!await shown.getByText('color:red').isVisible() && !/mcwidget/.test(await shown.innerText()), 'the code of a widget is folded away')
+await page.waitForTimeout(200)
+await page.screenshot({ path: `${out}/real-${size}.png` })
+await accessible(page, `a real call ${size}`)
+await push(page, { t: 'tasks', tasks: [], bots: BOTS, direct: '', ...none }, { t: 'tool', status: 'done', ok: true, name: 'hide_card' })
+await shown.waitFor({ state: 'detached' })
+await log.getByText('Took it off your screen').waitFor()
+await log.evaluate((e) => { e.scrollTop = 0 }); await page.waitForTimeout(150)
+await page.screenshot({ path: `${out}/real-${size}-picture.png` })
+await flow({ topic: { key: '', title: '' }, waiting: [{ id: 'u1', key: 'b', task: '', title: 'Weekly report', kind: 'done', state: 'new' }] })
+await page.locator('.kv-topic').getByText('Updates wait').waitFor()
+check(await page.getByText('Talking about').count() === 0, 'without a topic nothing says "Talking about"')
+
+// The small control: the name of a Bot, and back to the button after an answer
+const ASK = { id: 'q', title: 'Shop deploy', kind: 'session', target: 'dashboard:m-q', status: 'question', detail: 'Which branch?', choices: ['Main', 'The release branch'], told: true, updated: 3 }
+await flow({})
+await page.evaluate(() => window.__leave())
+const float = page.getByRole('region', { name: 'Kiro Voice call', exact: true })
+const tasks = (list, direct = '') => push(page, { t: 'tasks', tasks: list, bots: BOTS, direct, directKey: direct && 'research', ...none })
+await push(page, { t: 'turn_complete' })
+await tasks([], 'the Bot Research and reading')
+await flow({ phase: 'stay' })
+await float.getByText('Talking about').waitFor() // nobody asked to stay
+await float.getByRole('status').filter({ hasText: /^Research and reading$/ }).waitFor()
+await page.screenshot({ path: `${out}/real-${size}-float.png` })
+await tasks([])
+await button(float, 'Minimize').click()
+const face = float.getByRole('button', { name: /^Open the call control/ })
+await tasks([ASK]); await push(page, { t: 'announce', kind: 'question', task: 'q' })
+await button(float, 'Main').waitFor()
+await face.click()
+await button(float, 'Minimize').waitFor()
+await button(float, 'Main').click()
+await face.waitFor()
+check(await float.getByRole('group').count() === 0, 'answered, only the button is left')
+await tasks([]); await tasks([{ ...ASK, id: 'q2' }]); await push(page, { t: 'announce', kind: 'question', task: 'q2' })
+await button(float, 'Main').waitFor(); await face.click(); await button(float, 'Minimize').waitFor()
+await tasks([]) // answered by voice
+await face.waitFor()
+await face.click(); await button(float, 'Minimize').waitFor(); await page.waitForTimeout(1600)
+check(await button(float, 'Minimize').count() === 1, 'opened with nothing to answer, it stays open')
+// Moved to the lower edge, it grows upwards for a question and comes down again after a spoken answer.
+if (size === 'computer') {
+  const b = await float.boundingBox()
+  await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.mouse.move(600, 790, { steps: 5 }); await page.mouse.up()
+  const at = async () => { await page.waitForTimeout(200); return float.boundingBox() }
+  const low = await at()
+  await tasks([{ ...ASK, id: 'q3' }]); await push(page, { t: 'announce', kind: 'question', task: 'q3' })
+  await button(float, 'Main').waitFor()
+  const asked = await at()
+  await tasks([])
+  await button(float, 'Main').waitFor({ state: 'detached' })
+  const after = await at()
+  check(asked.height > low.height + 40 && asked.y < low.y && Math.abs(asked.y + asked.height - low.y - low.height) < 2, `it grows upwards: ${JSON.stringify([low, asked])}`)
+  check(Math.abs(after.y - low.y) < 2 && Math.abs(after.height - low.height) < 2, `and comes down again: ${JSON.stringify([low, after])}`)
+}
 })
 
 section('one on the line', async () => {

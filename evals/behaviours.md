@@ -578,6 +578,42 @@ The floating control can be made small: only the logo is left, on every page and
 - `ui/call.shot.mjs: minimized low`
 - Live (Kiro Crew): minimize the control on a phone, drag it to each side, let a session ask for an approval, open it from the pop-up.
 
+### top-of-the-call
+What the call does, its length, who hears you and the microphone stay apart, each on one line, in every window from a phone to a wide screen. That holds in a call without a microphone and with a long name too.
+
+- `ui/call.shot.mjs: top of a call`
+- `ui/call.shot.mjs: top of a typed call`
+
+### readable-conversation
+The conversation of a call stays readable. A dropped connection does not empty it, one answer is one line, and two sentences keep a space between them. A picture that is sent along can be seen, and the code of a widget is folded away. Nothing runs under the line with the topic, and the page scrolls no further than its content. A card that the voice takes off the screen leaves a line that says so.
+
+- `ui/call.shot.mjs: a real call computer`
+- `ui/call.shot.mjs: a real call phone`
+- `store.test.mjs: after a broken line the conversation is still there, once, and the topic does not run on`
+- `store.test.mjs: a picture that is sent along shows in the conversation, each under its own`
+- `reduce.test.mjs: two sentences keep a space, and a task is named without its number`
+- `reduce.test.mjs: a tool in the middle of a sentence does not break the line, and silence makes none`
+- Live (Kiro Crew): in a call, paste a picture, then cut the network for a few seconds and see that the conversation is still there.
+
+### control-goes-back
+The small control goes back after a question, also when the answer is spoken. Opened from the button for what popped up, it becomes the button again; opened for another reason, it stays open. Moved near an edge, it grows away from it and returns to its place. In a call with a session or Bot it shows the name alone, in full.
+
+- `ui/call.shot.mjs: a real call computer`
+- `ui/call.shot.mjs: a real call phone`
+- Live (Kiro Crew): on another page, let a session ask something, answer by voice, and watch the control.
+
+### plain-topic-words
+The line with the topic says "Talking about". Without a topic it says that updates wait, or is not there. While put through to a session or Bot it does not claim that the owner asked to stay.
+
+- `ui/call.shot.mjs: a real call computer`
+- `ui/call.shot.mjs: a real call phone`
+
+### dropped-call-reason
+The log of a dropped connection says whether the incoming stream or the outgoing sound broke, and with which answer.
+
+- `link.test.mjs: a lost connection says which way broke`
+- `line.test.mjs: a lost connection releases the sound and is told once`
+
 ### topic-line
 During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
 
@@ -635,6 +671,13 @@ For any moment of a call, the log shows all that the voice knew, from the first 
 - `debug.test.mjs: a service that keeps the conversation keeps the context, past an attempt that failed`
 - `debug.test.mjs: what was not sent is not known`
 
+### debug-who-is-who
+A log opens as a conversation. It is plain at a glance who spoke: the owner, Kiro Voice, or the session or Bot that the voice speaks as. Technical steps are folded, and nothing is lost.
+
+- `debug.test.mjs: the conversation: who spoke, who was on the line, and the steps folded`
+- `debug.test.mjs: the voice has the name of the session or Bot it speaks as`
+- `ui/debug.spec.mjs: who is who: names, folded steps and the full list`
+
 ### debug-live
 During a call the log can be opened next to the captions and closed again.
 
@@ -672,7 +715,7 @@ During a call the phone's screen stays on. A phone that does not allow it says s
 ### back-after-unlock
 After an unlock or a lost connection the call comes back by itself, with the same mute. Behind a locked screen no microphone is opened.
 
-- `store.test.mjs: a lost call comes back by itself: same who, same mute, new lines`
+- `store.test.mjs: a lost call comes back by itself: same who, same mute, same lines`
 - `store.test.mjs: behind a locked screen no microphone opens; too long away ends the call`
 - `comeback.test.mjs: tries after 0, 1.5, 4 and 8 s, then gives up`
 - `ui/call.shot.mjs: phone lock`
