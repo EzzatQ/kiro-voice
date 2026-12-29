@@ -350,6 +350,7 @@ What you heard is not told again, in this call or the next one, also when you re
 - `test_call_news.TheRest.test_the_rest_is_not_told_again`
 - `test_call_news.TheRest.test_nor_when_the_owner_answers_at_once`
 - `test_call_news.TheRest.test_another_answer_is_not_the_rest`
+- `test_call_news.TheRest.test_a_late_caption_of_what_was_cut_off_is_not_the_rest`
 - `test_call_news.TheRest.test_the_rest_cut_off_as_well_is_told_once_more`
 - `test_call_news.TheRest.test_something_newer_there_is_still_told`
 - `test_call_news.Telling.test_cut_off_is_told_once_more_after_the_owner_was_answered`
@@ -957,6 +958,11 @@ Each log names the versions of Kiro Voice and Kiro Crew and the browser of that 
 - `test_trace.InACall.test_the_header_names_the_browser_and_nothing_the_page_makes_up`
 - `share.test.mjs: a log says which versions and which browser it came from, also without what was said`
 - `ui/debug.spec.mjs: share the chosen calls as a zip file`
+
+### feedback-says-that-it-is-public
+Settings leads to the form on GitHub and says that everybody can read what is posted there.
+
+- `checks.test.mjs: the report: made, copied, with the path of the log; a failure says why`
 
 ### share-several-calls
 Share stands on the list of logs. The owner chooses which calls go in, with or without personal details, and gets one zip file. The same detail has the same label in every call, and no session name is in a file name.

@@ -10,7 +10,7 @@ https://github.com/user-attachments/assets/eb0012c0-3d51-4d3b-9fb5-7f9de60eff0e
 
 <img alt="Three phone screens: a call, the list of what needs you, and the small call control on a session" src="assets/phone.png">
 
-*The pictures come from a real Kiro Crew dashboard. The sessions in them are invented.*
+*The pictures come from a real Kiro Crew dashboard. The sessions in them are invented. The pictures and the video show version 0.1.0: the call page looks different now, with the conversation on the whole page and the rest behind one button.*
 
 ## Contents
 
@@ -23,6 +23,7 @@ https://github.com/user-attachments/assets/eb0012c0-3d51-4d3b-9fb5-7f9de60eff0e
   - [Kiro Crew on another machine](#kiro-crew-on-another-machine)
 - [Privacy](#privacy)
 - [Something not working?](#something-not-working)
+- [Send feedback](#send-feedback)
 - [Develop](#develop)
 - [Licence](#licence)
 
@@ -168,9 +169,24 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 ## Something not working?
 
-**Settings, Check for problems** tests your account, the service and the connection. Then [open an issue](https://github.com/EzzatQ/kiro-voice/issues/new/choose), without keys or private text.
+**Settings, Check for problems** tests your account, the service and the connection. Then tell us: see [Send feedback](#send-feedback).
 
 **Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows the call as a conversation with the name of who spoke. The steps behind it are folded in between: what the voice was sent, what it did, and everything it knew at any moment. During a call, **Show live log** opens it on the call page. You can delete it, or press **Share** to get one text file with the log and the diagnostics. **Share** above the list of logs lets you choose several calls and gives you a zip file. The diagnostics hold the versions of Kiro Voice and Kiro Crew, the kind of computer and browser, some settings and the app's log, but not the name of the computer. **Hide personal details** lets a session on your own Kiro Crew find names, companies, projects and the like, and puts a label such as `[person 1]` in place of each. **Leave out what was said** keeps only steps, times, sizes and errors. Keys, e-mail and network addresses are always hidden. A model can miss something, for example a password that you said: read the file before you give it to anybody, and do not put it in a public issue.
+
+## Send feedback
+
+This is an early version, and every report helps, also "this felt slow" or "I did not understand that". [Open an issue on GitHub](https://github.com/EzzatQ/kiro-voice/issues/new/choose); the same link is in the app under **Settings, Help and credits**.
+
+**Everything in an issue is public, also the files you attach.** So choose what you add:
+
+| What happened | Add this | How |
+| --- | --- | --- |
+| An idea, or something that felt wrong | Nothing more | Your own words are enough |
+| An error, no sound, a call that does not start | The report | **Settings, Help and credits, Make a report**. It has versions, settings and errors, but nothing that was said |
+| A call that broke off, hung or was slow | A debug log without the words | Turn on **Debug mode**, call again, then **Debug logs**, **Share**, **Leave out what was said** |
+| The voice said or did the wrong thing | A description | Write what you said and what the voice did, with invented names. Say that you have a debug log, but do not attach it |
+
+Read every file before you attach it: an error message can still hold something private. Never post a log made with **Share everything** or **Hide personal details** in an issue. Found a security problem? [Report it privately](https://github.com/EzzatQ/kiro-voice/security/advisories/new).
 
 ## Develop
 

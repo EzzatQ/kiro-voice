@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+You can now interrupt the voice when it plays from speakers, approve from the call page, and talk to a session or Bot as if it were on the line itself; and with debug mode you can see why the voice did what it did.
+
+**Try it and tell us.** This is an early version. What felt slow, wrong or confusing helps most: [Send feedback](https://github.com/EzzatQ/kiro-voice#send-feedback) says what to add for which problem. An issue on GitHub is public, and so is every file in it. Attach a debug log only if you made it with **Leave out what was said**, and read it first.
+
+**New here?** You need Kiro Crew 0.17.0 or newer on macOS or Linux, and an AWS profile with access to Amazon Nova 2.5 Sonic or a key for Gemini, Grok or OpenAI. [Install](https://github.com/EzzatQ/kiro-voice#install) has the steps. Calls cost money, paid to the service that you choose.
+
+**Coming from 0.1.0?** Press **Update** in the store. The app asks for no new permissions, and your settings and conversation stay. Hang up first. If you installed 0.1.0 from a registry, please update: that install could replace a package of Kiro Crew itself (aiohttp). This version no longer does. It does not put back what 0.1.0 replaced.
+
+**Known limit.** In Talk, a pause of about three seconds in the middle of a request sends it as two messages. Nothing is lost, and the order is right.
+
+**Not tested yet**
+
+- Calls on a real phone. The pages are tested at phone size in a browser on a computer only. When a phone locks, its browser may cut the microphone.
+- Grok and OpenAI Realtime in a real call. They have automated tests only.
+- Most of what is new here in a real call. It has automated tests, and the voice's behaviour was tried in test conversations with Amazon Nova. With Gemini it may differ.
+
 ### Added
 
 - **Take back or merge what waits.** Messages to a session or Bot that is still busy wait for their turn. Say "cancel the last queued message", "merge the queued messages" or "what is still waiting?". This works in a call from the Kiro Voice page, also while you are put through.
@@ -12,6 +30,7 @@
 - **Dismiss anything under Needs you.** Each item has a × now, also questions and approvals. This only hides it in Kiro Voice, on every device: the session goes on waiting, the voice stops bringing it up, and it shows again when the session asks something new. "Undo" and "dismissed" bring it back.
 - **Approve from the page.** What waits for your approval stands at the foot of the conversation. Open the card to read the whole request, where it comes from and why, then press **Allow once** or **Reject**, without going to that session. A press counts only for the request you see: if it changed or was answered elsewhere, nothing is sent. The voice still can never approve anything. Requests of Bots are answered in their own chat.
 - The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
+- A link to the feedback form under **Settings, Help and credits**, and a guide to what is safe to post.
 
 ### Changed
 
@@ -28,6 +47,7 @@
 
 ### Fixed
 
+- An update that you talked over with Amazon Nova is told once more, as it should be. The late caption of the cut-off sentence counted as told.
 - The voice no longer says twice in a row that something is on your screen.
 - "Back to Kiro Voice" no longer leads straight back to the session when the name was misheard.
 - Asked what it would choose, the voice of a session or Bot no longer makes up an answer. It tells what the session wrote, or asks the session.
