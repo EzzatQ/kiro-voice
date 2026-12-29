@@ -1,13 +1,13 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.33'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.33'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.33'
-import { Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.33'
-import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.33'
-import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.33'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.33'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.34'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.34'
+import { Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.34'
+import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.34'
+import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.34'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.34'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -183,7 +183,7 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
   const lines = talk(v, active)
   const open = side.open || (!!logging && !phone)
   const asksHere = !side.open && about && about.choices.length > 0 // the side is shut: the answers stand in the conversation
-  const log = (live) => (captions || !live ? lines.length > 0 && h(Transcript, { lines, live }) : h('div', { className: 'kv-gap' }, h('small', null, 'Captions are hidden.')))
+  const log = (live) => (captions || !live ? lines.length > 0 && h(Transcript, { lines, live, planned: live ? v.planned : '' }) : h('div', { className: 'kv-gap' }, h('small', null, 'Captions are hidden.')))
   const inner = () => {
     const left = v.meter && v.meter.capMinutes > 0 && v.meter.minutesToday >= v.meter.capMinutes * LOW ? Math.max(0, Math.round(v.meter.capMinutes - v.meter.minutesToday)) : -1
     return h('div', { className: 'kv-in' },
