@@ -684,6 +684,14 @@ The conversation of a call stays readable. A dropped connection does not empty i
 - `reduce.test.mjs: a tool in the middle of a sentence does not break the line, and silence makes none`
 - Live (Kiro Crew): in a call, paste a picture, then cut the network for a few seconds and see that the conversation is still there.
 
+### words-while-speaking
+While the voice speaks, its words can be read. A service that tells them ahead has them shown at once, paler until they are spoken. What was not said, because of an interruption or a dropped connection, does not stay.
+
+- `ui/call.shot.mjs: a real call computer`
+- `ui/call.shot.mjs: a real call phone`
+- `reduce.test.mjs: what the voice plans to say shows at once, and never stays as said`
+- Live (call): with Amazon Nova, ask for a long answer, read along, and interrupt it.
+
 ### control-goes-back
 The small control goes back after a question, also when the answer is spoken. Opened from the button for what popped up, it becomes the button again; opened for another reason, it stays open. Moved near an edge, it grows away from it and returns to its place. In a call with a session or Bot it shows the name alone, in full.
 
