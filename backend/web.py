@@ -26,7 +26,7 @@ from urllib.parse import urlsplit
 import aiohttp
 from aiohttp import web
 
-from . import aws, support
+from . import aws, personal, support
 from .crew import Crew, CrewError
 from .gate import SUBPROTOCOL, Claim, Gate
 from .live import MAX_FRAME, LiveReplies
@@ -34,6 +34,7 @@ from .pipe import ID_LENGTH, Pipe, read_frames
 from .privacy import Scrubber, outbound, saved_secrets
 from .settings import APP_NAME, Settings, SettingsError
 from .slots import slot_key
+from .trace import Recorder
 
 log = logging.getLogger("kiro-voice")
 
@@ -42,6 +43,7 @@ MAX_CALL_BODY = 512 * 1024
 MAX_REPLY = 8000
 MAX_SEARCH = 200
 PIPE_BEAT = 5.0
+EXPIRE_EVERY = 3600             # seconds between two looks for old debug logs
 REPLACE_WAIT = 2.0
 CHECK_TIMEOUT = 20.0
 TLS_TIMEOUT = 8.0
@@ -74,11 +76,14 @@ class Services:
         self.crew = crew or Crew(base=self.gateway_origin, app_name=APP_NAME, secret=self.secret,
                                  transport=self.transport)
         self.scrubber = scrubber or Scrubber(saved_secrets(self.settings.all_keys))
+        self.recorder = Recorder(self.settings, self.scrubber)
         self.make_link = make_link or _make_link
         self.make_call = make_call or _make_call
         self.aws_account = aws_account or aws.account_of
         self.aws_profiles = aws_profiles or aws.list_profiles
         self.desk = desk or _make_desk(self.crew, self.settings)
+        self.finder = personal.Finder(self.crew)
+        self.crew.on_sent = self._sent
         self.live = live
         if live is None and self.gateway_origin and self.secret and self.transport is http_transport:
             self.live = LiveReplies(self.gateway_origin, self.crew.app_token, live_frames,
@@ -88,6 +93,12 @@ class Services:
         self.page_lines = support.Quota()
         self.chips = ChipLog()
         self.stop_reason = "shutdown"
+        self.expiring: asyncio.Task[None] | None = None
+
+
+    def _sent(self, to: str, text: str) -> None:
+        if to != self.finder.key:       # an old log on its way to be checked is not part of the call that runs now
+            self.recorder.to_session(to, text)
 
 
 def read_port(text: str) -> int:
@@ -286,7 +297,7 @@ class Calls:
         s = self._services
         try:
             call = s.make_call(page=page, settings=s.settings, crew=s.crew, make_link=s.make_link, desk=s.desk,
-                               aws_account=s.aws_account)
+                               aws_account=s.aws_account, record=s.recorder.begin)
         except Exception as exc:
             log.error("call: could not be made: %s", _where(exc))
             await page.close(FAILED)
@@ -499,11 +510,15 @@ async def get_settings(request: web.Request) -> dict[str, Any]:
 
 @route("PUT", "/api/settings", Check.OWNER)
 async def put_settings(request: web.Request) -> dict[str, Any]:
-    settings = request.app[SERVICES].settings
+    s = request.app[SERVICES]
+    settings = s.settings
     try:
         settings.update_config(_object(request))
     except SettingsError as exc:
         raise Refused(400, "invalid_setting", str(exc)) from None
+    s.recorder.settings_changed()
+    if "debugDays" in _object(request):
+        await asyncio.to_thread(s.recorder.expire)
     return _view(settings)
 
 
@@ -714,6 +729,69 @@ async def diagnostics(request: web.Request) -> dict[str, Any]:
     return await asyncio.to_thread(support.report, s.settings, s.scrubber)
 
 
+# Personal details in what the owner wants to share
+
+@route("GET", "/api/personal", Check.OWNER)
+async def personal_state(request: web.Request) -> dict[str, Any]:
+    return request.app[SERVICES].finder.view()
+
+
+@route("POST", "/api/personal", Check.OWNER, limit=MAX_CALL_BODY)
+async def find_personal(request: web.Request) -> dict[str, Any]:
+    parts = _object(request).get("parts")
+    if (not isinstance(parts, list) or not 0 < len(parts) <= personal.MAX_PARTS
+            or not all(isinstance(p, str) and 0 < len(p) <= personal.MAX_PART for p in parts)):
+        raise Refused(400, "invalid_parts", "This text cannot be checked.")
+    return await request.app[SERVICES].finder.start(parts)
+
+
+@route("DELETE", "/api/personal", Check.OWNER)
+async def stop_personal(request: web.Request) -> dict[str, Any]:
+    finder = request.app[SERVICES].finder
+    await finder.stop()
+    return finder.view()
+
+
+# Debug mode: the logs of calls
+
+async def _logs(recorder: Recorder) -> dict[str, Any]:
+    return {"on": recorder.on, "days": recorder.days, "logs": await asyncio.to_thread(recorder.list)}
+
+
+@route("GET", "/api/debug", Check.OWNER)
+async def debug_logs(request: web.Request) -> dict[str, Any]:
+    recorder = request.app[SERVICES].recorder
+    return await _logs(recorder)
+
+
+@route("DELETE", "/api/debug", Check.OWNER)
+async def delete_debug_logs(request: web.Request) -> dict[str, Any]:
+    recorder = request.app[SERVICES].recorder
+    await asyncio.to_thread(recorder.delete_all)
+    return await _logs(recorder)
+
+
+@route("GET", "/api/debug/{log}", Check.OWNER)
+async def debug_log(request: web.Request) -> dict[str, Any]:
+    """The events from byte `start` on. With `share=1`, private details are taken out as in a bug report."""
+    start = request.query.get("start", "")
+    try:
+        return await asyncio.to_thread(request.app[SERVICES].recorder.read, request.match_info["log"],
+                                       int(start) if start.isascii() and start.isdigit() else 0,
+                                       share=request.query.get("share") == "1")
+    except (KeyError, FileNotFoundError):
+        raise Refused(404, "no_log", "This log was deleted.") from None
+
+
+@route("DELETE", "/api/debug/{log}", Check.OWNER)
+async def delete_debug_log(request: web.Request) -> dict[str, Any]:
+    try:
+        await asyncio.to_thread(request.app[SERVICES].recorder.delete, request.match_info["log"])
+    except KeyError:
+        raise Refused(404, "no_log", "This log was deleted.") from None
+    return {"ok": True}
+
+
 # Calls
 
 @route("GET", "/api/call/stream", Check.OWNER)
@@ -809,12 +887,22 @@ async def live_frames(url: str, token: str) -> AsyncIterator[AsyncIterator[str]]
 
 # The application
 
+async def _expire(recorder: Recorder) -> None:
+    while True:
+        try:
+            await asyncio.to_thread(recorder.expire)
+        except Exception as exc:
+            log.warning("debug log: old ones could not be looked for (%s)", type(exc).__name__)
+        await asyncio.sleep(EXPIRE_EVERY)
+
+
 async def _start(app: web.Application) -> None:
     s = app[SERVICES]
     log.info("lifecycle: started pid=%d %s", os.getpid(), support.identity())
     await _done(s.desk.start())
     if s.live:
         s.live.start()
+    s.expiring = asyncio.create_task(_expire(s.recorder))
 
 
 async def _hang_up(app: web.Application) -> None:
@@ -823,6 +911,9 @@ async def _hang_up(app: web.Application) -> None:
 
 async def _stop(app: web.Application) -> None:
     s = app[SERVICES]
+    if s.expiring:
+        s.expiring.cancel()
+    await s.finder.stop()
     try:
         if s.live:
             await s.live.close()

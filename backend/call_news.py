@@ -53,6 +53,7 @@ class Item:
     rank: Callable[[], int] = lambda: -1       # lower ones first
     approval: Callable[[], bool] = lambda: False
     retry: bool = True
+    because: Callable[[], int] = lambda: 0      # the event in the debug log it comes from
     # for `note`
     moves: bool = field(default=False, init=False)      # it changes the subject
     others: int = field(default=0, init=False)          # how many more subjects wait

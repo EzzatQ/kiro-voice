@@ -9,10 +9,10 @@ export const EMPTY = {
   lines: [], pending: null, pendingShownAt: 0, error: '', code: '', notice: '', stopReason: '', meter: null, echo: null,
   tool: '', toolAt: 0, waitAt: 0, mic: null, noMic: false, muted: false, paused: false, chip: '', ttfa: [], awake: '',
   tasks: [], bots: [], sessions: [], sessionCount: 0, sessionTotal: 0, events: [], cards: [], past: NO_PAST,
-  direct: '', directKey: '', about: '', attached: [], answered: {}, flow: null,
+  direct: '', directKey: '', about: '', attached: [], answered: {}, debugLog: '', flow: null,
 }
 // What ends with a call, whatever ended it.
-export const OVER = { status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '', flow: null }
+export const OVER = { status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '', debugLog: '', flow: null }
 
 export const isActive = (s) => !!s.starting || s.status === 'listening'
 const inCall = (s) => isActive(s) || s.status === 'reconnecting'
@@ -59,7 +59,7 @@ export function reduce(s, e, now = Date.now()) {
   switch (e.t) {
     case 'transcript': return transcript(s, e, now)
     case 'turn_complete': return { ...s, waitAt: 0, lines: s.lines.map((l) => (l.done ? l : { ...l, done: true })) }
-    case 'state': return { ...s, status: e.state, provider: e.provider || s.provider, starting: e.state === 'connecting' && s.starting }
+    case 'state': return { ...s, status: e.state, provider: e.provider || s.provider, starting: e.state === 'connecting' && s.starting, debugLog: e.debug || s.debugLog }
     case 'closed': return { ...s, ...OVER, stopReason: e.reason || '' }
     case 'socket_closed': return { ...s, ...OVER,
       ...(e.code === 4001 ? { code: 'moved', error: 'Voice moved to a newer window.' } : { code: s.code || (inCall(s) ? 'dropped' : '') }) }

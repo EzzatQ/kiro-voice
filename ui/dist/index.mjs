@@ -1,23 +1,26 @@
 // The page of Kiro Voice: the call, the first set-up, and Settings.
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.8'
-import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.8'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as PARTS, errText, inCall, showFocused } from './parts.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.8'
-import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.8'
-import { setHome } from './float.mjs?v=0.1.0+dev.20261228.8'
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
+import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261228.42'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as PARTS, errText, inCall, read, showFocused, write } from './parts.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261228.42'
+import { CSS as DEBUG, Debug, Live } from './debug.mjs?v=0.1.0+dev.20261228.42'
+import { setHome } from './float.mjs?v=0.1.0+dev.20261228.42'
 
 const h = React.createElement
-export const initialTab = (search) => (new URLSearchParams(search).get('tab') === 'settings' ? 'settings' : 'call')
+const LS_LIVE = 'kiro-voice.liveLog'
+const TABS = { settings: 'Settings', debug: 'Debug logs' }
+export const initialTab = (search) => { const tab = new URLSearchParams(search).get('tab'); return Object.hasOwn(TABS, tab) ? tab : 'call' }
 export const sectionOf = (search) => new URLSearchParams(search).get('at') || ''
-const addressOf = (tab, at) => PAGE + (tab === 'settings' ? '?tab=settings' + (at ? `&at=${encodeURIComponent(at)}` : '') : '')
+const addressOf = (tab, at) => PAGE + (TABS[tab] ? `?tab=${tab}` + (at ? `&at=${encodeURIComponent(at)}` : '') : '')
 
 // Which view, kept in the address so that back and forward work, whoever changed it.
 function useRoute(navigate) {
@@ -58,25 +61,45 @@ export default function Page() {
   useEffect(() => { setHome(atHome, () => latest.current.go('call'), api, (to) => latest.current.navigate(to)) }, [atHome, api])
   useEffect(() => () => setHome(false), [])
 
+  const debugging = !!(settings && settings.config.debugMode)
+  const logged = atHome && active ? v.debugLog : '' // debug mode counts from the next call: this one may have no log
+  const [liveOpen, setLiveOpen] = useState(read(LS_LIVE, '') === '1')
+  const showLive = useCallback((on) => {
+    write(LS_LIVE, on ? '1' : '0')
+    setLiveOpen(on)
+    if (!on) requestAnimationFrame(() => { // the button that had the focus may be gone with the log
+      const key = [...document.querySelectorAll('.kv-live-key')].find((el) => el.offsetParent); if (key) key.focus()
+    })
+  }, [])
+  const closeLive = useCallback(() => showLive(false), [])
+  const fullLog = useCallback(() => latest.current.go('debug', latest.current.logged), [])
+  latest.current.logged = logged
+  const liveKey = (tone) => h('button', { type: 'button', className: `kv-b kv-live-key ${tone}`, 'aria-expanded': liveOpen, onClick: () => showLive(!liveOpen) }, liveOpen ? 'Hide live log' : 'Show live log')
+
   const view = () => {
     if (!settings) {
       return err ? h('div', { className: 'kv-page-say', role: 'alert' }, h('h2', { className: 'big' }, 'Kiro Voice does not answer'), h('p', null, err), h('button', { type: 'button', className: 'kv-b main', onClick: load }, 'Try again'))
         : h('p', { className: 'kv-page-say', role: 'status' }, 'Loading')
     }
-    if (tab === 'settings') return h(Settings, { api, settings, reload, at })
+    if (tab === 'settings') return h(Settings, { api, settings, reload, at, openDebug: () => go('debug') })
+    if (tab === 'debug') return h(Debug, { api, id: at, go })
     if (first && !active) return h(Setup, { api, settings, reload })
-    return h(Call, { api, settings, navigate, openSettings: (section) => go('settings', section) })
+    return h(Call, { api, settings, navigate, openSettings: (section) => go('settings', section),
+      live: logged && liveOpen ? h(Live, { key: logged, api, id: logged, onFull: fullLog, onClose: closeLive }) : null })
   }
   return h('div', { className: 'kv kv-page', onFocus: showFocused }, h('style', null, STYLE),
-    h('header', { className: 'kv-head' + (atHome && active ? ' live' : '') }, h('h1', null, tab === 'settings' ? 'Settings' : 'Kiro Voice'),
-      h('button', { type: 'button', className: 'kv-b', onClick: () => go(tab === 'settings' ? 'call' : 'settings') }, tab !== 'settings' ? 'Settings' : active ? 'Back to the call' : 'Back')),
+    h('header', { className: 'kv-head' + (atHome && active ? ' live' : '') }, h('h1', null, TABS[tab] || 'Kiro Voice'),
+      h('div', { className: 'kv-acts' }, logged && liveKey(''), tab !== 'debug' && debugging && h('button', { type: 'button', className: 'kv-b', onClick: () => go('debug') }, h('span', { className: 'kv-rec' }, 'Debug logs')),
+        h('button', { type: 'button', className: 'kv-b', onClick: () => go(tab === 'call' ? 'settings' : 'call') }, tab === 'call' ? 'Settings' : active ? 'Back to the call' : 'Back'))),
+    atHome && active && (debugging || logged) && h('div', { className: 'kv-debugging' }, h('span', { className: 'kv-rec' }, logged ? 'This call is logged' : 'Debug mode starts with the next call'), logged ? h('span', { className: 'kv-acts' }, liveOpen && h('button', { type: 'button', className: 'kv-b text', onClick: fullLog }, 'Full page'), liveKey('text')) : h('button', { type: 'button', className: 'kv-b text', onClick: () => go('debug') }, 'Open logs')), // on a phone the head is away during a call
     settings && err && h('p', { className: 'kv-page-say kv-err', role: 'alert' }, `Kiro Voice does not answer. ${err}`, ' ', h('button', { type: 'button', className: 'kv-b', onClick: load }, 'Try again')),
     view())
 }
 
-const STYLE = PARTS + BOARD + CALL + PANEL + TROUBLE + PAY + SOUND + SETTINGS + SETUP + `
+const STYLE = PARTS + BOARD + CALL + PANEL + TROUBLE + PAY + SOUND + SETTINGS + SETUP + DEBUG + `
 .kv-page{display:flex;flex-direction:column;height:100%;min-height:0;max-height:100dvh;overflow:hidden}
 .kv-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px 14px}
 .kv .kv-page-say{display:grid;gap:12px;justify-items:start;padding:8px 24px;overflow-wrap:anywhere}
-@container kv (max-width:759.98px){.kv-head{padding:10px 12px}.kv-head.live{display:none}.kv .kv-page-say{padding:8px 12px}}
+.kv-debugging{display:none}
+@container kv (max-width:759.98px){.kv-debugging{flex:none;display:flex;align-items:center;justify-content:space-between;padding:2px 12px;font-size:13px}.kv-head{padding:10px 12px}.kv-head.live{display:none}.kv .kv-page-say{padding:8px 12px}}
 `

@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.8'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.8'
+import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.42'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect

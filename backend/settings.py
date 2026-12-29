@@ -138,6 +138,8 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "outputDeviceId": ("", _text(r"[A-Za-z0-9+/=_.\-]{1,256}", "is not a valid device id")),
     "idleMinutes": (3, _whole(1, 30)),
     "dailyCapMinutes": (60, _whole(1, 600)),
+    "debugMode": (False, _yes_no),
+    "debugDays": (0, _whole(0, 365)),       # debug logs are deleted after this many days; 0: never
 }
 
 

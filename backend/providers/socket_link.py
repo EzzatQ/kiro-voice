@@ -106,6 +106,7 @@ class SocketLink(Link):
         self._settled.set()
         self._renewing = asyncio.Lock()
         self._failure = ""
+        self._number = 0                        # of the connection, in the debug log
 
     # What an adapter fills in
 
@@ -114,6 +115,10 @@ class SocketLink(Link):
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.setup.key}"}
+
+    def _resumes(self) -> bool:
+        """Will the next connection still know the conversation?"""
+        return False
 
     def _fresh(self) -> None:
         """Forget what belonged to the connection before."""
@@ -145,11 +150,14 @@ class SocketLink(Link):
 
     async def _dial(self) -> None:
         self._fresh()
+        trace = self.setup.trace
+        self._number = trace.opening(resumed=self._resumes())
         socket: Socket | None = None
         try:
             socket = await self._connect(self._url(), self._headers())
             await self._begin(socket)
         except BaseException as exc:
+            trace.connection(self._number, "refused", str(exc) if isinstance(exc, Refused) else self._why(exc))
             if socket is not None:
                 await _shut(socket)
             if isinstance(exc, Refused) or not isinstance(exc, Exception):
@@ -159,13 +167,18 @@ class SocketLink(Link):
             await _shut(socket)
             raise ConnectionError(f"{self.vendor}: closed while connecting")
         self._socket = socket
+        trace.connection(self._number, "ready")
 
     async def close(self) -> None:
         self._closed = True
         self._settled.set()
         socket, self._socket = self._socket, None
         if socket is not None:
-            await _shut(socket)
+            await self._leave(socket)
+
+    async def _leave(self, socket: Socket, reason: str = "") -> None:
+        self.setup.trace.connection(self._number, "closed", reason)
+        await _shut(socket)
 
     async def renew(self) -> None:
         async with self._renewing:
@@ -176,7 +189,7 @@ class SocketLink(Link):
             old, self._socket = self._socket, None
             try:
                 if old is not None:
-                    await _shut(old)
+                    await self._leave(old)
                 await self._dial()
                 self._failure = ""
             except Exception as exc:
@@ -192,13 +205,20 @@ class SocketLink(Link):
             self._settled.clear()
             old, self._socket = self._socket, None
         if old is not None:         # not under the lock: going on again must not wait for the goodbye
-            await _shut(old)
+            await self._leave(old)
 
     # Sending
 
-    @staticmethod
-    async def _put(socket: Socket, message: dict[str, Any] | bytes) -> None:
-        await socket.send(message if isinstance(message, bytes) else json.dumps(message, ensure_ascii=False))
+    async def _put(self, socket: Socket, message: dict[str, Any] | bytes) -> None:
+        failed = "stopped"
+        try:
+            await socket.send(message if isinstance(message, bytes) else json.dumps(message, ensure_ascii=False))
+            failed = ""
+        except Exception as exc:
+            failed = type(exc).__name__
+            raise
+        finally:
+            self.setup.trace.sent(self._number, message, failed=failed)
 
     async def _send(self, message: dict[str, Any] | bytes) -> None:
         """Send, after a renewal that is going on."""
@@ -246,7 +266,7 @@ class SocketLink(Link):
             if socket is not self._socket:
                 continue
             self._socket = None
-            await _shut(socket)
+            await self._leave(socket, failure)
             if failure:
                 yield Fault(failure)
             break

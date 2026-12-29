@@ -15,6 +15,7 @@ export function useState(first) {
 export const useRef = (value = null) => cell(() => ({ current: value }))
 export const useMemo = (fn, deps) => { const c = cell(() => ({})); if (differ(c.deps, deps)) { c.value = fn(); c.deps = deps } return c.value }
 export const useCallback = (fn, deps) => useMemo(() => fn, deps)
+export const memo = (part) => part
 let ids = 0
 export const useId = () => cell(() => ({ id: `:r${++ids}:` })).id
 export function useEffect(fn, deps) { const c = cell(() => ({ effect: true })); if (differ(c.deps, deps)) { c.deps = deps; app.jobs.push(() => { if (c.end) c.end(); c.end = fn() || null }) } }

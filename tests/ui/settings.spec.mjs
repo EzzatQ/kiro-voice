@@ -7,7 +7,7 @@ const accent = (page) => page.evaluate(() => { const s = window.__see; return s.
 const background = (button) => button.evaluate((el) => window.__see.rgba(getComputedStyle(el).backgroundColor).slice(0, 3).map(Math.round))
 const contrast = (button) => button.evaluate((el) => window.__see.contrastOf(el).ratio)
 
-const SWITCHES = [['Tick for updates', 'heldTick'], ['Call sounds', 'soundCues'], ['Spoken greeting', 'greeting'], ['Confirm before sending', 'confirmBeforeSending'], ['Allow other sessions', 'allowOtherSessions'], ['Improve my prompts', 'improvePrompts']]
+const SWITCHES = [['Tick for updates', 'heldTick'], ['Call sounds', 'soundCues'], ['Spoken greeting', 'greeting'], ['Confirm before sending', 'confirmBeforeSending'], ['Allow other sessions', 'allowOtherSessions'], ['Improve my prompts', 'improvePrompts'], ['Debug mode', 'debugMode']]
 const CHOICES = [['Kind of key', 'geminiTier', { Free: 'free', Paid: 'paid' }], ['I listen with', 'audioOutput', { Headset: 'headset', Speakers: 'speakers' }], ['The voice answers in', 'followSpokenLanguage', { 'The language I speak': true, 'Always English (United States)': false }]]
 const PATIENCE = ['Wait before answering', 'patience', { Long: 'patient', Medium: 'balanced', Short: 'quick' }]
 const KEYS = { gemini: 'Google API key', grok: 'xAI API key', openai: 'OpenAI API key' }
@@ -161,4 +161,26 @@ everyLook((theme, size, look) => {
     await page.goForward()
     await expect(start).toBeVisible()
   })
+})
+
+test('a time for debug logs that would delete some now asks first', async ({ page, open }) => {
+  const ended = (days) => ({ at: Date.now() / 1000 - days * 86400 - 60, seconds: 60, live: false })
+  await open({ tab: 'settings' }, { call: { debug: { logs: [{ id: 'a', ...ended(2) }, { id: 'b', ...ended(10) }, { id: 'c', ...ended(40) }, { id: 'd', ...ended(50), live: true }], events: [] } } })
+  const row = page.getByLabel('Delete debug logs')
+  const days = async () => (await config(page)).debugDays
+  await expect(row).toHaveValue('0')
+  await row.selectOption('After 90 days')
+  await expect.poll(days).toBe(90)
+  await row.selectOption('After 7 days')
+  await expect(page.getByRole('alert')).toContainText('2 logs older than 7 days will be deleted now.')
+  expect(await days()).toBe(90)
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row).toHaveValue('90')
+  await row.selectOption('After 30 days')
+  await expect(page.getByRole('alert')).toContainText('1 log older than 30 days')
+  await page.getByRole('button', { name: 'Delete and save' }).click()
+  await expect.poll(days).toBe(30)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await row.selectOption('Never')
+  await expect.poll(days).toBe(0)
 })
