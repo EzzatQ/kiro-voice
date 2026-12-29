@@ -1,9 +1,9 @@
 // Giving a debug log to somebody else: one file with the diagnostics and the log. Personal details become labels, or
 // what was said stays out altogether. The person sees the whole file before anything leaves the page.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
-import { errText } from './parts.mjs?v=0.1.0+dev.20261228.42'
-import { asText, lengthOf, named } from './debug-log.mjs?v=0.1.0+dev.20261228.42'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.9'
+import { errText } from './parts.mjs?v=0.1.0+dev.20261229.9'
+import { asText, lengthOf, lineOf, named } from './debug-log.mjs?v=0.1.0+dev.20261229.9'
 
 const h = React.createElement
 const POLL_MS = 2000
@@ -39,7 +39,7 @@ export const without = (text, rest) => (rest.size ? text.split('\n').map((line) 
 // Names the app knows by itself: who was on the line.
 export function namesIn(head, events) {
   const found = new Map()
-  const add = (name, plain) => { const kind = /^the Bot /i.test(name) ? 'bot' : plain; const text = String(name || '').trim().replace(/^the (session|Bot|conductor chat) /i, ''); if (text.length > 2 && !found.has(text)) found.set(text, { kind, texts: [text], exact: !/\s/.test(text) }) }
+  const add = (name, plain) => { const line = lineOf(String(name || '').trim()); const kind = line.kind === 'Bot' ? 'bot' : plain; const text = line.name; if (text.length > 2 && !found.has(text)) found.set(text, { kind, texts: [text], exact: !/\s/.test(text) }) }
   if (head.type !== 'orchestrator') add(head.name, head.target === 'bot' ? 'bot' : 'session') // "the session Login page" is how a line names it
   for (const e of events) {
     if (e.kind === 'line' || e.kind === 'update') add(e.name, 'session')
