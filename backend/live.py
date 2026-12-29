@@ -26,6 +26,8 @@ RETRY_FIRST, RETRY_MAX = 2.0, 60.0
 _HEAD = re.compile(r'\s*\{\s*"type"\s*:\s*"chat_message"')
 _NOISE = re.compile(r"[\W_]+")
 _LINK = re.compile(r"\[([^\]\n]*)\]\([^)\s]*\)")   # the list's preview shows a link's text without its address
+_LIST_MARK = re.compile(r"^[ \t>]*(?:[-*+][ \t]+)?(?:\d{1,3}[.)][ \t]+)?(?:\[[ xX]\][ \t]+)?", re.MULTILINE)     # and a list without its numbers
+_ONLY_START_WITHIN = 120
 
 Connect = Callable[[str, str], AbstractAsyncContextManager[AsyncIterator[str]]]
 
@@ -36,13 +38,18 @@ def _core(text: str) -> str:
 
 def same_reply(preview: str, full: str) -> bool:
     """Is `preview` (cut, without markdown) the start of `full`?"""
-    core = _core(preview)
-    return bool(core) and _core(full[:2000]).startswith(core)
+    core, start = _core(preview), full[:2000]
+    return bool(core) and any(_core(text).startswith(core) for text in (start, _LIST_MARK.sub("", start)))
 
 
 def only_start(preview: str) -> bool:
     """The list cuts a longer message at about 80 characters; a shorter one is there in full."""
     return preview.rstrip().endswith(("…", "...")) or len(preview) >= LIST_CLIP
+
+
+def cut_short(text: str) -> bool:
+    """Is this only such a preview, and not an answer?"""
+    return len(text) <= _ONLY_START_WITHIN and text.rstrip().endswith(("…", "..."))
 
 
 class LiveReplies:

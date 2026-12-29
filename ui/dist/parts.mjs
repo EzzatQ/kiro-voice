@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.1'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.1'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.33'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.33'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -173,15 +173,18 @@ export function Ghost({ asleep = false, className = '' }) {
 }
 
 // The band of a call: what it does, how long it runs, who is on the line and whether the microphone is open.
+// Who hears you, on one line. In a narrow band only the name stays in sight.
+export const TalkingTo = ({ name }) => h('span', { className: 'kv-whom' }, h('span', { className: 'kv-pre' }, 'Talking to '), name)
+
 export function CallBand({ v, who, label, sub, tone }) {
   const [name, says, under] = usePhase(v)
   const live = inCall(v)
   const off = v.muted || (v.status === 'reconnecting' && !v.mic) // a call that broke off has let go of the microphone
-  return h(Band, { name, tone },
+  return h(Band, { name, tone, className: v.noMic ? 'typed' : '' },
     h('div', { className: 'kv-state', role: 'status' }, label || says),
     live && v.since > 0 ? h(Timer, { since: v.since }) : h('span'),
     h('div', { className: 'kv-sub' }, sub || under || who),
-    live && !v.starting && (v.noMic ? h('button', { type: 'button', className: 'kv-who', onClick: () => store.micOn() }, h(Icon, { name: 'micOff' }), 'Turn on microphone')
+    live && !v.starting && (v.noMic ? h('button', { type: 'button', className: 'kv-who on', onClick: () => store.micOn() }, h(Icon, { name: 'micOff' }), 'Turn on mic')
       : h('div', { className: 'kv-mic' + (off ? ' off' : '') }, h(Icon, { name: off ? 'micOff' : 'mic' }), v.muted ? 'You are muted' : off ? 'Mic off' : v.paused ? 'Mic paused' : 'Mic on')))
 }
 
@@ -238,7 +241,7 @@ export function Keys({ v, captions, onCaptions }) {
 }
 
 // -- the topic ----------------------------------------------------------------------------------------------------
-const NOW = { busy: 'On this now', asked: 'Waits for your answer', stay: 'Staying here' }
+const NOW = { busy: 'Talking about', asked: 'Waits for your answer', stay: 'Staying here' }
 // Quiet, and something waits. After a question it is just as quiet, only for longer.
 export const canMove = (v) => !!v.flow && ['rest', 'asked'].includes(v.flow.phase) && !!v.flow.next && !v.paused
 // How long until the next update is told. It runs from what is left, also when it is drawn again.
@@ -249,13 +252,14 @@ export function RunsOut({ flow }) {
 // One line: what the call is about, what waits elsewhere, and whether this is a good moment to move on.
 export function TopicLine({ v, mini = false, onNeeds }) {
   const f = v.flow
-  if (!f || (!f.title && !f.waiting.length)) return null
+  if (!f || (!f.title && !f.next && !f.approval)) return null
   const quiet = canMove(v)
+  const phase = v.direct && f.phase === 'stay' ? 'busy' : f.phase // put through, updates from others wait without being asked to
   const rest = quiet && f.phase === 'rest'
   const pill = f.approval ? { className: 'kv-topic-n key', says: f.approval.count > 1 ? `${f.approval.count} approvals` : 'Approval waits' } : f.fresh > 0 && !rest ? { className: 'kv-topic-n', says: `${f.fresh} new` } : null
   const inPill = pill && [f.approval && h(Icon, { key: 'i', name: 'key' }), pill.says]
-  return h('div', { className: `kv-topic ${rest ? 'rest' : f.phase} ${mini ? 'mini' : ''}` },
-    h('div', { className: 'kv-topic-t', role: 'status' }, h('small', null, rest ? 'Good moment to move on' : NOW[f.phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'General talk')),
+  return h('div', { className: `kv-topic ${rest ? 'rest' : phase} ${mini ? 'mini' : ''}` },
+    h('div', { className: 'kv-topic-t', role: 'status' }, (rest || f.title) && h('small', null, rest ? 'Good moment to move on' : NOW[phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'Updates wait')),
     pill && (onNeeds ? h('button', { type: 'button', className: pill.className, 'aria-label': `${pill.says}. Show what needs you`, onClick: onNeeds }, inPill) : h('span', { className: pill.className }, inPill)),
     !quiet && f.next && h('button', { type: 'button', className: 'kv-b', title: `Next: ${f.next.title}`, onClick: store.next }, 'Next'),
     quiet && h(RunsOut, { key: f.until, flow: f }))
@@ -275,8 +279,14 @@ export const Choices = ({ list, about, busy, onPick }) => h('div', { className: 
 
 // Everything said. It follows the newest line unless the person scrolled up to read.
 const DID = { list_open: () => 'Checked your sessions', read_session: (x) => (x ? `Read ${x}` : 'Read a session'), read_result: (x) => (x ? `Read the result of ${x}` : 'Read a result'),
-  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task'),
+  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task'), hide_card: () => 'Took it off your screen',
   list_queued: () => 'Checked what waits', cancel_queued: (x) => (x ? `Cancelled a waiting message to ${x}` : 'Cancelled a waiting message'), merge_queued: (x) => (x ? `Merged the waiting messages to ${x}` : 'Merged the waiting messages') }
+
+// What was sent along. A picture shows itself; if the browser cannot, its name stays.
+function Sent({ line, onSize }) {
+  const [bad, setBad] = useState(false)
+  return h('p', { className: 'me' }, h('b', { className: 'kv-sr' }, 'You sent: '), line.url && !bad ? h('img', { src: line.url, alt: line.text, onLoad: onSize, onError: () => setBad(true) }) : [h(Icon, { key: 'i', name: 'add' }), line.text])
+}
 export function Transcript({ lines, live }) {
   const ref = useRef(null)
   const [reading, setReading] = useState(false)
@@ -298,6 +308,7 @@ export function Transcript({ lines, live }) {
       if (l.role === 'break') return h('div', { key: i, className: 'kv-cut' }, l.text)
       if (l.role === 'did') return DID[l.name] ? h('div', { key: i, className: 'kv-did' }, h(Icon, { name: 'check' }), DID[l.name](l.text)) : null
       if (l.role === 'sent') return h('div', { key: i, className: 'kv-did' }, h(Icon, { name: 'check' }), h('span', null, h('b', null, l.queued ? 'Sent, waits its turn: ' : 'Sent: '), l.text))
+      if (l.role === 'file') return h(Sent, { key: i, line: l, onSize: () => { if (!reading) newest() } })
       const who = l.role === 'user' ? 'me' : 'it'
       return h('p', { key: i, className: who + (l === now ? ' now' : '') }, h('b', { className: who === 'me' ? 'kv-sr' : '' }, who === 'me' ? 'You: ' : 'Kiro'), l.text.trim())
     })),
@@ -347,6 +358,8 @@ export const CSS = `
 
 .kv-pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--card,transparent);border:1px solid var(--border,#8886);border-radius:16px}
 .kv-band{position:relative;z-index:1;flex:none;height:128px;color:var(--text-strong,inherit)}
+.kv-pane>.kv-band{container:band/inline-size}
+@container band (max-width:400px){.kv-pane>.kv-band .kv-band-in{padding-left:74px;padding-right:14px}.typed .kv-pre{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .kv-pane>.kv-band .kv-wave{border-radius:15px 15px 0 0;clip-path:inset(0 0 -20px 0 round 15px 15px 0 0)}
 .kv-wave{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
 /* The purples of the logo, whatever the accent of the dashboard is. While it speaks, the band is the logo itself;
@@ -366,7 +379,13 @@ export const CSS = `
 .kv-band .face.shut{stroke-width:3.5}
 .kv-ghost .lids{stroke-width:26}
 .kv-ghost{border-radius:50%}
-.kv-band-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:22px 20px 0 92px}
+.kv-band-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 12px;padding:22px 20px 0 92px}
+/* The words above and the time share one row, who hears you and the microphone the next: a wide one takes nothing from the other row. */
+.kv-band-in>.kv-state{grid-column:1/3}
+.kv-band-in>.kv-sub:nth-child(3){grid-column:1}
+.kv-band-in>:nth-child(4){grid-column:2/4;justify-self:end}
+.kv-whom{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv .kv-who.on{max-width:none;margin-right:-6px;white-space:nowrap}
 .kv .kv-state{font-size:26px;line-height:32px;font-weight:600;text-wrap:balance}
 .kv h2.kv-state{color:inherit;font-size:22px;line-height:28px}
 .kv .kv-state.small{font-size:18px;line-height:23px}
@@ -396,7 +415,7 @@ export const CSS = `
 .kv-topic-b{display:flex;gap:6px}
 .kv-topic-b:empty{display:none}
 .kv-topic+.kv-seg.wide{margin-top:10px}
-.kv-pane>.kv-topic+.kv-in .kv-log{padding-top:14px}
+.kv-pane>.kv-topic+.kv-in .kv-log{margin-top:8px;padding-top:14px}
 .kv-topic.mini{margin:22px 10px 0;padding:6px 6px 6px 12px;min-height:50px}
 .kv-topic.mini+.kvf-text{padding-top:10px}
 .kv-topic.mini strong{font-size:14px}
@@ -408,12 +427,15 @@ export const CSS = `
 .kv button.kv-topic-n.key{min-height:30px;margin:0;padding:0 9px 0 6px;border-radius:999px;background:var(--warn,#a80)}
 
 .kv-log-box{position:relative;flex:1 1 0;min-height:90px;display:flex}
-.kv-log{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:28px 20px 12px;scrollbar-width:thin}
-.kv-log:focus-visible{outline-offset:-3px!important}
+.kv-log{position:relative;flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:28px 20px 12px;scrollbar-width:thin}
+.kv-log{-webkit-mask-image:linear-gradient(transparent,#000 20px);mask-image:linear-gradient(transparent,#000 20px)}
+.kv-log:focus-visible{-webkit-mask-image:none;mask-image:none;outline-offset:-3px!important}
 .kv-log>:first-child{margin-top:auto}
 .kv-log p{max-width:90%;font-size:15px;line-height:23px;overflow-wrap:anywhere}
 .kv-log p b{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--muted,inherit)}
 .kv-log .me{align-self:flex-end;padding:7px 14px 9px;border-radius:16px 16px 4px 16px;background:var(--bg-hover,rgba(128,128,128,.2))}
+.kv-log p img{display:block;max-width:100%;max-height:160px;border-radius:8px}
+.kv-log p .kv-ic{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
 .kv-log .now{font-size:18px;line-height:27px;color:var(--text-strong,inherit)}
 .kv-did{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:16px;color:var(--muted,inherit);overflow-wrap:anywhere}
 .kv-did b{font-weight:600}

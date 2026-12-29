@@ -250,6 +250,14 @@ class ForAChatTheOwnerUses(Base):
         await self.o.poll()
         self.assertEqual((self.news, self.gw.sent), ([], []))
 
+    async def test_also_when_that_chat_waits_for_an_approval(self):
+        self.gw.rows[CHAT].update(running=True, pending_approval=True)
+        for _ in range(2):      # the first one is held back: words are no approval
+            out = await self.do("send_to_task", task_id="Login page", text="Keep the old drafts")
+        self.assertEqual(out["status"], "queued behind its current step")
+        await self.do("cancel_queued")
+        self.assertEqual((self.o.ledger.tasks["t1"].status, self.gw.sent), ("stopped", []))
+
     async def test_what_was_typed_in_the_dashboard_is_named_as_out_of_reach(self):
         self.gw.rows[CHAT].update(running=True, queue_len=1)
         out = await self.do("cancel_queued", task_id="Login page", which="last")

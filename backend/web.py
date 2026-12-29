@@ -634,6 +634,13 @@ async def task_seen(request: web.Request) -> dict[str, Any]:
     return _desk_answer(result, lambda _code: 409)
 
 
+@route("POST", "/api/tasks/dismiss", Check.OWNER)
+async def task_dismiss(request: web.Request) -> dict[str, Any]:
+    data = _object(request)
+    result = await _done(request.app[SERVICES].desk.dismiss(_string(data, "task"), _string(data, "session"), _stamp(data), data.get("back") is not True))
+    return _desk_answer(result, lambda _code: 409)
+
+
 @route("POST", "/api/tasks/reply", Check.OWNER)
 async def task_reply(request: web.Request) -> dict[str, Any]:
     desk, data = request.app[SERVICES].desk, _object(request)

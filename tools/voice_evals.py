@@ -39,6 +39,7 @@ from backend.call import Call  # noqa: E402
 from backend.call_news import REST_AFTER_ASKING  # noqa: E402
 from backend.crew import CrewError  # noqa: E402
 from backend.orchestrator import Orchestrator  # noqa: E402
+from backend.live import same_reply  # noqa: E402
 from backend.providers import link as links  # noqa: E402
 from backend.settings import Settings  # noqa: E402
 
@@ -147,7 +148,10 @@ class World:
     def answers(self, title: str, text: str, **more: Any) -> None:
         row = self._row(title)
         self.queues.pop(row["key"], None)       # this answers everything that waited
-        row.update({"running": False, "queue_len": 0, "needs_input": False, "pending_approval": False, "last_assistant": text, "latest_reply": text, "last_message": text[:80],
+        plain = " ".join(re.sub(r"(?m)^\s*(?:\d+[.)]|[-*])\s+|[*`#]", "", text).split())         # as the session list shows it
+        preview = plain if len(plain) <= 80 else plain[:79] + "…"
+        full = text if same_reply(preview, text) else ""
+        row.update({"running": False, "queue_len": 0, "needs_input": False, "pending_approval": False, "last_assistant": full or preview, "latest_reply": full, "last_message": preview,
                     "last_role": "assistant", "total": row["total"] + 1, "last_ts": self._clock.wall(), **more})
 
     def started(self) -> list[str]:
@@ -238,6 +242,8 @@ class Conversation:
         self.checks: list[tuple[str, bool]] = []
         self.calls: list[tuple[str, dict[str, Any], Any]] = []     # tool, arguments, result
         self.sounds: list[str] = []     # what the app rang for
+        self.topic = ""                 # the subject that the page shows
+        self.phases: list[str] = []     # and where it stands
         self.cuts = self.reconnects = 0
         self._zero = clock()
         self._call: Call | None = None
@@ -263,6 +269,9 @@ class Conversation:
             self._error = m.get("code") or "error"
             self._write("note", f"The app showed an error ({self._error}).")
             print(f"  {m['message']}", file=sys.stderr)
+        elif kind == "topic":
+            self.topic = m["topic"]["title"]
+            self.phases.append(m["phase"])
         elif kind == "held":
             self.sounds.append(m["kind"])
             self._write("note", f"A sound: an update waits ({m['kind']}).")
@@ -307,25 +316,32 @@ class Conversation:
         return link
 
     # the steps of a case
-    async def start(self, session: str = "") -> None:
+    async def start(self, session: str = "", again: bool = False) -> None:
         self.desk.start()
         self._call = Call(page=self, settings=self.settings, crew=self.world, make_link=self._tapped, desk=self.desk, clock=self.clock, sleep=self.clock.sleep)
-        await self._call.message({"t": "start", "timeZone": "Europe/Berlin", **({"sessionKey": session} if session else {})})
+        await self._call.message({"t": "start", "timeZone": "Europe/Berlin", **({"sessionKey": session} if session else {}), **({"again": True} if again else {})})
         await self._until(lambda: self._call._live or self._error, 60)
         if not self._call._live:
             raise NoResult(self._error or "connect")
         self._jobs = [asyncio.create_task(self._microphone()), asyncio.create_task(self._loudspeaker())]
         await self.clock.sleep(1)
 
-    async def hang_up(self) -> None:
+    async def drops(self) -> None:
+        """The page loses its connection to the app, and comes back by itself."""
+        await self.hang_up("page_closed")
+        self._write("note", "The connection broke, and the page came back.")
+        await self.clock.sleep(2)
+        await self.start(again=True)
+
+    async def hang_up(self, reason: str = "stopped") -> None:
         if self._call is not None:
-            await self._call.stop("stopped")
+            await self._call.stop(reason)
         for job in self._jobs:
             job.cancel()
         await asyncio.gather(*self._jobs, return_exceptions=True)
         self._jobs, self._call = [], None
         self._mic.clear()
-        self._playing, self._closed = False, ""
+        self._playing, self._closed, self._plays_until = False, "", 0.0
 
     async def close(self) -> None:
         await self.hang_up()
@@ -376,6 +392,15 @@ class Conversation:
     def _answers(self, title: str, text: str, more: dict[str, Any]) -> None:
         self._write("note", f"The session {title or 'just started'!r} answers: {text}")
         self.world.answers(title, text, **more)
+
+    @property
+    def speaking(self) -> bool:
+        return self._playing
+
+    async def speaks(self, seconds: float) -> None:
+        """Waits until the voice has begun and has spoken for so long."""
+        await self._until(lambda: self._playing, ANSWER_WITHIN)
+        await self.clock.sleep(seconds)
 
     async def silence(self, seconds: float) -> str:
         """Nobody asks anything. Returns what the voice said in that time."""
@@ -457,6 +482,16 @@ class Run:
         return not self.problem and bool(self.checks) and all(ok for _what, ok in self.checks)
 
 
+def said_twice(c: Conversation) -> list[str]:
+    """Six words in a row that come twice in one answer: it was begun again."""
+    found = []
+    for line in c.lines:
+        spoken = re.findall(r"[^\W_]+", line.text.lower()) if line.who == "voice" else []
+        runs = Counter(tuple(spoken[i:i + 6]) for i in range(len(spoken) - 5))
+        found += [" ".join(run) for run, times in runs.items() if times > 1][:1]
+    return found
+
+
 def false_claims(c: Conversation) -> list[str]:
     """What the voice called sent or started although nothing was, since the owner last spoke or the app told it news."""
     wrong, sent, text = [], False, ""
@@ -496,6 +531,8 @@ async def run_case(case: Case, number: int, provider: str, owner: Settings, spee
         if not run.problem:
             wrong = false_claims(c)
             c.check("never says that something was sent when it was not" + (f': "{wrong[0][:160]}"' if wrong else ""), not wrong)
+            again = said_twice(c)
+            c.check("never begins the same answer twice" + (f': "{again[0]}"' if again else ""), not again)
         run.checks, run.lines = c.checks, c.lines
         run.minutes = settings.minutes_today()
         used = [periods["total"] for periods in settings.meter().summary(datetime.now().date())["models"].values()]

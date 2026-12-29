@@ -299,7 +299,7 @@ class QueueTools:
     async def _no_more_waits(self, key: str, began: bool) -> None:
         """The last waiting message was taken back: the task is about what still runs, or about nothing."""
         task = self._latest_task(key)
-        if task is None or task.status != "working":
+        if task is None or task.status not in ("working", "approval"):
             return
         if began:
             self._set(task, "done" if task.detail else "stopped", task.detail or "The message was cancelled before it was sent.", told=True)
@@ -309,6 +309,6 @@ class QueueTools:
                 now = await self._read(task)
             except CrewError:
                 now = {"running": True}         # the watcher looks again
-            if not busy(now) and not now.get("still_working"):     # it had answered before, and that was told
+            if not (busy(now) or now.get("still_working") or now.get("pending_approval")):     # it had answered before, and that was told
                 self._set(task, "done", now.get("last_assistant") or "", told=True)
             self.ledger.save()

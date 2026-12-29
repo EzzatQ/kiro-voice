@@ -162,7 +162,7 @@ SPOKEN = b"\x01\x00" * 50_000      # 2.1 s of the voice: long enough to have tol
 
 
 def task(id_: str = "t1", status: str = "done", news: int = 1, told: bool = False) -> SimpleNamespace:
-    return SimpleNamespace(id=id_, status=status, news=news, told=told)
+    return SimpleNamespace(id=id_, status=status, news=news, told=told, dismissed=False)
 
 
 def news(key: str = "t1", kind: str = "done", id_: str = "") -> SimpleNamespace:
@@ -235,14 +235,17 @@ class FakeDesk:
     def view(self) -> dict:
         return {"tasks": sorted(self.tasks), "past": {"at": self.past_at, "lines": []}}
 
-    async def attach(self, listener, changed) -> None:
+    def broke_off(self):
+        return None
+
+    async def attach(self, listener, changed, *, goes_on=False) -> None:
         self.listener, self.changed = listener, changed
 
-    def leave(self, listener, spoken, seconds) -> None:
+    def leave(self, listener, spoken, seconds, stood=None) -> None:
         assert listener == self.listener
         self.left.append((spoken, seconds))
 
-    def keep(self, listener, spoken, seconds) -> None:
+    def keep(self, listener, spoken, seconds, stood=None) -> None:
         assert listener == self.listener
         self.kept.append((spoken, seconds))
 

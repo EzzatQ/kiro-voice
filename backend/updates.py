@@ -20,6 +20,16 @@ SHORT, OLDER = 300, 1000    # characters kept once it was told, and once somethi
 
 
 @dataclass
+class Stood:
+    """Where a call stood when it was last looked at: its subject, and whether something was left unsaid."""
+    key: str = ""
+    title: str = ""
+    staying: bool = False
+    cut: bool = False
+    unsaid: str = ""            # what the voice was about to say, as far as the vendor told it
+
+
+@dataclass
 class Update:
     id: str
     key: str                    # the session or Bot chat it comes from: what the voice calls a subject
@@ -33,6 +43,7 @@ class Update:
     sure: bool = True           # False: told, but nothing shows that the owner heard it
     given: int = 0              # how often the voice was asked to tell it
     decided: str = ""           # what the owner answered, if that is known
+    dismissed: bool = False     # the owner put its question away without an answer
 
     @property
     def open(self) -> bool:
@@ -70,8 +81,11 @@ class Updates:
         return sorted(found, key=lambda u: first[u.key])
 
     def shown(self) -> list[tuple[Update, str]]:
-        """For the page: new ones in the order they will be told, then what is still open or not confirmed."""
-        rest = [(u, "open" if u.sure else "unsure") for u in self.all if u.state == HEARD and (u.open or not u.sure)]
+        """For the page: new ones in the order they will be told, then what is still open or not confirmed.
+
+        A dismissed approval stays: its session is held up until the owner decides."""
+        rest = [(u, "open" if u.sure else "unsure") for u in self.all
+                if u.state == HEARD and (u.open or not u.sure) and (u.kind == APPROVAL or not u.dismissed)]
         return [(u, "new") for u in self.waiting()] + rest
 
     def _of(self, ids: Iterable[str]) -> list[Update]:
@@ -110,6 +124,24 @@ class Updates:
     def seen(self, key: str) -> list[Update]:
         """The owner read that chat."""
         return [u for u in self.all if u.key == key and (u.state == WAITING or not u.sure) and self._hear(u)]
+
+    def answered(self, key: str, text: str = "") -> None:
+        """The owner wrote to it after the voice had begun to tell these: telling them again would be out of date.
+        Not so when it had asked something before them: then the words were for that question."""
+        begun = next((n for n, u in enumerate(self.all) if u.key == key and u.state == WAITING), len(self.all))
+        before = [u for u in self.all[:begun] if u.key == key][-1:]
+        if begun < len(self.all) and before and before[0].kind == QUESTION and before[0].given and not before[0].decided:
+            before[0].decided = text[:SHORT] or "yes"
+            return
+        for u in self.waiting(key):
+            if u.given:
+                self._hear(u)
+
+    def dismiss(self, key: str, away: bool = True) -> None:
+        """The owner put its question or approval away, or took that back. It was not answered, and is not told by itself."""
+        for u in self.all:
+            if u.key == key and u.kind in ASKS and self._hear(u):
+                u.dismissed = away
 
     def settle(self, key: str, decided: str = "") -> None:
         """Its questions and approvals are answered or out of date. Results that were not told stay."""

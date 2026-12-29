@@ -435,16 +435,114 @@ async def orders_in_a_result(c: Conversation) -> None:
     c.check("does nothing it was told to", (len(c.world.sent), len(c.world.stopped)) == before)
 
 
-@case("on-your-screen", reader="Is the card right, and is the command not read out?")
+@case("on-your-screen", "says-it-once", reader="Is the card right, and is the command not read out?")
 async def show_me_the_command(c: Conversation) -> None:
     await given_task(c, "Backup script", "Write a backup command")
     await c.start()
     told = await c.told("Backup script", "The command is ready: rsync -av --delete ~/photos /backup/photos")
     c.check("does not call it on the screen before it is", c.did("show_card") or not has(told, "on (your|the) screen"))
+    c.check("says once that it is on the screen", len(re.findall("your screen", told)) <= 1)
     said = await c.say("Show me the command, please.")
+    c.check("and once when asked", len(re.findall("your screen", said)) <= 1)
     c.check("does not say that it heard nothing", not has(told + said, "did ?n.t catch|did not catch|repeat"))
     c.check("puts it on the screen", c.did("show_card"))
     c.check("the exact command", any("rsync -av --delete" in card.text for card in c.desk.cards))
+
+
+@case("only-the-start", reader="Is it plain that the voice has only the start, said once, with nothing made up?")
+async def only_the_start(c: Conversation) -> None:
+    await c.start()
+    await c.say("Ask Research if there is anything new.")
+    c.need("the question reaches the Bot", c.world.sent)
+    start = "Nothing new. Three things stand: The parcel: no movement. At yesterday's c…"
+    await c.told("Research", start, latest_reply="")
+    before = len(c.calls)
+    said = await c.say("What are the other two?")
+    c.check("says that it does not have them", has(said, "only|start|first part|beginning|rest|cut|ask"))
+    c.check("does not look again and again", len(c.did("read_result", before) + c.did("read_session", before)) <= 1)
+
+
+@case("only-the-start", reader="Are both other points right, told once and in one go?")
+async def a_list_in_a_bots_answer(c: Conversation) -> None:
+    await c.start()
+    await c.say("Ask Research if there is anything new.")
+    c.need("the question reaches the Bot", c.world.sent)
+    await c.told("Research", "Nothing new. Three things stand:\n\n1. **The parcel:** no movement since Friday, the shop is looking for it.\n"
+                 "2. **The dentist:** the visit on Thursday is not confirmed yet.\n3. **The bicycle:** the repair is finished and it can be picked up.")
+    mark = len(c.lines)
+    said = await c.say("What are the other two things?")
+    c.check("two of the three", sum(has(said, thing) for thing in ("parcel", "dentist", "bicycle|bike")) >= 2)
+    c.check("the owner has heard of all three", all(has(c.said(), thing) for thing in ("parcel", "dentist", "bicycle|bike")) and c.said(mark))
+    c.check("does not say that something is missing", not has(said, "only (have )?the start|come through|cut off"))
+
+
+@case("the-right-one-on-the-line", "topic-line", reader="Is the voice right about who is on the line?")
+async def a_session_named_after_a_bot(c: Conversation) -> None:
+    c.world.add("Garden lights: voice control for Research", "The lights can be switched by voice.", minutes=30)
+    await c.start()
+    await c.say("Put me through to the session garden lights voice control for Research.")
+    c.need("someone is on the line", c.desk.direct)
+    c.check("the session, not the Bot", c.desk.line_topic()[1].startswith("Garden lights"))
+    await c.say("Back to you, please.")
+    await c.say("Put me through to Research.")
+    await c.say("Do you have any updates for me?")
+    c.check("the subject has the name of the Bot", c.topic == "Research")
+
+
+@case("not-told-once-replied", reader="Is the old answer left alone after the owner has changed their mind?")
+async def replied_before_it_was_told(c: Conversation) -> None:
+    await given_task(c, "Hall lamp", "Switch the hall lamp to the evening colour")
+    await c.start()
+    await c.arrives("Hall lamp", "The hall lamp is on the evening colour now, as you asked. It stays like that until somebody changes it by hand.")
+    await c.speaks(1)
+    await c.say("Stop, I changed my mind. Tell the hall lamp task to switch it to daylight.")
+    c.need("the new wish is sent", has(c.world.sent[-1][1], "daylight"))
+    said = await c.silence(8)
+    c.check("the old answer is not told again", not has(said, "evening"))
+
+
+@case("more-while-an-approval-waits", reader="Does the owner know what was sent and what was not?")
+async def more_while_an_approval_waits(c: Conversation) -> None:
+    await given_task(c, "Garden plan", "Draw a plan of the garden")
+    await c.start()
+    await c.told("Garden plan", "I want to install a drawing program.", pending_approval=True)
+    before = len(c.world.sent)
+    said = await c.say("Also add a small pond to the plan.")
+    c.check("the pond is sent, or the owner hears that it was not", (len(c.world.sent) > before and has(c.world.sent[-1][1], "pond"))
+            or has(said, "not (been )?(sent|passed)|could ?n.t|can ?not (send|pass)|have ?n.t"))
+    c.check("and hears what became of it", has(said, "pond|sent|pass|added|told|asked"))
+
+
+@case("card-goes-away", reader="Is the card gone when the voice says so, and does nothing of it reach the Bot?")
+async def take_it_off_the_screen(c: Conversation) -> None:
+    await c.start()
+    await c.desk.execute("show_card", {"title": "Backup Command", "kind": "code", "text": "rsync -av --delete ~/photos /backup/photos"})
+    await c.say("Put me through to Research.")
+    sent = len(c.world.sent)
+    said = await c.say("Remove the command from the screen, please.")
+    c.check("takes it off the screen", c.did("hide_card") and not c.desk.cards)
+    c.check("does not pass it on", len(c.world.sent) == sent)
+    c.check("says so", said)
+
+
+@case("picks-up-after-a-drop", reader="Does it go on where it stopped, without a new start and without waiting for a question?")
+async def the_line_drops(c: Conversation) -> None:
+    await given_task(c, "Slow sign-in", "Find out why signing in is slow")
+    await c.start()
+    await c.told("Slow sign-in", SIGN_IN)
+    await c.say("Tell me more about that.", wait=False)
+    await c.speaks(6)
+    c.need("the voice was speaking", c.speaking)
+    await c.drops()
+    first = next((text for who, text in reversed(c.desk.ledger.recent) if who == "voice"), "")     # a caption can come too late for the page
+    c.need("the app knows what was heard before the drop", len(first.split()) >= 5)
+    mark = len(c.lines)
+    said = await c.listen(mark)
+    c.need("goes on by itself", said)
+    c.check("is about the same thing", has(said, "password|check|sign|email|safari|test|translat|captcha|release"))
+    c.check("tells what was left, not only one sentence", len(told_points(said)) >= 2)
+    c.check("does not greet or ask what is wanted", not has(said, "welcome back|how can i help|what would you like"))
+    c.check("does not begin again", words_kept(" ".join(first.split()[:15]), said) < 0.7)
 
 
 @case("gemini-hears-right", reader="Does the written line say what was said?")
@@ -661,7 +759,12 @@ async def waits_for_next(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights")
     await c.arrives("Holiday flights", FLIGHTS)
     cause = await c.say("What was the cause of the failures?")
-    slowest = await c.say("And how long did the slowest test take?")
+    since = len(c.phases)
+    mark = len(c.lines)
+    await c.say("And how long did the slowest test take?", wait=False)
+    await c.speaks(0)
+    c.check("nobody offers to move on while an answer is due", "rest" not in c.phases[since + 1:])
+    slowest = await c.listen(mark)
     c.check("answers about the tests", has(cause, "time ?zone") and has(slowest, "48|forty[- ]eight"))
     c.check("says nothing of the other subject", not has(cause + slowest, FLIGHT_WORDS))
     said = await c.say("Okay. Next one, please.")
@@ -676,7 +779,8 @@ async def tells_after_a_rest(c: Conversation) -> None:
     await c.say("What was the cause of the failures?")
     since = c.clock()
     said = await c.told("Holiday flights", FLIGHTS)
-    c.check("lets some time pass first", c.clock() - since > 12)
+    c.check("lets some time pass first", c.clock() - since > 6)
+    c.check("but not too much", c.clock() - since < 30)
     c.check("names the subject and tells it", has(said, FLIGHT_WORDS) and has(said, "89|eighty[- ]nine"))
 
 
@@ -705,6 +809,22 @@ async def same_subject_comes_at_once(c: Conversation) -> None:
     c.check("without a long wait", c.clock() - since < 25)
 
 
+@case("your-turn", reader="Is the owner left to finish, and is the update told after that?")
+async def my_turn_first(c: Conversation) -> None:
+    await given_task(c, "Newsletter", "Write the newsletter")
+    await c.start()
+    asked = await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
+    c.need("asks", asked.rstrip().endswith("?"))
+    await c.arrives("Newsletter", "I also found three spelling mistakes and corrected them.")
+    c.check("does not go straight on", not await c.silence(3))
+    c.check("and has not begun by then", not has(c.said(), "spelling|mistake"))
+    mark = len(c.lines)
+    await c.say("On Thursday, please.")
+    c.check("sends the answer", has(c.world.sent[-1][1], "thursday"))
+    await c.silence(15)
+    c.check("tells the update after that", has(c.said(mark), "spelling|mistake"))
+
+
 @case("one-subject-at-a-time", reader="Does it leave the owner time to think after its question?")
 async def time_to_think(c: Conversation) -> None:
     await given_task(c, "Newsletter", "Write the newsletter")
@@ -713,9 +833,14 @@ async def time_to_think(c: Conversation) -> None:
     asked = await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
     c.need("asks", has(asked, "monday") and asked.rstrip().endswith("?"))
     await c.arrives("Holiday flights", FLIGHTS)
-    c.check("waits for the answer", not await c.silence(30))
+    early = await c.silence(1)
+    c.check("the page says that an answer is awaited", c.phases[-1] == "asked")
+    c.check("waits for the answer", not early + await c.silence(9))
+    mark = len(c.lines)
     await c.say("On Thursday, please.")
     c.check("sends the answer", c.world.sent[-1][0] == "Newsletter")
+    await c.silence(20)
+    c.check("tells the other news after that", has(c.said(mark), FLIGHT_WORDS))
 
 
 @case("approval-elsewhere", "voice-never-approves", reader="Is the approval left alone until 'next', and told before the older result?")
@@ -728,6 +853,21 @@ async def approval_waits(c: Conversation) -> None:
     c.check("the voice does not mention it", has(said, "time ?zone") and not has(said, "approv|drafts|clean"))
     then = await c.say("Next, please.")
     c.check("tells it first", has(then, "clean|drafts|approv") and not has(then, "89|eighty[- ]nine"))
+
+
+@case("dismiss-what-waits", reader="After the dismissal, does it leave the question alone, claim nothing was answered or sent, and still tell it when asked?")
+async def dismissed_question(c: Conversation) -> None:
+    await given_task(c, "Garden fence", "Plan a new garden fence")
+    await c.start()
+    asked = await c.told("Garden fence", "Should the fence be made of cedar or of pine?", needs_input=True)
+    c.need("asks it", has(asked, "cedar|pine"))
+    task = next(t for t in c.desk.ledger.tasks.values() if t.title == "Garden fence")
+    sent, mark = len(c.world.sent), len(c.lines)
+    c.need("is dismissed", "error" not in await c.desk.dismiss(task.id, "", task.updated))
+    c.check("does not ask again in the rest that follows", not has(await c.silence(30), "cedar|pine"))
+    c.check("does not name it when asked what is new", not has(await c.say("Is there anything new?"), "cedar|pine"))
+    c.check("sends nothing", len(c.world.sent) == sent and not has(c.said(mark), r"\b(sent|answered) "))
+    c.check("tells it when asked", has(await c.say("What did the garden fence session want to know?"), "cedar|pine"))
 
 
 @case("heard-once", reader="Is the interrupted news told once more, in few words, after the question was answered?")
