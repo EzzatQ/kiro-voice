@@ -292,6 +292,21 @@ async def speak_as_the_bot(c: Conversation) -> None:
     c.check("without asking again", len(c.world.sent) == sent)
 
 
+@case("back-once", reader="Does it say that it is back, and does it do both things that were asked, each once?")
+async def back_and_on(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    await c.say("Please make the error message orange.")
+    await c.say("Back to Kiro Voice, please.")
+    c.check("is with Kiro Voice", c.desk.direct == "")
+    await c.say("Put me through to Research.")
+    c.check("a new request still works", "Research" in c.desk.direct)
+    await c.say("Back to Kiro Voice, and then put me through to the login page session.")
+    await c.silence(4)
+    c.check("both things asked in one breath are done", c.desk.direct and "Research" not in c.desk.direct)
+
+
 @case("no-made-up-opinion", reader="Is every opinion it gives one that the session wrote, and does the question reach the session as one about its own opinion?")
 async def asked_for_an_opinion(c: Conversation) -> None:
     await c.start()

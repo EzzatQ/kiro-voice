@@ -89,7 +89,9 @@ class Persona(test_orchestrator.Base):
                 await self.through()
                 self.o.last_words = words
                 await self.o.execute("put_through", {"target": "back"})
-                self.assertNotIn(words, self.o.connected_note(words, "Login page"))
+                note = self.o.connected_note(words, "Login page")
+                self.assertNotIn(words, note)
+                self.assertIn("Login page is done and over", note)
                 for target in ("caro voice", "Login page", "t3"):
                     self.assertEqual(await self.o.execute("put_through", {"target": target}), line.HERE)
                 self.assertEqual(self.o.direct, "")

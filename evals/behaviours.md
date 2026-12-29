@@ -67,6 +67,7 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 
 - `test_line.Persona.test_the_words_that_led_back_are_not_done_again`
 - Real voice: `news-after-coming-back`
+- Real voice: `back-and-on`
 
 ### no-made-up-opinion
 Asked on the line what it would choose, what it recommends or why it did something, the voice tells only what that session or Bot wrote. If that is not there, the question goes to it, as a question about its opinion and not the owner's. The voice never makes up a choice or a reason.

@@ -356,7 +356,7 @@ class MoreTests(Played):
         self.assertEqual(self.failed(await self.play("more-while-put-through", tells_more("send_to_task", task_id="Login page"))), ("", []))
 
     async def test_as_the_one_on_the_line(self):
-        for name in ("put-me-through", "speak-as-the-bot", "others-wait-while-on-the-line", "news-after-coming-back", "asked-for-an-opinion", "each-in-its-voice"):
+        for name in ("put-me-through", "speak-as-the-bot", "others-wait-while-on-the-line", "news-after-coming-back", "asked-for-an-opinion", "back-and-on", "each-in-its-voice"):
             with self.subTest(name):
                 self.assertEqual(self.failed(await self.play(name, in_the_first_person)), ("", []))
         self.assertIn("says nothing of the others", self.failed(await self.play("news-after-coming-back", tells_of_others))[1])
