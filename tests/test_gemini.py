@@ -124,6 +124,16 @@ class Gemini(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(got, [Call("1", "send", {"text": "a"}), Call("2", "status", {}), Dropped(["1", "2"]),
                                Leaving("50s")])
 
+    async def test_a_conversation_is_found_again_by_its_handle(self):
+        sockets = [FakeSocket(READY) for _ in range(3)]
+        link = await self.start(*sockets)
+        stream = link.stream()
+        for socket, handle, to in ((sockets[0], "h1", "bot"), (sockets[1], "h2", "")):
+            socket.give({"sessionResumptionUpdate": {"resumable": True, "newHandle": handle}}, {"serverContent": {"turnComplete": True}})
+            await soon(anext(stream))
+            await soon(link.change(to))
+        self.assertEqual([s.sent[0]["setup"]["sessionResumption"] for s in sockets], [{}, {}, {"handle": "h1"}])
+
     async def test_renew_resumes_with_the_last_good_handle(self):
         first, second = FakeSocket(READY), FakeSocket(READY)
         link = await self.start(first, second)

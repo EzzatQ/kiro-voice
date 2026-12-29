@@ -490,7 +490,7 @@ class SessionNews(CallCase):
         await self.happen(links.Words("user", "please run the tests", final=True, item="i1"),
                           links.Call("c1", "relay_user_request", {}))
         note, = self.link.all("note")
-        self.assertIn("could not be passed on", note)
+        self.assertIn("did not reach your work", note)
         self.assertIn("POST /api/chat failed", note)
         self.assertEqual(self.page.of("announce"), [])
 

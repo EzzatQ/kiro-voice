@@ -107,6 +107,8 @@ class SocketLink(Link):
         self._renewing = asyncio.Lock()
         self._failure = ""
         self._number = 0                        # of the connection, in the debug log
+        self._talk = ""                         # the conversation that goes on, and how the vendor finds each of the others
+        self._left: dict[str, str] = {}
 
     # What an adapter fills in
 
@@ -119,6 +121,10 @@ class SocketLink(Link):
     def _resumes(self) -> bool:
         """Will the next connection still know the conversation?"""
         return False
+
+    def _swap(self, found_by: str) -> str:
+        """What the vendor finds the conversation by from now on, "" for a new one. Returns what it was."""
+        return ""
 
     def _fresh(self) -> None:
         """Forget what belonged to the connection before."""
@@ -197,6 +203,12 @@ class SocketLink(Link):
                 raise
             finally:
                 self._settled.set()
+
+    async def change(self, to: str) -> None:
+        if to != self._talk:
+            self._left[self._talk] = self._swap(self._left.get(to, ""))
+            self._talk = to
+        await self.renew()
 
     async def rest(self) -> None:
         async with self._renewing:

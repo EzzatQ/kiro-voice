@@ -563,7 +563,7 @@ class BotTests(Base):
         await self.call()
         self.assertEqual((await self.o.execute("put_through", {"target": "Research"}))["status"], "connected")
         self.assertEqual(self.o.view()["direct"], "the Bot Research")
-        self.assertIn("connected to the Bot Research", self.o.instructions("en-US"))
+        self.assertIn("You are Research", self.o.instructions("en-US"))
         await self.o.execute("put_through", {"target": "back"})
         self.assertEqual(self.o.view()["direct"], "")
 
@@ -831,7 +831,7 @@ class BotChatTests(Base):
                 self.o.ledger.tasks.clear()
                 await self.call()
                 out = await self.o.execute("put_through", {"target": "Code Reviewer"})
-                self.assertIn("send_to_task", out["rule"], "the rule names the tool to use")
+                self.assertEqual(out["on_the_line"], "the Bot Code Reviewer")
                 self.o.last_words = "look at my change"
                 self.assertNotIn("error", await self.o.execute("send_to_task", {"task_id": ref, "text": "Look at the change"}))
                 self.assertEqual([k for k, _ in self.gw.sent], [self.row["key"]])

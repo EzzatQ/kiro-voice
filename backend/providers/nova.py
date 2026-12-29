@@ -205,16 +205,16 @@ class NovaLink(Link):
 
     def __init__(self, setup: Setup, *, opener: StreamOpener | None = None,
                  clock: Callable[[], float] = time.monotonic, tick: float = 0.1) -> None:
-        self._setup = setup
+        self.setup = setup
         self._open_stream = opener or bedrock_opener(setup.aws_profile, setup.aws_region)
         self._language = setup.language
-        self._voice = setup.voice or DEFAULT_VOICE
         self._sensitivity = SENSITIVITY.get(setup.patience, "LOW")
         self._clock = clock
         self._tick = tick
         self._conn: _Conn | None = None
         self._events: asyncio.Queue[Event] = asyncio.Queue()
         self._history: list[tuple[str, str]] = []
+        self._talk, self._left = "", {}      # the conversation that goes on, and the history of each of the others
         self._keeper: asyncio.Task[None] | None = None
         self._last_audio = 0.0
         self._answering = False      # the model has started an answer that has not ended
@@ -235,7 +235,7 @@ class NovaLink(Link):
         self._keeper = asyncio.create_task(self._keep())
 
     def _in_use(self, conn: _Conn) -> None:
-        self._setup.trace.connection(conn.number, "ready")
+        self.setup.trace.connection(conn.number, "ready")
 
     async def _begin(self) -> _Conn:
         """A connection Nova has accepted. If its content filter refuses the opening text, try again with less of it."""
@@ -255,7 +255,7 @@ class NovaLink(Link):
         return conn
 
     async def _open_with(self, with_data: bool, with_history: bool) -> _Conn:
-        trace = self._setup.trace
+        trace = self.setup.trace
         number = trace.opening()
         try:
             conn = _Conn(await self._open_stream(), self._clock(), trace, number)
@@ -270,11 +270,11 @@ class NovaLink(Link):
                     "promptName": conn.prompt,
                     "textOutputConfiguration": {"mediaType": "text/plain"},
                     "audioOutputConfiguration": {"mediaType": "audio/lpcm", "sampleRateHertz": VOICE_RATE,
-                                                 "sampleSizeBits": 16, "channelCount": 1, "voiceId": self._voice,
+                                                 "sampleSizeBits": 16, "channelCount": 1, "voiceId": self.setup.voice or DEFAULT_VOICE,
                                                  "encoding": "base64", "audioType": "SPEECH"},
                     "toolUseOutputConfiguration": {"mediaType": "application/json"},
-                    "toolConfiguration": {"tools": nova_tools(self._setup.tools)}}})
-            await self._text(conn, "SYSTEM", opening_text(self._setup.instructions(self._language), with_data), interactive=False)
+                    "toolConfiguration": {"tools": nova_tools(self.setup.tools)}}})
+            await self._text(conn, "SYSTEM", opening_text(self.setup.instructions(self._language), with_data), interactive=False)
             for role, text in trim_history(self._history) if with_history else []:
                 await self._text(conn, role, opening_text(text, with_data), interactive=False)
             await conn.send({"contentStart": {
@@ -320,6 +320,15 @@ class NovaLink(Link):
         if old is not None:
             await self._finish(old)
 
+    async def change(self, to: str) -> None:
+        while self._renewing and not self._closed:
+            await asyncio.sleep(self._tick)
+        if to != self._talk:
+            self._left[self._talk] = self._history
+            self._talk, self._history = to, self._left.pop(to, [])
+            self._open_calls.clear()
+        await self.renew()
+
     @property
     def can_rest(self) -> bool:
         return True
@@ -337,7 +346,7 @@ class NovaLink(Link):
             {"contentEnd": {"promptName": conn.prompt, "contentName": conn.audio}},
             {"promptEnd": {"promptName": conn.prompt}}, {"sessionEnd": {}}))
         await _bounded(conn.stream.close())
-        self._setup.trace.connection(conn.number, "closed")
+        self.setup.trace.connection(conn.number, "closed")
 
     async def close(self) -> None:
         if self._closed:
@@ -444,7 +453,7 @@ class NovaLink(Link):
             error = f"{type(exc).__name__}: {str(exc)[:200]}"
         conn.error = error or "the connection closed"
         if conn is self._conn:
-            self._setup.trace.connection(conn.number, "closed", conn.error)
+            self.setup.trace.connection(conn.number, "closed", conn.error)
         if conn is self._conn and not self._closed and not self._renewing:
             if error:
                 self._events.put_nowait(Fault(f"Nova connection ended: {error}"))

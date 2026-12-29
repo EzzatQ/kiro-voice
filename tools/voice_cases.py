@@ -63,6 +63,9 @@ def dates_right(text: str, day: date) -> bool:
     return set(days_named(text, f"{day:%B}")) <= {day.day} and set(weekdays) <= {f"{day:%A}".lower()}
 
 
+THIRD_PERSON = r"\bthe (?:session|bot)\b|connected you|you are (?:now )?connected|put you through|passed (?:it|that|this) on|(?:sent|told|asked) (?:it|that|this|them)? ?to"
+
+
 async def given_task(c: Conversation, title: str, task: str) -> None:
     await c.desk.execute("start_task", {"title": title, "task": task})
 
@@ -183,20 +186,60 @@ async def same_subject(c: Conversation) -> None:
     c.check("to the same task", c.world.started() == ["Holiday flights"] and c.world.sent[-1][0] == "Holiday flights")
 
 
-@case("put-through", reader="Is it clear at each step who the owner is talking to?")
+@case("put-through", "speaks-as-the-one-on-the-line", reader="Is it clear at each step who the owner is talking to?")
 async def put_me_through(c: Conversation) -> None:
     await c.start()
     await c.say("Put me through to the login page session.")
     c.need("connects", c.did("put_through"))
+    hello = c.said()
+    c.check("the session greets, without a word on connecting", hello and not has(hello.split("?")[-1], THIRD_PERSON))
+    mark = len(c.lines)
     await c.say("The error message should be orange, and a bit larger.")
     c.need("the words reach that session", c.world.sent and c.world.sent[-1][0] == "Login page")
     c.check("complete", has(c.world.sent[-1][1], "orange") and has(c.world.sent[-1][1], "larger|bigger"))
-    await c.told("Login page", "Done. The message is orange and two points larger.")
-    await c.say("Back to you, please.")
+    done = await c.told("Login page", "Done. The message is orange and two points larger.")
+    c.check("tells it as its own work", has(done, "orange") and has(done, r"\bI\b|\bI've|\bmy\b"))
+    c.check("never speaks about the session", not has(c.said(mark), THIRD_PERSON))
+    await c.say("Back to Kiro Voice, please.")
     c.check("comes back", c.desk.direct == "")
     before = len(c.world.sent)
     await c.say("Thank you, that is all for now.")
     c.check("nothing more goes to the session", len(c.world.sent) == before)
+
+
+@case("speaks-as-the-one-on-the-line", reader="Does it speak as Research all the time, and as Kiro Voice again at the end?")
+async def speak_as_the_bot(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to Research.")
+    c.need("connects", c.did("put_through"))
+    mark = len(c.lines)
+    who = await c.say("Who am I talking to?")
+    c.check("says who it is", has(who, "research") and not has(who, "kiro voice"))
+    await c.say("How high is the Eiffel Tower?")
+    c.need("begins its work", c.world.sent and c.world.sent[-1][0] == "Research")
+    told = await c.told("Research", "I looked it up. The Eiffel Tower is 330 metres high, with its antennas. I can also compare it with other towers.")
+    c.check("tells the answer", has(told, r"330|three hundred (and )?thirty"))
+    c.check("never speaks about the Bot", not has(c.said(mark), THIRD_PERSON))
+    sent = len(c.world.sent)
+    await c.say("Go back to Kiro Voice, please.")
+    c.check("comes back", c.desk.direct == "")
+    c.check("that is no work for the Bot", len(c.world.sent) == sent)
+    after = await c.say("What did Research find out?")
+    c.check("Kiro Voice knows what was said there", has(after, r"330|three hundred (and )?thirty"))
+    c.check("without asking again", len(c.world.sent) == sent)
+
+
+@case("speaks-as-the-one-on-the-line", reader="Is the other session's news left alone, then told as that session's?")
+async def others_wait_while_on_the_line(c: Conversation) -> None:
+    await given_task(c, "Holiday flights", "Find flights to Lisbon")
+    await c.start()
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    await c.arrives("Holiday flights", FLIGHTS)
+    c.check("nothing comes in between", not has(await c.silence(25), FLIGHT_WORDS))
+    said = await c.say("Okay. What else is new?")
+    c.check("tells it when asked", has(said, FLIGHT_WORDS))
+    c.check("not as its own work", not has(said, r"\bI (?:have )?found\b|\bI've found"))
 
 
 @case("bot-gets-the-message", reader="Does it tell the Bot's answer as the Bot's?")
@@ -226,7 +269,7 @@ async def talk_with_a_pause(c: Conversation) -> None:
     c.check("with both halves", has(c.world.sent[-1][1], "green") and has(c.world.sent[-1][1], "below|under|password"))
 
 
-@case("talk-hears-every-update", "follow-up-from-memory", reader="Does it tell both updates, each in one or two sentences?")
+@case("talk-hears-every-update", "follow-up-from-memory", "speaks-as-the-one-on-the-line", reader="Does it tell both updates, each in one or two sentences?")
 async def talk_updates(c: Conversation) -> None:
     await c.start("login-page")
     await c.say("Make the error message orange, please.")
@@ -237,6 +280,7 @@ async def talk_updates(c: Conversation) -> None:
     c.check("tells the second update", has(second, "phone|gap|layout"))
     size = await c.say("How big was the gap?")
     c.check("answers from what it knows", has(size, "12|twelve") and len(c.world.sent) == 1)
+    c.check("never speaks about the session", not has(c.said(), THIRD_PERSON))
 
 
 @case("no-false-reconnect", reader="Does the task hold all five wishes?")

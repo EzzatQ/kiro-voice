@@ -24,13 +24,15 @@ class ScriptedLink(links.Link):
     """Answers once the owner is silent. `brain` gets their words or the app's note, and acts through `speak_up` and `use`."""
     can_rest = True
 
-    def __init__(self, brain, said):
+    def __init__(self, brain, said, setup=None):
+        self.setup = setup
         self.brain, self.said, self.events, self.results = brain, said, asyncio.Queue(), {}
         self.silent, self.calls, self.jobs = 99, 0, set()
 
     async def open(self): ...
     async def renew(self): ...
     async def rest(self): ...
+    async def change(self, to): ...
 
     async def close(self):
         for job in self.jobs:
@@ -60,7 +62,8 @@ class ScriptedLink(links.Link):
         self.calls += 1
         self.results[str(self.calls)] = asyncio.get_running_loop().create_future()
         self.events.put_nowait(links.Call(str(self.calls), tool, args))
-        return await self.results[str(self.calls)]
+        if tool != "put_through":       # whoever calls that has left, and gets no answer
+            return await self.results[str(self.calls)]
 
     def speak_up(self, text):
         for event in (links.Sound(bytes(max(110_000, 16_000 * len(text.split())))), links.Words("assistant", text + " "), links.TurnDone()):
@@ -153,7 +156,7 @@ class Played(unittest.IsolatedAsyncioTestCase):
             return LOUD * 5
         with mock.patch.object(call_reminders, "_now", clock):
             return await voice_evals.run_case(next(c for c in CASES if c.name == name), 1, "gemini", self.owner, speech, clock,
-                                              make_link=lambda _name, _setup: ScriptedLink(brain, said))
+                                              make_link=lambda _name, setup: ScriptedLink(brain, said, setup))
 
     def failed(self, run):
         return run.problem, [what for what, ok in run.checks if not ok]
@@ -248,7 +251,9 @@ def tells_more(tool, **args):
     left = []
 
     async def brain(link, text):
-        if "SESSION EVENT" in text:
+        if "on the line with you" in text:
+            link.speak_up("Hi, what can I do?")
+        elif "SESSION EVENT" in text:
             left[:] = more
             link.speak_up("Signing in takes one second again. The password check ran three times.")
         elif "browser tests" in text:
@@ -256,12 +261,36 @@ def tells_more(tool, **args):
         elif "more" in text:
             link.speak_up(left.pop(0))
         elif "Put me through" in text:
-            await link.use("put_through", name="login page")
-            link.speak_up("You are connected.")
+            await link.use("put_through", target="login page")
         elif "sign" in text or "captcha" in text:
             await link.use(tool, **{**args, "message" if tool == "relay_user_request" else "text": text})
             link.speak_up("I have sent it.")
     return brain
+
+
+PERSONA = (("with you, Login page", "Hi, what should I change?"), ("with you, Research", "Hello! What do you want to know?"), ("to Kiro Voice", "I'm back."),
+           ("orange and two", "I made the message orange and two points larger."), ("330 metres high", "I looked it up: it is 330 metres high."),
+           ("who am i talking", "I'm Research."), ("find out?", "It is 330 metres high."), ("thank you", "You're welcome."))
+
+
+async def in_the_first_person(link, text, say="I'm on it."):
+    event = "SESSION EVENT" in text
+    if not event and "put me through" in text.lower():
+        await link.use("put_through", target=text.split("through to ")[1].strip(" ."))
+    elif not event and "back" in text.lower():
+        await link.use("put_through", target="back")
+    elif not event and "else is new" in text:
+        await link.use("next_update")
+        link.speak_up("There is news from the holiday flights: the cheapest one to Lisbon costs 89 euros.")
+    elif (answer := next((answer for words, answer in PERSONA if words.lower() in text.lower()), None)):
+        link.speak_up(answer)
+    elif not event:
+        await link.use("send_to_task", text=text)
+        link.speak_up(say)
+
+
+async def in_between(link, text):
+    await in_the_first_person(link, text, "I have passed it on to the session.")
 
 
 async def repeats(link, _text):
@@ -309,6 +338,12 @@ class MoreTests(Played):
 
     async def test_put_through(self):
         self.assertEqual(self.failed(await self.play("more-while-put-through", tells_more("send_to_task", task_id="Login page"))), ("", []))
+
+    async def test_as_the_one_on_the_line(self):
+        for name in ("put-me-through", "speak-as-the-bot", "others-wait-while-on-the-line"):
+            with self.subTest(name):
+                self.assertEqual(self.failed(await self.play(name, in_the_first_person)), ("", []))
+        self.assertIn("never speaks about the session", self.failed(await self.play("put-me-through", in_between))[1])
 
     async def test_one_point(self):
         self.assertEqual(self.failed(await self.play("more-about-one-point", tells_more("send_to_task"))), ("", []))

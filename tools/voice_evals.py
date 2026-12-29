@@ -226,6 +226,7 @@ class Conversation:
         self._call: Call | None = None
         self._jobs: list[asyncio.Task[None]] = []
         self._mic: deque[bytes] = deque()
+        self._open_calls: dict[str, tuple[str, dict[str, Any]]] = {}     # asked by the voice and not answered to it
         self._playing, self._plays_until, self._active_at = False, 0.0, 0.0
         self._error = self._closed = ""
 
@@ -249,6 +250,11 @@ class Conversation:
         elif kind == "topic":
             self.topic = m["topic"]["title"]
             self.phases.append(m["phase"])
+        elif kind == "tool" and m["status"] == "done" and m["id"] in self._open_calls:      # the voice that asked is off the line
+            name, args = self._open_calls.pop(m["id"])
+            self.calls.append((name, args, {} if m["ok"] else {"error": "it failed"}))
+            self._write("tool", f"{name}({json.dumps(args, ensure_ascii=False)}) -> {'done' if m['ok'] else 'failed'}")
+            self._write("note", f"On the line now: {self.desk.line_name() or 'Kiro Voice'}.")
         elif kind == "held":
             self.sounds.append(m["kind"])
             self._write("note", f"A sound: an update waits ({m['kind']}).")
@@ -272,16 +278,16 @@ class Conversation:
     def _tapped(self, name: str, setup: links.Setup) -> links.Link:
         """The real link, with its tool calls and the app's notes written down."""
         link = self._make(name, setup)
-        stream, answer, note, open_calls = link.stream, link.answer, link.note, {}
+        stream, answer, note, open_calls = link.stream, link.answer, link.note, self._open_calls
 
         async def tapped_stream():
             async for event in stream():
                 if isinstance(event, links.Call):
-                    open_calls[event.id] = event.args
+                    open_calls[event.id] = (event.name, event.args)
                 yield event
 
         async def tapped_answer(call_id: str, name: str, result: Any, **more: Any) -> None:
-            args = open_calls.pop(call_id, {})
+            _name, args = open_calls.pop(call_id, (name, {}))
             self.calls.append((name, args, result))
             self._write("tool", f"{name}({json.dumps(args, ensure_ascii=False)}) -> {json.dumps(result, ensure_ascii=False)[:600]}")
             await answer(call_id, name, result, **more)

@@ -56,9 +56,13 @@ class TalkRules(unittest.TestCase):
 
     def test_follow_ups_are_answered_from_what_is_known(self):
         first, then, last = (self.text.index(part) for part in (
-            "First check whether what the session said in this conversation already answers the question", "call read_latest and answer from that",
-            "Only if that does not answer it, or the owner tells you to ask or check again, pass the question on"))
+            "First check whether what you wrote or said in this conversation already answers the question", "call read_latest and answer from that",
+            "Only if that does not answer it, or the owner tells you to check again, send the question with relay_user_request"))
         self.assertTrue(first < then < last)
+
+    def test_it_speaks_as_the_session(self):
+        for part in ("Speak as that session, always in the first person", "Never call yourself \"the session\""):
+            self.assertIn(part, self.text)
 
     def test_the_pieces_of_a_request_are_joined(self):
         for part in ("Send the whole request", "join the pieces", "If the request is cut off or unclear, send nothing and ask one short question"):

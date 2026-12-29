@@ -42,6 +42,26 @@ The voice can write into a session the owner started, found by a part of its nam
 - Real voice: `more-while-put-through`
 - Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times: it once worked twice and then failed three times, and the cause was not found.
 
+### speaks-as-the-one-on-the-line
+Put through to a session or a Bot, the voice is that session or Bot: it speaks in the first person, knows its latest message and has only the tools that belong there. Other news waits until the owner asks. Back in Kiro Voice, the voice knows what was said there. The same holds for Talk on a session. Each has a conversation of its own with the voice service, which goes on when the owner comes again in the same call.
+
+- `test_line.Persona.test_the_voice_is_the_one_on_the_line`
+- `test_line.Persona.test_its_news_is_its_own_and_other_news_is_not`
+- `test_line.Persona.test_going_back_is_no_work_for_it`
+- `test_line.Persona.test_its_tools_need_no_name`
+- `test_line.Calls.test_a_conversation_of_its_own_and_back`
+- `test_voice_rules.TalkRules.test_it_speaks_as_the_session`
+- Real voice: `talk-updates`
+- `test_line.Calls.test_other_news_waits_while_somebody_is_on_the_line`
+- `test_line.Calls.test_a_result_for_the_voice_before_is_not_lost`
+- `test_line.Calls.test_after_a_drop_the_same_one_is_on_the_line`
+- `test_nova.NovaTests.test_each_conversation_keeps_its_own_history`
+- `test_gemini.Gemini.test_a_conversation_is_found_again_by_its_handle`
+- `test_grok.Grok.test_a_conversation_is_found_again_by_its_id`
+- Real voice: `speak-as-the-bot`
+- Real voice: `others-wait-while-on-the-line`
+- Real voice: `put-me-through`
+
 ### kiro-voice-folder
 A session that a call starts is filed in one "Kiro Voice" folder. A folder that fails never stops the task.
 

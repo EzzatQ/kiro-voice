@@ -101,6 +101,11 @@ class FakeLink(links.Link):
         if self.renewing is not None:
             await self.renewing.wait()
 
+    async def change(self, to: str) -> None:
+        await self._do("change", to)
+        if self.renewing is not None:
+            await self.renewing.wait()
+
     async def rest(self) -> None:
         await self._do("rest")
 
@@ -190,6 +195,7 @@ class FakeDesk:
         self.executed: list[tuple] = []
         self.attachments: list[tuple] = []
         self.connected: list[str] = []
+        self.direct = ""
         self.problem = ""
         self.result: object = {"ok": True}
         self.gate: asyncio.Event | None = None
@@ -266,10 +272,21 @@ class FakeDesk:
 
     async def connect(self, key: str) -> str:
         self.connected.append(key)
+        if not self.problem:
+            self.direct = key
         return self.problem
 
-    def connected_note(self) -> str:
-        return "[SESSION EVENT] connected"
+    def line_key(self) -> str:
+        return self.direct
+
+    def line_name(self) -> str:
+        return self.direct.upper()
+
+    async def line_opens(self, talk) -> None:
+        self.talk_before = talk
+
+    def connected_note(self, words="", left="", talk=None) -> str:
+        return f"[SESSION EVENT] connected: {self.direct or 'back'}"
 
     def news_text(self, key: str, *, moves: bool, others: int) -> tuple[str, list[str]]:
         found = self.untold(key)

@@ -35,6 +35,10 @@ class GrokLink(ContinuingLink):
     def _resumes(self) -> bool:
         return bool(self._conversation)
 
+    def _swap(self, found_by: str) -> str:
+        was, self._conversation = self._conversation, found_by
+        return was
+
     def _url(self) -> str:
         url = URL + quote(MODEL, safe="")
         return f"{url}&conversation_id={quote(self._conversation, safe='')}" if self._conversation else url

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import math
 import re
@@ -104,6 +105,9 @@ class Call:
         self._trace = links.Trace()
         self._logged: dict[str, int] = {}       # updates that are in the debug log, with their events
         self._on_line: tuple[str, str] | None = None        # who the owner is connected to: key and name
+        self._as, self._as_name, self._as_since = "", "", 0  # whom the voice speaks as, "" for itself, and the line of the conversation since
+        self._changing = asyncio.Lock()
+        self._opened = 0                # conversations with the vendor: a tool answers only the one that called it
         self._clock, self._sleep, self._tick_every = clock, sleep, tick
 
         self.focus = ""
@@ -152,7 +156,7 @@ class Call:
     def _new_queue(self) -> NewsQueue:
         return NewsQueue(self._floor, give=self._give, blocked=lambda: self._between, spawn=self._spawn,
                          clock=self._clock, sleep=self._sleep, busy=lambda: bool(self._tool_jobs) or self._owes_answer(), asked=self._voice_asked,
-                         cue=self._held_back, changed=self._show_topic)
+                         cue=self._held_back, changed=self._show_topic, on_line=lambda: bool(self._desk and self._desk.direct))
 
     def _voice_asked(self) -> bool:
         """Did the last thing said come from the voice, and is it the owner's turn now?"""
@@ -396,6 +400,8 @@ class Call:
                 if stood.key and self._news.topic is None:
                     self._news.move(stood.key, stood.title)
                     self._news.staying = stood.staying
+                if stood.line and not await self._desk.connect(stood.line):
+                    await self._change_line("", greet=False)
                 if stood.cut:
                     self._news.put(Item(lambda: prompts.picking_up(stood.unsaid), wanted=lambda: not self._desk.last_words))
             await self._send_tasks()
@@ -415,7 +421,7 @@ class Call:
                 next((row.get("name") or "" for row in view.get("bots") or () if row.get("thread") == key), "")
         return {"type": "orchestrator" if desk is not None and not key else "direct", "target": target,
                 "key": key, "name": name, "provider": self._provider, "model": model_key(self._provider),
-                "language": self._config["language"], "again": again}
+                "language": self._config["language"], "again": again, **({"as": True} if key else {})}
 
     async def _check_account(self) -> None:
         """Nova is billed to an AWS account: go on only with the one the owner said yes to."""
@@ -688,7 +694,7 @@ class Call:
             raise
 
     async def _run_tool(self, call: links.Call, known: dict[str, Any]) -> None:
-        target, result, began = "", None, self._clock()
+        target, result, began, conversation = "", None, self._clock(), self._opened
         await self._send({**known, "status": "start"})
         try:
             result = await self._result_of(call)
@@ -712,8 +718,16 @@ class Call:
         log.info("call: tool %s: %s", name, "ok" if not error else
                  error if isinstance(error, str) and _CODE.fullmatch(error) else "error")
         link = self._link
+        if self._desk is not None and not error and self._desk.line_key() != self._as:
+            await self._change_line(self._desk.last_words)
         await self._ready.wait()
         if link is None or not self._live:
+            return
+        if conversation != self._opened:        # the voice that asked has handed over
+            if call.name != "put_through":
+                await self._note(f"{EVENT} Before the owner was handed over, {call.name} was called. Its result:\n{prompts.fence(json.dumps(result, ensure_ascii=False), 2000)}\n"
+                                 "Say in one short sentence what of it the owner does not know yet.")
+            await self._send({**known, "status": "done", "ok": not error, "target": target})
             return
         if call.name in _SHOWS and self._desk is not None:
             until = self._clock() + CARD_WAIT       # "it is on your screen" is often on its way, and its words come after the call
@@ -807,15 +821,15 @@ class Call:
             return
         if news.kind == "done":
             latest, more = self._own_tools.reading.give(self.focus, news.text)
-            text = (f"{EVENT} The session's agent finished. Tell the owner in one or two short sentences what it did, "
-                    f"in your own words. Its latest message:\n{latest}"
+            text = (f"{EVENT} You have finished a step. Tell the owner in one or two short sentences what you did, "
+                    f"in the first person and in your own words. Your latest message:\n{latest}"
                     + (f"\n{more} The tool for that is read_latest." if more else ""))
         elif news.kind == "approval":
-            text = (f"{EVENT} The session waits for an approval. Tell the owner in one short sentence that they must "
+            text = (f"{EVENT} You need an approval. Tell the owner in one short sentence, in the first person, that they must "
                     "approve or deny it in the session window. You cannot do that for them.")
         else:
             self._last_error = _one_line(news.text, 200)
-            text = (f"{EVENT} Something went wrong in the session. Tell the owner in one short sentence. "
+            text = (f"{EVENT} Something went wrong with your work. Tell the owner in one short sentence, in the first person. "
                     f"Detail:\n{prompts.fence(news.text, 300)}")
         because = self._trace.add("update", source="session", key=self.focus, status=news.kind, text=news.text)
         self._news.put(Item(lambda: text, announce={"kind": news.kind}, because=lambda: because))
@@ -827,7 +841,7 @@ class Call:
             await self._refresh()
 
     async def _request_failed(self, reason: str) -> None:
-        await self._note(f"{EVENT} The owner's request could not be passed on. Say so in one short sentence, and do "
+        await self._note(f"{EVENT} The owner's request did not reach your work. Say so in one short sentence, and do "
                          f"not try again unless the owner asks. Reason:\n{prompts.fence(reason, 200)}")
 
     # The desk
@@ -931,7 +945,7 @@ class Call:
         view = dict(self._desk.view())
         line = (str(view.get("directKey") or ""), str(view.get("direct") or ""))
         if line != (self._on_line or ("", "")):
-            self._trace.add("line", key=line[0], name=line[1])
+            self._trace.add("line", key=line[0], name=line[1], **({"as": True} if line[0] else {}))
         self._on_line = line
         past = view.get("past")
         at = past.get("at") if isinstance(past, dict) else None
@@ -1000,7 +1014,29 @@ class Call:
         else:
             self._news.leave()
         await self._show_topic()
-        await self._note(self._desk.connected_note())
+        await self._change_line("")
+
+    async def _change_line(self, words: str, *, greet: bool = True) -> None:
+        """The voice becomes the one the owner is put through to, or itself again, in a conversation of its own."""
+        async with self._changing:
+            await self._ready.wait()
+            desk, link, key = self._desk, self._link, self._desk.line_key()
+            if key == self._as or link is None or not self._live:
+                return
+            spoken = self._spoken()
+            left, talk = self._as_name, spoken[self._as_since:] if self._as else []
+            await desk.line_opens(spoken)
+            self._as, self._as_name, self._as_since = key, desk.line_name(), len(spoken)
+            self._opened += 1
+            self._turn = Turn()
+            self._news.cut()            # what the voice before was telling is told once more
+            if self._reminders is not None:
+                self._reminders.cut()
+            link.setup.tools = desk.tools
+            self._background_tools = {tool["name"] for tool in desk.tools if tool.get("async")}
+            self._start_renewal("the owner is put through" if key else "the owner is back", to=key)
+            if greet:
+                await self._note(desk.connected_note(words, left, talk))
 
     # Trouble
 
@@ -1024,7 +1060,7 @@ class Call:
             await self._guarded(self._link.rest())
             return
 
-    def _start_renewal(self, reason: str) -> None:
+    def _start_renewal(self, reason: str, to: str | None = None) -> None:
         if self._between or not self._live or self._link is None:
             return
         self._renewing = True
@@ -1032,11 +1068,12 @@ class Call:
         self._traffic.recovering()
         log.info("call: new connection, because %s", reason)
         with self._trace.because(self._trace.add("renew", reason=reason)):
-            self._spawn(self._renew(self._link))    # not here: the link's own reader may be waiting for us
+            self._spawn(self._renew(self._link, to))    # not here: the link's own reader may be waiting for us
 
-    async def _renew(self, link: links.Link) -> None:
-        await self._send({"t": "state", "state": "reconnecting", "provider": self._provider})
-        if not await self._to_link(link.renew()) or not self._live:
+    async def _renew(self, link: links.Link, to: str | None) -> None:
+        if to is None:
+            await self._send({"t": "state", "state": "reconnecting", "provider": self._provider})
+        if not await self._to_link(link.renew() if to is None else link.change(to)) or not self._live:
             return
         self._usage.go_on()
         while self._held_sound:     # more can come in while this is sent, and it must stay in order
@@ -1098,7 +1135,7 @@ class Call:
         line = self._lines.latest
         speaking = self._floor.answering or self._floor.audible
         return Stood(self._news.topic or "", self._news.title, self._news.staying, unsaid=self._turn.unsaid(self._clock()) if speaking else "",
-                     cut=speaking or (line is not None and line.who == "owner"))
+                     cut=speaking or (line is not None and line.who == "owner"), line=self._as)
 
     def _spoken(self) -> list[tuple[str, str]]:
         """The conversation, with what the owner has just heard of an answer that has no caption yet."""
