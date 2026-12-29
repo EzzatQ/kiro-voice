@@ -217,6 +217,29 @@ class Crew:
         return detail | {"needs_input": bool(raw.get("needs_input")),
                          "still_working": any(k and k != "automation" for k in kinds)}
 
+    async def read_queue(self, key: str) -> list[dict]:
+        """What the owner's messages in the queue say. Only for a session this app started; reports of helpers are left out."""
+        raw = _dict(await self._call("GET", f"/api/chat/slots/{_segment(slot_key(key))}", params={"limit": "1"}))
+        rows = [(m, _dict(m.get("meta"))) for m in _dicts(raw.get("queue"))]
+        return [{"id": m["id"], "text": _str(m.get("content"))} for m, meta in rows
+                if _id(m.get("id")) is not None and _str(m.get("content")).strip() and not meta.get("kind") and not meta.get("written")]
+
+    async def cancel_queued(self, key: str, message_id: str | int) -> bool:
+        """False: the message is not in the queue any more."""
+        return await self._in_queue("DELETE", key, message_id)
+
+    async def edit_queued(self, key: str, message_id: str | int, text: str) -> bool:
+        return await self._in_queue("PATCH", key, message_id, {"content": text})
+
+    async def _in_queue(self, method: str, key: str, message_id: str | int, body: dict | None = None) -> bool:
+        try:
+            await self._call(method, f"/api/chat/slots/{_segment(slot_key(key))}/queue/{_segment(message_id)}", json=body)
+        except CrewError as exc:
+            if exc.status in (404, 409):
+                return False
+            raise
+        return True
+
     async def stop_session(self, key: str) -> None:
         path = f"/api/chat/slots/{_segment(slot_key(key))}"
         # Stopping ends only the running turn: a message left in the queue would start the next one.

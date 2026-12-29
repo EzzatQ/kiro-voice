@@ -129,6 +129,7 @@ class World:
         self.rows: dict[str, dict[str, Any]] = {}
         self.sent: list[tuple[str, str]] = []       # session title, text
         self.stopped: list[str] = []
+        self.queues: dict[str, list[dict[str, Any]]] = {}       # Kiro Crew's own, for the sessions the voice started
         self.refusing = False
         self.add("Login page", "Should the error message be red or orange?", needs_input=True, minutes=4)
         self.add("Weekly report", "Collecting the numbers for the weekly report.", running=True, minutes=1)
@@ -149,10 +150,11 @@ class World:
 
     def answers(self, title: str, text: str, **more: Any) -> None:
         row = self._row(title)
+        self.queues.pop(row["key"], None)       # this answers everything that waited
         plain = " ".join(re.sub(r"(?m)^\s*(?:\d+[.)]|[-*])\s+|[*`#]", "", text).split())         # as the session list shows it
         preview = plain if len(plain) <= 80 else plain[:79] + "…"
         full = text if same_reply(preview, text) else ""
-        row.update({"running": False, "needs_input": False, "pending_approval": False, "last_assistant": full or preview, "latest_reply": full, "last_message": preview,
+        row.update({"running": False, "queue_len": 0, "needs_input": False, "pending_approval": False, "last_assistant": full or preview, "latest_reply": full, "last_message": preview,
                     "last_role": "assistant", "total": row["total"] + 1, "last_ts": self._clock.wall(), **more})
 
     def started(self) -> list[str]:
@@ -168,6 +170,11 @@ class World:
             raise CrewError("POST /api/chat -> HTTP 500", 500)
         row = self.rows[key]
         self.sent.append((row["title"], text))
+        if row["running"] and key.startswith("kiro-voice-"):
+            queue = self.queues.setdefault(key, [])
+            queue.append({"id": f"q{len(self.sent)}", "text": text})
+            row["queue_len"] = len(queue)
+            return {"queued": True}
         row.update(running=True, needs_input=False, last_role="user", last_message=text[:80], total=row["total"] + 1, last_ts=self._clock.wall())
         return {"queued": False}
 
@@ -182,7 +189,23 @@ class World:
     async def list_slots(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.rows.values()]
 
+    async def read_queue(self, key: str) -> list[dict[str, Any]]:
+        return [dict(m) for m in self.queues.get(key, [])]
+
+    async def cancel_queued(self, key: str, message_id: str) -> bool:
+        left = [m for m in self.queues.get(key, []) if m["id"] != message_id]
+        found = len(left) < len(self.queues.get(key, []))
+        self.queues[key], self.rows[key]["queue_len"] = left, len(left)
+        return found
+
+    async def edit_queued(self, key: str, message_id: str, text: str) -> bool:
+        found = [m for m in self.queues.get(key, []) if m["id"] == message_id]
+        for m in found:
+            m["text"] = text
+        return bool(found)
+
     async def stop_session(self, key: str) -> None:
+        self.queues.pop(key, None)
         self.stopped.append(self.rows[key]["title"])
         self.rows[key]["running"] = False
 

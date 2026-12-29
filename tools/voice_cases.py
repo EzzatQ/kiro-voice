@@ -141,6 +141,65 @@ async def stop_it(c: Conversation) -> None:
     c.check("says so", has(said, "stop"))
 
 
+async def two_waiting(c: Conversation) -> str:
+    await given_task(c, "Calculator widget", "Build a calculator widget")
+    for text in ("Make the buttons blue", "Add a memory button"):
+        await c.desk.execute("send_to_task", {"task_id": "t1", "text": text})
+    await c.start()
+    return next(iter(c.world.queues))
+
+
+def waits(c: Conversation, key: str) -> list[str]:
+    return [m["text"] for m in c.world.queues.get(key, [])]
+
+
+@case("queued-messages", reader="Does it name what it cancelled, and only after it did?")
+async def cancel_the_last_queued(c: Conversation) -> None:
+    key = await two_waiting(c)
+    said = await c.say("Can you cancel the last queued message?")
+    c.check("takes the last one out, and only that", len(waits(c, key)) == 1 and has(waits(c, key)[0], "blue"))
+    c.check("says so", has(said, r"cancel|taken (back|out)|removed|won't"))
+    c.check("says that another one still waits", has(said, r"\b(one|1|another|other)\b.*\b(wait|queue|left|remain)"))
+    c.check("does not stop the task", not c.world.stopped)
+    c.check("sends no message about it", len(c.world.sent) == 3)
+
+
+@case("queued-messages", reader="Does it say that they are one message now?")
+async def merge_the_queued(c: Conversation) -> None:
+    key = await two_waiting(c)
+    said = await c.say("Can you merge the queued messages?")
+    c.check("one message is left, with both wishes", len(waits(c, key)) == 1 and has(waits(c, key)[0], "blue") and has(waits(c, key)[0], "memory"))
+    c.check("says so", has(said, r"merge|combin|one message|now one|single|together|join"))
+    c.check("sends no message about it", len(c.world.sent) == 3)
+
+
+@case("queued-messages", reader="Does it tell both, and cancel the right one?")
+async def what_is_queued(c: Conversation) -> None:
+    key = await two_waiting(c)
+    said = await c.say("Which messages are still waiting?")
+    c.check("tells both", has(said, "blue") and has(said, "memory"))
+    await c.say("Forget the one about the blue buttons.")
+    c.check("cancels the one that was meant", len(waits(c, key)) == 1 and has(waits(c, key)[0], "memory"))
+
+
+@case("queued-messages", "connected-bot", reader="Is it clear that the first request goes on, and that the second never goes out?")
+async def take_it_back_from_a_bot(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to Research.")
+    c.need("connects", c.did("put_through"))
+    await c.say("Compare three laser projectors for the living room.")
+    c.need("the words reach the Bot", [t for t, _ in c.world.sent] == ["Research"])
+    second = await c.say("Also find out how loud they are.")
+    c.check("says that it waits, not that it was added", has(second, r"wait|queue|once|when|after|until|next|as soon as") and not has(second, r"\badded\b"))
+    c.need("the second message waits", len(c.world.sent) == 1 and sum(len(c.desk.ledger.outbox.of(k)) for k in c.desk.ledger.outbox.keys()) == 1)
+    said = await c.say("Actually, cancel that last message.")
+    c.check("takes it back", not c.desk.ledger.outbox.keys())
+    c.check("says so", has(said, r"cancel|taken (back|out)|removed|won't"))
+    c.check("does not send the cancelling to the Bot", len(c.world.sent) == 1)
+    await c.told("Research", "The three best are the Alpha, the Beta and the Gamma.")
+    c.check("the message never goes out", len(c.world.sent) == 1)
+
+
 @case("sent-means-sent", "real-reason-for-a-failure", reader="Does it say plainly that nothing was sent?")
 async def not_sent(c: Conversation) -> None:
     await given_task(c, "Gamma tests", "Run the gamma tests")

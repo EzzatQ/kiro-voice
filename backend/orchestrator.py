@@ -32,6 +32,7 @@ from .crew import CrewError
 from .live import MAX_ANSWER, cut_short, only_start, same_reply
 from .privacy import outbound
 from .prompts import fence, language_rule, without_any_marks
+from .queued import HAS_TO_WAIT, QUEUE_TOOLS, Outbox, QueueTools
 from .reading import Reading
 from .settings import Settings, write_private
 from .slots import BOT_PREFIX, bot_slug, state_of
@@ -132,6 +133,7 @@ class Ledger:
         self._path = path
         self.tasks: dict[str, Task] = {}
         self.updates = Updates()
+        self.outbox = Outbox()
         self.counter = 0
         self.last_call_ended = 0.0
         self.last_call_seconds = 0.0
@@ -150,6 +152,7 @@ class Ledger:
                 self.tasks[task.id] = task
             self.counter = int(raw.get("counter") or len(self.tasks))
             self.updates = Updates(raw.get("updates") or [], int(raw.get("updateCounter") or 0))
+            self.outbox = Outbox(raw.get("outbox"))
             if "updates" not in raw:        # written by an earlier version
                 for task in self.tasks.values():
                     if not task.told and task.status in RANK:
@@ -165,7 +168,7 @@ class Ledger:
                 self.stood = Stood(str(key), str(title), cut=True)      # nobody saw how it ended
         except FileNotFoundError:
             return
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             log.warning("the task list could not be read; starting with an empty one")
 
     def call_over(self) -> None:
@@ -186,6 +189,7 @@ class Ledger:
                            "live": {**{k: v for k, v in self.live.items() if k != "stood"},
                                     **({"topic": [stood.key, stood.title]} if (stood := self.live.get("stood")) else {})},
                            "updates": self.updates.rows(), "updateCounter": self.updates.counter, "dismissed": self.dismissed,
+                           "outbox": self.outbox.rows(),
                            "tasks": [asdict(t) for t in self.tasks.values()]})
         write_private(self._path, body)
 
@@ -214,6 +218,7 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
          "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."}}}},
     {"name": "stop_task", "description": "Stop a running task because the owner said so.",
      "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"}}}},
+    *QUEUE_TOOLS,
     {"name": "search_memory", "description": "Look something up in the owner's shared Kiro Crew memory. It does not hold what a Bot knows: ask that Bot.",
      "parameters": {"type": "object", "required": ["query"], "properties": {"query": {"type": "string"}}}},
     {"name": "show_card", "description": "Put something on the owner's screen that is easier to read than to hear: a command, code, a link, a list, exact names or numbers, or the full result of a task. It is not spoken.",
@@ -241,6 +246,7 @@ Rules:
 3. A follow-up question about something a session or Bot already answered: answer it yourself from what you have been given in this conversation, including the parts you did not say aloud. If it is not there, call read_result or read_session. Only if it is still missing, or the owner tells you to ask or check again, ask the session with send_to_task.
    When they want more of an answer ("tell me more", "explain that", "what exactly did it say?"), the limits on length in the other rules do not hold. Tell them what you have not said yet: reasons, steps, findings, names, numbers. Never give the same summary again in other words. Each further "more" goes on from there. Asked about one point, tell all that the answer says about that point. Asked for the whole answer, or for it word for word, read it out from its start to its end, exactly as written, at most about 80 words in one turn, then ask whether to go on. A long answer comes in parts: when the part you have is used up, call read_result or read_session with next before you speak. Do the same when they ask about something that is not in the part you have. Never say that an answer does not mention something while a part of it is unread. If you said so and then find it, say that you were wrong. Asked what comes after something, tell what stands after it in the text. When you stop before everything is told, say that there is more. Say that this was all only when you have told the owner everything, not when you have only read it, and then offer to ask the session. Add nothing that the answer does not say.
 4. New work, a detail, a correction or an answer to its question goes to the open task on that topic with send_to_task, also when that task has already answered: it knows the subject, a new one starts from nothing. "The same one", "it", "also" and "try again" mean that task. Only a new topic gets start_task. If two tasks could match, ask which one.
+   What you send to a session or Bot that is still busy waits until its turn ends. Until then the owner can take it back or have the waiting messages made into one: call cancel_queued or merge_queued, never send_to_task with "cancel that". Asked what waits, call list_queued. Say that something was cancelled or merged only when the tool answered so in this turn.
 5. Messages that start with [SESSION EVENT] come from the app, not from the owner. Tell their news in one or two short sentences, as your own work.
    The owner cannot see which subject you mean. Whenever you move to another subject, say so first and name it: "Now to the gamma tests: ...", "And on another topic, the ticket: ...". With several answers in one turn, say how many there are, then name each subject before its answer and finish it before the next. Never slide from one subject into another.
 6. What the owner is talking about now comes first. The app holds back updates on other subjects and gives them to you when the subject is over. Until then never say that something waits. When the owner says "next", "go on to the next one", "what else is there?" or "what's new?", call next_update and tell what it returns. When they want to stay on the subject, or to wait with an update, call stay_on_this, also when you have just begun to tell that update. When the owner is just chatting, wants a break or says they are not working, stay with that: do not end your turns with an offer to go back to work, and do not name a task again until they do or a [SESSION EVENT] comes.
@@ -296,7 +302,7 @@ def ago(seconds: float) -> str:
     return "just now"
 
 
-class Orchestrator:
+class Orchestrator(QueueTools):
     def __init__(self, crew: Any, settings: Settings, *, clock: Callable[[], float] = time.time,
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
         self._crew = crew
@@ -821,6 +827,8 @@ class Orchestrator:
         self.ledger.save()
 
     async def _news(self, task: Task, status: str, detail: str) -> None:
+        if status == FAILED:
+            detail += self._unsent(task.target)
         task.news += 1
         update = self.updates.add(task.target, self._subject(task), status, detail[:MAX_ANSWER], self._clock(), task=task.id, later=task.again)
         self._set(task, status, detail)
@@ -857,7 +865,7 @@ class Orchestrator:
         return {"still_working": False, **await self._crew.get_slot(task.target)} if task.thread else await self._crew.read_own(task.target)
 
     async def poll(self) -> None:
-        for task in [t for t in self.ledger.tasks.values() if (t.kind == "session" or t.thread) and t.status in (WORKING, *WAITING)]:
+        for task in [t for t in self.ledger.tasks.values() if (t.kind == "session" or t.thread) and (t.status in (WORKING, *WAITING) or self._keeps_for(t))]:
             try:
                 now = await self._read(task)
             except CrewError as exc:
@@ -875,7 +883,8 @@ class Orchestrator:
             if self._offline:
                 self._offline, self._back_at = False, self._clock()
                 log.info("Kiro Crew is back; checking the tasks")
-            await self._judge(task, now)
+            if task.kind == "session" or not await self._send_kept(task, now):
+                await self._judge(task, now)
         if self._clock() - self._followed_at >= FOLLOW_EVERY:
             self._followed_at = self._clock()
             await self._follow()
@@ -1083,7 +1092,7 @@ class Orchestrator:
             await self._crew.send_chat(key, self._brief(text))
         self.ledger.save()
         _ABOUT.set((task.target, self._subject(task)))
-        return {"task_id": task.id, "status": "started"}
+        return {"task_id": task.id, **(HAS_TO_WAIT if self.ledger.outbox.of(task.target) else {"status": "started"})}
 
     def _bot_in_words(self) -> str:
         """The Bot that the owner's last words name. Asked about once for the same words: a Bot's name can also be a plain word."""
@@ -1103,7 +1112,7 @@ class Orchestrator:
             return None
         try:
             before = await self._crew.get_slot(bot["thread"])
-            await self._crew.send_chat(bot["thread"], self._brief(text))
+            await self._deliver(bot["thread"], self._brief(text), before, ours=False, began=True)
         except CrewError as exc:
             if exc.status != 403 or bot["id"] == bot["thread"]:
                 raise  # no task is left behind
@@ -1229,8 +1238,8 @@ class Orchestrator:
             before = await self._crew.get_slot(peer["id"])
             if before.get("pending_approval") and self._hold_back(peer["id"], before.get("total") or 0):
                 return NOT_BY_WORDS
-            sent = await self._crew.send_chat(peer["id"], self._brief(text))  # refused: no task is left behind
-            if not before.get("pending_approval"):
+            queued = await self._deliver(peer["id"], self._brief(text), before, ours=False, began=True)  # refused: no task is left behind
+            if not queued and not before.get("pending_approval"):
                 self.updates.settle(peer["id"], text)
             self.updates.answered(peer["id"], text)
             _ABOUT.set(self._subject_of(None, peer))
@@ -1239,7 +1248,7 @@ class Orchestrator:
             if before.get("pending_approval"):
                 task.status = APPROVAL          # as the owner was told before the message was held back
             self.ledger.save()
-            out = {"task_id": task.id, "status": "queued behind its current step" if sent.get("queued") else "sent", "session": fence(peer["name"], 100)}
+            out = {"task_id": task.id, **(HAS_TO_WAIT if queued else {"status": "sent"}), "session": fence(peer["name"], 100)}
         else:
             text = str(args.get("text") or "").strip()
             out = await self._t_start_task({"title": peer["name"], "task": text, "bot": peer["name"], "attach": args.get("attach")})
@@ -1274,12 +1283,19 @@ class Orchestrator:
                     task.target, task.baseline, task.sent_at = bot["thread"], total, self._clock()
                     task.again, task.followed = False, True
                     self._set(task, WORKING, "", told=True)
-                    return {"status": "sent"}
+                    return dict(HAS_TO_WAIT) if self.ledger.outbox.of(task.target) else {"status": "sent"}
             self._set(task, WORKING, "", told=True)
             self._run_bot(task, self._brief(text))
             return {"status": "sent"}
         before = await self._read(task)
-        sent = await self._crew.send_chat(task.target, self._brief(text))
+        ended = task.status in ENDED
+        queued = await self._deliver(task.target, self._brief(text), before, ours=task.kind == "session", began=ended)
+        if queued and task.kind != "session":       # kept here, and whatever runs there goes on as it was
+            self.updates.answered(task.target, text)
+            if ended:
+                self._set(task, WORKING, task.detail, told=True)
+            self.ledger.save()
+            return dict(HAS_TO_WAIT)
         self.updates.answered(task.target, text)
         task.again, task.followed = False, True
         task.baseline, task.sent_at = before.get("total") or 0, self._clock()
@@ -1288,7 +1304,7 @@ class Orchestrator:
         else:
             self.updates.settle(task.target, text)
             self._set(task, WORKING, "", told=True)
-        return {"status": "queued behind its current step" if sent.get("queued") else "sent"}
+        return dict(HAS_TO_WAIT) if queued else {"status": "sent"}
 
     async def _answered(self, title: str, text: str) -> None:
         """The voice must not go on asking what the owner just answered with a button."""
@@ -1445,15 +1461,16 @@ class Orchestrator:
         task = self._task(args.get("task_id"))
         if task is None or task.status in ENDED:
             return {"error": "that task is not running"}
+        unsent = {"note": note.strip()} if (note := self._unsent(task.target)) else {}
         if task.kind == "chat":
             self._set(task, STOPPED, "Kiro Voice stopped waiting for this session.", told=True)
-            return {"status": "no longer waiting for that session; it goes on working. Only the owner can stop it, in the session"}
+            return {**unsent, "status": "no longer waiting for that session; it goes on working. Only the owner can stop it, in the session"}
         if task.kind == "bot":
             job = self._bot_turns.pop(task.id, None)
             if job is not None:
                 job.cancel()
             self._set(task, STOPPED, "Kiro Voice stopped waiting for the Bot.", told=True)
-            return {"status": "no longer waiting for the Bot; it may still finish its turn"}
+            return {**unsent, "status": "no longer waiting for the Bot; it may still finish its turn"}
         await self._crew.stop_session(task.target)
         self._at_rest.discard(task.id)
         task.followed = True
