@@ -1,6 +1,6 @@
 # Only my voice, and only with my press
 
-**State:** built, waiting for review. The design was reviewed before building; what the review changed is worked in below. **Result:** at the end.
+**State:** in review. The design was reviewed before building; what the review changed is worked in below.
 
 ## Goal
 
@@ -71,8 +71,12 @@ A new section "Who it listens to" with both switches. "Confirm before sending" m
 - Real voice (Nova): the voice says that a press is needed and never claims it was sent; two tasks at once; "no, leave that"; it copes with speech that arrives in a burst after silence.
 - For a person: an office, a phone, other languages.
 
-Behaviours: `only-my-voice`, `confirm-before-sending` in `evals/behaviours.md`.
-
 ## Result
 
-To be written after the runs with a real voice.
+- Both parts are built as described above, with a set-up step, the section "Who it listens to" in Settings, and the notices on the call page and the small control.
+- **Tested:** the automated checks, among them the model opening in Chromium under Kiro Crew's page and file rules, and the pages at computer and phone size and in a low window. With public recordings and the app's own code, words of the owner that came through: 94% in quiet, 91% with noise 15 dB below the voice, 80% at 8 dB, 23% at 3 dB. Of others: 0%, 0%, 2.9%, 0%.
+- **Not tested:** a real call, a real Kiro Crew, a phone, Safari, an office with this version, other languages, and voice services other than Nova.
+- **Left:** in loud surroundings the owner is missed often. "That was me" and push to talk help there.
+- **Real voice:** the cases of `confirm-before-sending` have not run yet.
+
+Behaviours: `only-my-voice`, `confirm-before-sending` in `evals/behaviours.md`.
