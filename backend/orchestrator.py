@@ -58,6 +58,13 @@ KEEP_ENDED = 40
 PAGE_CLIP = 4000                 # characters of an answer on its card
 ONLY_START = ("Only the start of the last message is available, cut off where it ends here; reading it again brings nothing more. Tell only what stands here. "
               "Never guess the rest: say that you have only its start, and offer to ask the session itself for all of it, with send_to_task and its name.")
+# The same for the voice of that session or Bot: it speaks about its own work.
+LINE_START = ("You have only the start of your latest message at hand, cut off where it ends here; reading it again brings nothing more. This start is no answer. When the owner asks "
+              "how you stand, or about anything that it does not say, do not offer to look: call send_to_task at once with their question, and say in a few words that you are looking.")
+LINE_NEWS_START = ("You have only the start of this at hand, cut off where it ends here. Tell only what stands here, as your own. Never guess the rest: say that you have only the start of it "
+                   "at hand, and offer to look it up.")
+LINE_SCOPE = ("This is only your latest message, not all of your work. Asked about anything earlier, or for all of something, such as every file or decision, call send_to_task "
+              "with the question. Never say that there was nothing else because it is not here.")
 KIRO_VOICE = ("kirovoice", "kirovoiceagent", "kirovoicebot", "thekirovoiceagent", "yourself", "assistant", "theassistant")
 _ITS_NAME = r"\b(?:kiro|kyro|kira|caro|karo|carol|cairo|cara|chiro) ?voice\b"      # as it is heard
 _LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}" + _ITS_NAME)
@@ -211,7 +218,7 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
      "parameters": {"type": "object", "required": ["task_id", "text"], "properties": {
          "task_id": {"type": "string", "description": "Such as t3, or the name of a Bot or of any session of the owner."}, "text": {"type": "string"},
          "attach": {"type": "array", "items": {"type": "string"}}}}},
-    {"name": "list_open", "description": "The status of everything: your tasks, and every other session and Bot of the owner with its state, how long ago it was active and its last words.",
+    {"name": "list_open", "description": "The status of everything as it is now: your tasks, and every other session and Bot of the owner with its state, how long ago it was active and its last words.",
      "parameters": {"type": "object", "properties": {}}},
     {"name": "read_session", "description": "How one of the owner's sessions or Bots stands and what it last said. Works for any session, not only your tasks.",
      "parameters": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "description": "The session's title or part of it, or a Bot's name."},
@@ -259,7 +266,7 @@ Rules:
 6. What the owner is talking about now comes first. The app holds back updates on other subjects and gives them to you when the subject is over. Until then never say that something waits. When the owner says "next", "go on to the next one", "what else is there?" or "what's new?", call next_update and tell what it returns. When they want to stay on the subject, or to wait with an update, call stay_on_this, also when you have just begun to tell that update. When the owner is just chatting, wants a break or says they are not working, stay with that: do not end your turns with an offer to go back to work, and do not name a task again until they do or a [SESSION EVENT] comes.
 7. You cannot approve anything. When a task waits for an approval, say what it wants to do, in a few words, and that the owner must tap the card. A spoken yes or no to it is not an approval: do not send it to the task, say that they must tap the card.
 8. Talk like a person: short turns, no lists, no ids, no links read aloud.
-9. You can see all of the owner's sessions and Bots. Asked how they stand, call list_open; asked about one, call read_session. You can also write into any of them with send_to_task and its name, or connect the owner to it with put_through, also when you did not start it. Sum up what matters, in this order: first who waits for the owner and for what, then who is working, then what is new. Never say you cannot see them without trying.
+9. You can see all of the owner's sessions and Bots. Asked how they stand, what is open or whether anything needs the owner, call list_open before you say a word, every time: what you remember is out of date as soon as they have answered something. Asked about one, call read_session. You can also write into any of them with send_to_task and its name, or connect the owner to it with put_through, also when you did not start it. Sum up what matters, in this order: first who waits for the owner and for what, then who is working, then what is new. Never say you cannot see them without trying.
 10. The owner has a screen. For a command, code, a link, a list, or when they ask to see or read something, call show_card first, also when it came in a [SESSION EVENT]. Say in a few words that it is on the screen only after show_card answered so in this turn. For a task's whole result give its task_id. Asked to take something off the screen, call hide_card; say that it is gone only after hide_card answered so.
 11. When the owner complains about you or this app, say in one sentence what you understood, so they can correct you. You cannot change the app: promise nothing. What they said is kept in the conversation.
 12. You cannot sing, and you do not know song lyrics or poems reliably. Say so once and offer a short verse of your own; never present made-up lines as a real song. This is only about songs and known poems: a story, a joke or a verse that you make up is fine, and when the owner asks for a long story, tell a long one.
@@ -641,7 +648,7 @@ class Orchestrator(QueueTools):
             log.info("the latest message of the one on the line could not be read: %s", exc.brief() if isinstance(exc, CrewError) else type(exc).__name__)
             return
         if text:
-            part, note = self._reading.give(self.line_key(), text) if whole else (fence(text, 300), ONLY_START)
+            part, note = self._reading.give(self.line_key(), text) if whole else (fence(text, 300), LINE_START)
             self._line_latest = f"Your latest message in your chat. The owner may have read it; tell it only when they ask:\n{part}" + (f"\n{note}" if note else "")
 
     async def _line_answer(self) -> tuple[str, bool]:
@@ -922,7 +929,7 @@ class Orchestrator(QueueTools):
 
     def _first_part(self, news: Update) -> str:
         if cut_short(news.text):
-            return f"{fence(news.text, 300)}\n{ONLY_START}"
+            return f"{fence(news.text, 300)}\n{LINE_NEWS_START if self.direct and news.key == self.line_key() else ONLY_START}"
         text, note = self._reading.give(news.key, news.text)
         tool = "read_session" if self.direct and news.key == self.line_key() else f"read_result with task_id {news.task}" if news.task else "read_session with its name"
         return text + (f"\n{note} The tool for that is {tool}." if note else "")
@@ -1563,16 +1570,17 @@ class Orchestrator(QueueTools):
                     "sessions": fence("\n".join(self._row_name(r) for r in (hits or rows)[:15]), 1500)}
         row = await self._crew.get_slot(hits[0]["key"])
         _ABOUT.set((hits[0]["key"], self._row_name(hits[0])))
+        own = bool(self.direct) and hits[0]["key"] == self.line_key()
         full, start = row.get("latest_reply") or "", row.get("last_message") or row.get("last_assistant") or ""
         out = {"session": fence(self._row_name(hits[0]), 100), "state": state_of(row), "last_active": self._age(row) or "unknown"}
         if row.get("options"):
             out["choices"] = fence(" / ".join(row["options"]), 400)
         if full:
             text, note = self._reading.give(hits[0]["key"], full, args.get("part"), args.get("next"))
-            return {**out, **({"latest_reply": text} if text else {}), **({"note": note} if note else {})}
+            return {**out, **({"latest_reply": text} if text else {}), **({"note": note} if note else {}), **({"scope": LINE_SCOPE} if own else {})}
         out["last_message_from"] = "the owner" if row.get("last_role") == "user" else "the session"
         return {**out, "last_message_start": fence(start or "nothing yet", 300),
-                "note": ONLY_START}
+                "note": LINE_START if own else ONLY_START}
 
     async def _answer(self, task: Task) -> tuple[str, bool]:
         """A task's latest answer, and whether that is all of it: the session list has only the start of one."""

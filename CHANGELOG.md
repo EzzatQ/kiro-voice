@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 You can now interrupt the voice, approve from the call page, and talk to a session or Bot as if it were on the line itself; and with debug mode you can see why the voice did what it did.
 
 **Try it and tell us.** This is an early version. What felt slow, wrong or confusing helps most: [Send feedback](https://github.com/EzzatQ/kiro-voice#send-feedback) says what to add for which problem. An issue on GitHub is public, and so is every file in it. Attach a debug log only if you made it with **Leave out what was said**, and read it first.
@@ -71,6 +73,10 @@ You can now interrupt the voice, approve from the call page, and talk to a sessi
 - An answer with a numbered list near its start reaches the voice in full. It got only the first 80 characters, and went round in circles when you asked for the rest.
 - The voice is told not to repeat what it said while it was still looking something up.
 - An update that you already replied to is not told again.
+- Cut off in an update, and then asked to go on, the voice finishes it and does not tell it a second time.
+- A session on the line that has only the start of its latest message looks in its own chat, and no longer offers to "ask the session". Asked about all of its work, it does not pass its latest message off as everything.
+- Asked whether anything needs you, the voice is told to look first, and to correct itself when it spoke too soon.
+- When a call drops, the log now says on both sides how long the connection was open and when something last came through.
 - After a question of the voice it is your turn: an update on the same subject no longer follows at once, and "Good moment to move on" no longer shows while you wait for an answer.
 - A session whose name ends with the name of a Bot is no longer mistaken for that Bot.
 - Asked for more work while a task waits for your approval, the voice sends it on or says that it did not.

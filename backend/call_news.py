@@ -65,6 +65,7 @@ class Item:
     after_turn: bool = field(default=False, init=False)  # it was cut off: first the voice answers the owner
     put_at: float = field(default=0.0, init=False)
     sounded_at: float | None = field(default=None, init=False)
+    more: bool = field(default=False, init=False)       # something new came there while it waits
 
 
 @dataclass
@@ -95,6 +96,7 @@ class NewsQueue:
         self._items: list[Item] = []
         self._telling: _Telling | None = None
         self._put_off: _Telling | None = None    # cut off just now, so "stay on this" can still mean it
+        self._rest: _Telling | None = None       # what the voice said since it was cut off: perhaps the rest of it
         self._running = self._closed = self._next = False
         self._answered = False                   # the voice spoke since it was cut off
         self._back_at: float | None = None       # the owner came back to Kiro Voice: what waited comes once the voice has greeted them
@@ -111,6 +113,7 @@ class NewsQueue:
             return
         same = next((other for other in self._items if item.topic is not None and item.topic == other.topic), None)
         if same is not None:        # it tells everything that is new there
+            same.more = True
             if item.approval():
                 same.put_at, same.sounded_at = self._clock(), None
             return
@@ -152,7 +155,7 @@ class NewsQueue:
 
     def stay(self) -> bool:
         """"Stay on this". Also when the voice has just begun on the next subject: then that one waits again."""
-        self.staying, self._next = True, False
+        self.staying, self._next, self._rest = True, False, None
         now = self._put_off or (self._telling if self._telling and self._telling.item.moves else None)
         self._put_off = None
         if now is None:
@@ -197,6 +200,9 @@ class NewsQueue:
     def voice_sound(self, size: int) -> None:
         now = self._telling
         self._answered, self._spoke = now is None, True
+        if self._rest is not None:
+            self._rest.began = self._rest.began if self._rest.began is not None else self._clock()
+            self._rest.seconds += size / VOICE_BYTES
         if now is not None and now.over_at is None:
             now.began = now.began if now.began is not None else self._clock()
             now.seconds += size / VOICE_BYTES
@@ -204,10 +210,13 @@ class NewsQueue:
     def voice_words(self, text: str, **how: Any) -> None:
         if self._telling is not None:
             self._telling.said.add(text, **how)
+        elif self._rest is not None:
+            self._rest.said.add(text, **how)
 
     def owner_words(self) -> None:
         if self._telling is not None:
             self._telling.owner_said = True
+        self._rest_told()       # what the voice says from here on answers something else
 
     def turn_done(self) -> bool:
         """Was this turn about the news?"""
@@ -215,6 +224,8 @@ class NewsQueue:
         self._greeted = self._spoke
         if now is None or now.began is None:
             if self._answered:
+                if self._rest is not None and self._rest.began is not None:
+                    self._rest.over_at = self._clock()
                 for item in self._items:
                     item.after_turn = False
                 self._put_off = None
@@ -231,16 +242,18 @@ class NewsQueue:
 
     def cut(self, at: float | None = None) -> None:
         """*at*: when the sound stopped, if that was before now."""
-        now = self._telling
+        now, rest, stopped = self._telling, self._rest, self._clock() if at is None else at
+        if rest is not None and rest.began is not None and (rest.over_at is None or stopped - rest.began < rest.seconds - PLAYED_TO):
+            self._rest = self._since(rest)      # the rest was cut off as well
         if now is None or not now.taken:
             return
-        if now.over_at is not None and now.began is not None and (self._clock() if at is None else at) - now.began >= now.seconds - PLAYED_TO:
+        if now.over_at is not None and now.began is not None and stopped - now.began >= now.seconds - PLAYED_TO:
             self._judge(now)
             return
         self._doubt(now, cut=True)
 
     def drop(self) -> None:
-        self._closed, self._telling = True, None
+        self._closed, self._telling, self._rest = True, None, None
         self._items.clear()
 
     # Was it heard?
@@ -259,8 +272,25 @@ class NewsQueue:
         if cut and now.item.moves:
             self._put_off = now
         if now.item.doubted is not None and now.item.doubted():
-            now.item.after_turn, now.item.due_at = cut, None
+            now.item.after_turn, now.item.due_at, now.item.more = cut, None, False
             self.put(now.item)
+            self._rest = self._since(now) if cut and now.item in self._items else None
+
+    def _since(self, now: _Telling) -> _Telling:
+        return _Telling(now.item, now.text, self._clock(), now.back)
+
+    def _rest_told(self, item: Item | None = None) -> bool:
+        """It was cut off, the owner let the voice go on, and it told the rest: that was heard, and is not told again."""
+        rest = self._rest
+        if rest is None or rest.over_at is None or item not in (None, rest.item):
+            return False
+        self._rest = None
+        if rest.item not in self._items or rest.item.more or len(_words(rest.said.text) & _words(rest.text)) < NAMES_ENOUGH:
+            return False
+        self._items = [other for other in self._items if other is not rest.item]
+        if rest.item.told is not None:
+            rest.item.told()
+        return True
 
     # Telling
 
@@ -294,7 +324,10 @@ class NewsQueue:
             return
         if self._telling is not None:
             self._check(self._telling, now)
-        if self._telling is None and (item := self._ready(now)) is not None:
+        item = self._ready(now) if self._telling is None else None
+        if item is not None and self._rest_told(item):
+            return
+        if item is not None:
             first = item.tries == 0
             await self._give(item, self._begin(item), first)
         elif self._cue is not None:
@@ -307,7 +340,7 @@ class NewsQueue:
         item.others = len({other.topic for other in self._waiting() if other.topic not in (None, item.topic)})
         item.tries += 1
         self._telling = _Telling(item, item.note(), self._clock(), (self.topic, self.title))
-        self._put_off = None
+        self._put_off = self._rest = None
         self._next = self._next and not item.moves
         self._back_at = None
         if item.topic is not None and item.topic != self.topic and not self._on_line():

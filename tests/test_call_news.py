@@ -195,6 +195,74 @@ class Telling(Updates):
         self.assertEqual(self.notes, [])
 
 
+class TheRest(Updates):
+    """Cut off, and then the owner lets the voice go on."""
+    NEWS = "The garden plan is ready. Should the pond stand beside the wooden bench, or behind the greenhouse near the fence?"
+
+    async def cut_off(self):
+        plain = self.desk.news_text
+
+        def news_text(key, **how):
+            text, ids = plain(key, **how)
+            return f"{text} {self.NEWS}", ids
+        self.desk.news_text = news_text
+        await self.news()
+        await self.happen(links.Sound(SPOKEN * 5), links.Words("assistant", "The garden plan is ready."), links.Cut(), links.TurnDone())
+        await self.time.advance(1)
+
+    async def says(self, owner, voice, sound=SPOKEN):
+        await self.happen(links.Words("user", owner, final=True), links.Sound(sound), links.Words("assistant", voice), links.TurnDone())
+        await self.say("playback", idle=True)
+
+    async def test_the_rest_is_not_told_again(self):
+        await self.cut_off()
+        await self.says("Sorry, continue.", "beside the wooden bench, or behind the greenhouse near the fence?")
+        await self.time.advance(30)
+        self.assertEqual((len(self.notes), self.desk.told), (1, ["u-t1"]))
+
+    async def test_nor_when_the_owner_answers_at_once(self):
+        await self.cut_off()
+        await self.says("go on", "beside the wooden bench, or behind the greenhouse near the fence?")
+        await self.happen(links.Words("user", "Beside the bench.", final=True))
+        self.assertEqual(self.desk.told, ["u-t1"])
+
+    async def test_captions_that_come_after_the_turn_count(self):
+        await self.cut_off()
+        await self.happen(links.Words("user", "go on", final=True), links.Sound(SPOKEN), links.TurnDone(),
+                          links.Words("assistant", "beside the wooden bench, or behind the greenhouse near the fence?"))
+        await self.say("playback", idle=True)
+        await self.time.advance(30)
+        self.assertEqual((len(self.notes), self.desk.told), (1, ["u-t1"]))
+
+    async def test_another_answer_is_not_the_rest(self):
+        await self.cut_off()
+        await self.says("What time is it?", "It is ten past nine.")
+        await self.time.advance(2)
+        self.assertEqual((len(self.notes), self.desk.told), (2, []))
+
+    async def test_the_rest_cut_off_as_well_is_told_once_more(self):
+        await self.cut_off()
+        await self.happen(links.Words("user", "go on", final=True), links.Sound(SPOKEN * 5), links.Words("assistant", "beside the wooden bench, or behind the greenhouse"),
+                          links.Cut(), links.TurnDone())
+        await self.says("One moment.", "Sure.")
+        await self.time.advance(3)
+        self.assertEqual((len(self.notes), self.desk.told), (2, []))
+
+    async def test_the_last_word_of_the_rest_may_be_talked_over(self):
+        await self.cut_off()
+        await self.happen(links.Words("user", "go on", final=True), links.Sound(SPOKEN), links.Words("assistant", "beside the wooden bench, or behind the greenhouse near the fence?"), links.TurnDone())
+        await self.time.advance(1.6)
+        await self.happen(links.Cut(), links.Words("user", "Beside the bench.", final=True))
+        self.assertEqual(self.desk.told, ["u-t1"])
+
+    async def test_something_newer_there_is_still_told(self):
+        await self.cut_off()
+        await self.news(id_="u-new")
+        await self.says("go on", "beside the wooden bench, or behind the greenhouse near the fence?")
+        await self.time.advance(OWN_AFTER_ASKING + 1)
+        self.assertEqual(len(self.notes), 2)
+
+
 class OtherSubjects(Updates):
     async def asyncSetUp(self):
         await super().asyncSetUp()

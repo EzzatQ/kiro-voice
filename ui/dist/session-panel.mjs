@@ -1,10 +1,10 @@
 // Talking to one session: the panel beside it, and the card that asks before anything is sent.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.24'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.24'
-import { Band, CallBand, Ghost, Icon, Keys, TalkingTo, Transcript, errText, inCall, nameOf, useCaptions, useSteady } from './parts.mjs?v=0.1.0+dev.20261229.24'
-import { startOptions } from './call.mjs?v=0.1.0+dev.20261229.24'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.24'
+import * as store from './store.mjs?v=0.2.0-20261229.1'
+import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
+import { Band, CallBand, Ghost, Icon, Keys, TalkingTo, Transcript, errText, inCall, nameOf, useCaptions, useSteady } from './parts.mjs?v=0.2.0-20261229.1'
+import { startOptions } from './call.mjs?v=0.2.0-20261229.1'
+import { Trouble, trouble } from './trouble.mjs?v=0.2.0-20261229.1'
 
 const h = React.createElement
 export const PAGE = '/apps/kiro-voice'
