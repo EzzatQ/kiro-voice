@@ -7,11 +7,12 @@
 - Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. It reads as a conversation with the name of who spoke, and the technical steps are folded in between. For any moment, it shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
 - **What the call is about, and when to move on.** One line on the call page and on the small control names the topic, counts what is new elsewhere and shows when an approval waits. When it is quiet, "Stay on this" and "Next" pop up. The cards under Needs you say what is new, next, heard but still open, or not confirmed.
 - A soft tick when an update waits for its turn, with a switch in Settings, and a clearer sound when an approval waits.
-- **Dismiss anything under Needs you.** Each card has a × now, also questions and approvals. This only hides it in Kiro Voice, on every device: the session goes on waiting, the voice stops bringing it up, and it shows again when the session asks something new. "Undo" and "dismissed" bring it back.
+- **Dismiss anything under Needs you.** Each item has a × now, also questions and approvals. This only hides it in Kiro Voice, on every device: the session goes on waiting, the voice stops bringing it up, and it shows again when the session asks something new. "Undo" and "dismissed" bring it back.
 - The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
 
 ### Changed
 
+- **The conversation has the whole page.** The rest stands behind one button: what the voice shows or what waits for you in full, then Needs you with one line each, and what is being worked on. It opens by itself for a new question, a new approval or something the voice shows, and goes when that is settled, but never while you type or read back. Find and History are behind "Sessions". On a phone the same opens between the conversation and the keys, in place of the two tabs.
 - A new logo: the purple call card with its eyes and waves.
 - The call page, the small control and the Voice tab show the new logo: its waves move with the sound, and buttons, links, ticks and highlights have the same purple. The app no longer takes the accent colour of the dashboard, which is green by default.
 - The README has a short demo video and a table of contents.
@@ -24,6 +25,8 @@
 
 - **You can interrupt the voice with speakers too.** The microphone was off while the voice talked. Now it stays on, and the app tells you from the echo of the voice. The voice is quiet as soon as you talk, also when the voice service needs seconds to notice; after a mere noise it goes on where it was. Speaking over an answer also stops it when the voice service has already sent all of it. If the voice stops by itself in your room, turn off **Stop when I talk** in Settings, under **Sound**. The debug log shows what stopped the voice.
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
+- In a low window, a long card on your screen no longer pushes "Start call" out of reach.
+- On a narrow phone, "Open" is no longer cut off beside the line for an answer.
 - A single "Needs you" card is no longer cut off in a low window.
 - The time of the call no longer covers "Listening" in a call without a microphone, and who you talk to stays on one line, on a phone and in a window of medium width.
 - When the connection drops, what was said stays on the screen, also in the small control.
