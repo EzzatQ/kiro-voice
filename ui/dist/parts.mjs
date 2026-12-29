@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.6'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.6'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.7'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.7'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -254,11 +254,12 @@ export function TopicLine({ v, mini = false, onNeeds }) {
   const f = v.flow
   if (!f || (!f.title && !f.next && !f.approval)) return null
   const quiet = canMove(v)
+  const phase = v.direct && f.phase === 'stay' ? 'busy' : f.phase // put through, updates from others wait without being asked to
   const rest = quiet && f.phase === 'rest'
   const pill = f.approval ? { className: 'kv-topic-n key', says: f.approval.count > 1 ? `${f.approval.count} approvals` : 'Approval waits' } : f.fresh > 0 && !rest ? { className: 'kv-topic-n', says: `${f.fresh} new` } : null
   const inPill = pill && [f.approval && h(Icon, { key: 'i', name: 'key' }), pill.says]
-  return h('div', { className: `kv-topic ${rest ? 'rest' : f.phase} ${mini ? 'mini' : ''}` },
-    h('div', { className: 'kv-topic-t', role: 'status' }, (rest || f.title) && h('small', null, rest ? 'Good moment to move on' : NOW[f.phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'Updates wait')),
+  return h('div', { className: `kv-topic ${rest ? 'rest' : phase} ${mini ? 'mini' : ''}` },
+    h('div', { className: 'kv-topic-t', role: 'status' }, (rest || f.title) && h('small', null, rest ? 'Good moment to move on' : NOW[phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'Updates wait')),
     pill && (onNeeds ? h('button', { type: 'button', className: pill.className, 'aria-label': `${pill.says}. Show what needs you`, onClick: onNeeds }, inPill) : h('span', { className: pill.className }, inPill)),
     !quiet && f.next && h('button', { type: 'button', className: 'kv-b', title: `Next: ${f.next.title}`, onClick: store.next }, 'Next'),
     quiet && h(RunsOut, { key: f.until, flow: f }))

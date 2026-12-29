@@ -375,6 +375,8 @@ const float = page.getByRole('region', { name: 'Kiro Voice call', exact: true })
 const tasks = (list, direct = '') => push(page, { t: 'tasks', tasks: list, bots: BOTS, direct, directKey: direct && 'research', ...none })
 await push(page, { t: 'turn_complete' })
 await tasks([], 'the Bot Research and reading')
+await flow({ phase: 'stay' })
+await float.getByText('Talking about').waitFor() // nobody asked to stay
 await float.getByRole('status').filter({ hasText: /^Research and reading$/ }).waitFor()
 await page.screenshot({ path: `${out}/real-${size}-float.png` })
 await tasks([])
