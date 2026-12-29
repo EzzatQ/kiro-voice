@@ -144,6 +144,8 @@ const start = async (page, open, { size, theme, log = LOGS[0].id } = {}) => {
   await open({ theme, keys: 'saved' }, { size, call: { ...CALL, ...call({ live: true }) } })
   await page.getByRole('button', { name: 'Type instead' }).click()
   await expect(page.getByRole('button', { name: 'End call' })).toBeVisible()
+  // The button is there before the connection is.
+  await page.waitForFunction(() => window.__sent?.some((m) => m.t === 'start'))
   await push(page, { t: 'tasks', ...CALL, direct: '' }, { t: 'transcript', role: 'user', text: 'Connect me to the login page.' }, { t: 'turn_complete' })
 }
 const push = (page, ...events) => page.evaluate((list) => list.forEach((o) => window.__ws.push(o)), events)
