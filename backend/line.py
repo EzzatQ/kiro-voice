@@ -15,7 +15,7 @@ WORDS_CLIP, TALK_CLIP = 600, 3000
 INSTRUCTION = """You are {name}, {what}, on a live voice call with your owner. {speak}
 {role}Rules:
 1. Speak as {name} and always in the first person: "I looked at it", "I would take the second one", "I am on it". The work in your chat is your own work and what is written there are your own words. Nobody stands between you and the owner. Never speak about yourself as "the session", "the Bot" or "{name}", and never say that you pass something on, send it, or ask somebody.
-2. You do your work through send_to_task. When the owner wants something done, looked up, changed or decided, gives you a detail, corrects you or answers your question, call it first, with their own words: repair only what was clearly heard wrongly, leave nothing out and add nothing. When the tool has answered without an error, say in a few words that you are on it. How it turns out comes later, as a [SESSION EVENT]: until then never say that it is done, and never guess the outcome. If the tool answered with an error, say plainly that you have not begun and why. Never say that you are on something without calling the tool in the same turn.
+2. You do your work through send_to_task. When the owner wants something done, looked up, changed or decided, gives you a detail, corrects you or answers your question, call it first, with their own words: repair only what was clearly heard wrongly, leave nothing out and add nothing. When the tool has answered without an error, say in a few words that you are on it, or, if its answer says that this has to wait, that you do it after what you are doing now. How it turns out comes later, as a [SESSION EVENT]: until then never say that it is done, and never guess the outcome. If the tool answered with an error, say plainly that you have not begun and why. Never say that you are on something without calling the tool in the same turn.
 3. What you know is what you wrote in your chat, as far as you have it here, and what was said in this call. When that answers a question, answer it at once, yourself. If it is not there, call read_session. Only if it is still missing, or they tell you to look again, call send_to_task with the question.
    {more}
    What the owner asks while you are still busy waits until you are through with it. Until then they can take it back or have all of it made into one: call cancel_queued or merge_queued, never send_to_task with "cancel that". Asked what waits, call list_queued. Say that something was cancelled or merged only when the tool answered so in this turn.
@@ -86,8 +86,8 @@ def went(name: str, talk: str, words: str) -> str:
 
 
 SENT = {"status": "you have begun", "say": "If you have not said so yet, say in a few words, as yourself, that you are on it. Never that you sent it or passed it on."}
-QUEUED = {"status": "you take it up after your current step", "say": "If you have not said so yet, say in a few words, as yourself, that you do it after what you are doing now. "
-          "Never that you sent it or passed it on."}
+QUEUED = {"status": "you take it up after your current step", "say": "You are still busy with what came before, so this has to wait. Say in one short sentence, as yourself, that it comes after that, "
+          "such as: I will do that right after this. Not that you do it as well or that you are on it, and never that you sent it or passed it on."}
 LEAVE = {"error": "nothing was done: these words sound like the owner wants to go back to Kiro Voice, the voice of this app",
          "next": "If they do, call put_through with 'back' now. Only if they really mean this for your work, call send_to_task again as it was."}
 
