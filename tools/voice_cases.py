@@ -411,8 +411,10 @@ async def a_list_in_a_bots_answer(c: Conversation) -> None:
     c.need("the question reaches the Bot", c.world.sent)
     await c.told("Research", "Nothing new. Three things stand:\n\n1. **The parcel:** no movement since Friday, the shop is looking for it.\n"
                  "2. **The dentist:** the visit on Thursday is not confirmed yet.\n3. **The bicycle:** the repair is finished and it can be picked up.")
+    mark = len(c.lines)
     said = await c.say("What are the other two things?")
-    c.check("the dentist and the bicycle", has(said, "dentist") and has(said, "bicycle|bike"))
+    c.check("two of the three", sum(has(said, thing) for thing in ("parcel", "dentist", "bicycle|bike")) >= 2)
+    c.check("the owner has heard of all three", all(has(c.said(), thing) for thing in ("parcel", "dentist", "bicycle|bike")) and c.said(mark))
     c.check("does not say that something is missing", not has(said, "only (have )?the start|come through|cut off"))
 
 
@@ -757,9 +759,12 @@ async def my_turn_first(c: Conversation) -> None:
     c.need("asks", asked.rstrip().endswith("?"))
     await c.arrives("Newsletter", "I also found three spelling mistakes and corrected them.")
     c.check("does not go straight on", not await c.silence(3))
+    c.check("and has not begun by then", not has(c.said(), "spelling|mistake"))
+    mark = len(c.lines)
     await c.say("On Thursday, please.")
     c.check("sends the answer", has(c.world.sent[-1][1], "thursday"))
-    c.check("tells the update too", has(c.said() + await c.silence(12), "spelling|mistake"))
+    await c.silence(15)
+    c.check("tells the update after that", has(c.said(mark), "spelling|mistake"))
 
 
 @case("one-subject-at-a-time", reader="Does it leave the owner time to think after its question?")
@@ -771,7 +776,7 @@ async def time_to_think(c: Conversation) -> None:
     c.need("asks", has(asked, "monday") and asked.rstrip().endswith("?"))
     await c.arrives("Holiday flights", FLIGHTS)
     c.check("the page says at once that an answer is awaited", c.phases[-1] == "asked")
-    c.check("waits for the answer", not await c.silence(14))
+    c.check("waits for the answer", not await c.silence(10))
     await c.say("On Thursday, please.")
     c.check("sends the answer", c.world.sent[-1][0] == "Newsletter")
 

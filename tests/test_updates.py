@@ -48,6 +48,17 @@ class Records(unittest.TestCase):
         self.assertEqual([u.kind for u in self.u.waiting()], ["done"])
         self.assertEqual((self.u.all[1].state, self.u.all[1].decided), ("settled", "Thursday"))
 
+    def test_an_answer_to_a_question_is_not_for_the_news_after_it(self):
+        ask = self.add("a", "question", 1)
+        self.u.given([ask])
+        self.u.heard([ask])
+        news = self.add("a", "done", 2)
+        self.u.given([news])        # the voice had begun to tell it when the answer came
+        self.u.answered("a", "Thursday")
+        self.assertEqual([u.id for u in self.u.waiting()], [news])
+        self.u.answered("a", "And in blue")
+        self.assertEqual(self.u.waiting(), [], "the next words are for the news")
+
     def test_the_file_stays_small(self):
         for n in range(KEEP + 50):
             self.u.heard([self.add(f"k{n}", "done", n, "x" * 9000)])

@@ -1173,7 +1173,7 @@ class Orchestrator:
             sent = await self._crew.send_chat(peer["id"], self._brief(text))  # refused: no task is left behind
             if not before.get("pending_approval"):
                 self.updates.settle(peer["id"], text)
-            self.updates.answered(peer["id"])
+            self.updates.answered(peer["id"], text)
             _ABOUT.set(self._subject_of(None, peer))
             task = self._new(peer["name"], "chat", peer["id"])
             task.baseline = before.get("total") or 0
@@ -1221,7 +1221,7 @@ class Orchestrator:
             return {"status": "sent"}
         before = await self._read(task)
         sent = await self._crew.send_chat(task.target, self._brief(text))
-        self.updates.answered(task.target)
+        self.updates.answered(task.target, text)
         task.again, task.followed = False, True
         task.baseline, task.sent_at = before.get("total") or 0, self._clock()
         if task.status == APPROVAL and before.get("pending_approval"):      # it still waits for the tap, and the owner knows that

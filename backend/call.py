@@ -46,7 +46,7 @@ REST_AFTER, REST_ANYWAY = 5.0, 60.0     # seconds of a pause until the connectio
 HELD_SOUND = 320_000                    # 10 s of the owner's words while a new connection opens
 END_WITHIN = 2.0
 ECHO_EVERY = 10
-CARD_WAIT = 0.5
+CARD_WAIT = 1.0
 ANSWER_DUE = 10.0                       # seconds in which the voice begins to answer, if it answers at all
 SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
 EVENT = "[SESSION EVENT]"
@@ -715,8 +715,10 @@ class Call:
         await self._ready.wait()
         if link is None or not self._live:
             return
-        if call.name in _SHOWS and self._desk is not None and not self._turn.text:
-            await self._sleep(CARD_WAIT)        # "it is on your screen" is often on its way, and its words come after the call
+        if call.name in _SHOWS and self._desk is not None:
+            until = self._clock() + CARD_WAIT       # "it is on your screen" is often on its way, and its words come after the call
+            while "screen" not in self._turn.text and self._clock() < until and self._live:
+                await self._sleep(0.1)
         if self._desk is not None and isinstance(result, dict) and not self._turn.over and (said := self._turn.text):
             result = {**result, "already_said": said[-SAID_BEFORE:], "go_on": _ALREADY}
         if not await self._to_link(link.answer(call.id, call.name, result,

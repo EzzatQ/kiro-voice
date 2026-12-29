@@ -121,8 +121,14 @@ class Updates:
         """The owner read that chat."""
         return [u for u in self.all if u.key == key and (u.state == WAITING or not u.sure) and self._hear(u)]
 
-    def answered(self, key: str) -> None:
-        """The owner wrote to it after the voice had begun to tell these: telling them again would be out of date."""
+    def answered(self, key: str, text: str = "") -> None:
+        """The owner wrote to it after the voice had begun to tell these: telling them again would be out of date.
+        Not so when it had asked something before them: then the words were for that question."""
+        begun = next((n for n, u in enumerate(self.all) if u.key == key and u.state == WAITING), len(self.all))
+        before = [u for u in self.all[:begun] if u.key == key][-1:]
+        if begun < len(self.all) and before and before[0].kind == QUESTION and before[0].given and not before[0].decided:
+            before[0].decided = text[:SHORT] or "yes"
+            return
         for u in self.waiting(key):
             if u.given:
                 self._hear(u)

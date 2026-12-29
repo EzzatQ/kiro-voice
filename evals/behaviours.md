@@ -218,11 +218,12 @@ Nothing barges in. News on another subject waits until you say "next", ask what 
 - Live (call): let a second session finish while you talk about the first. Are 8 seconds of rest right for you, and 20 after a question?
 
 ### your-turn
-After a question, or when the voice asks the owner to go on, it is the owner's turn: more news on the same subject waits 6 seconds, other news 20. While an answer to the owner is due, nothing is told and the page does not offer to move on.
+After a question, or when the voice asks the owner to go on, it is the owner's turn: more news on the same subject waits 10 seconds, other news 20. While an answer to the owner is due, nothing is told and the page does not offer to move on.
 
 - `test_call_news.OtherSubjects.test_a_question_counts_before_its_caption_comes`
 - `test_call_news.OtherSubjects.test_nobody_moves_on_while_the_owner_waits_for_an_answer`
 - `test_call_news.OtherSubjects.test_more_on_the_same_subject_leaves_the_owner_their_turn`
+- `test_updates.Records.test_an_answer_to_a_question_is_not_for_the_news_after_it`
 - Real voice: `my-turn-first`
 
 ### words-before-their-caption
