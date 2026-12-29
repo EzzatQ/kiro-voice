@@ -292,10 +292,36 @@ const frames = () => page.evaluate(() => window.__frames || 0)
 await button(page, 'Type instead').click(); await box.waitFor()
 const before = await frames(); await page.waitForTimeout(300)
 check(await frames() === before && await button(page, 'Mute').isDisabled(), 'a typed call opens no microphone')
-await button(page, 'Turn on microphone').click()
+await button(page, 'Turn on mic').click()
 await page.getByText('Mic on').waitFor(); await page.waitForTimeout(300)
 check(await frames() > before, 'the microphone can join later')
 
+})
+
+// In every window the words on top of the call stay apart and on one line each, also in a typed call.
+for (const typed of [false, true]) section(`top of a ${typed ? 'typed ' : ''}call`, async () => {
+const page = await open({ theme: 'dark', width: 1360, height: 800 })
+if (typed) { await button(page, 'Type instead').click(); await listening(page) } else await start(page)
+const long = 'A session with a name that is quite a bit longer than most'
+for (const direct of ['', long]) {
+  await push(page, board({ direct, directKey: direct && 'chat-long' }))
+  await button(page, `Talking to ${direct || 'Kiro Voice'}`).waitFor()
+  for (const width of [360, 390, 600, 760, 900, 1000, 1100, 1200, 1300, 1440, 1900]) {
+    await page.setViewportSize({ width, height: 800 }); await page.waitForTimeout(100)
+    const wrong = await page.evaluate(() => {
+      const band = document.querySelector('.kv-band-in')
+      const parts = [...band.children].map((e) => { const r = document.createRange(); r.selectNodeContents(e); const own = e.getBoundingClientRect(); const c = r.getBoundingClientRect(); return { is: e.className, left: Math.max(own.left, c.left), right: e.matches('.kv-sub') ? own.right : Math.max(own.right, c.right), top: c.top, bottom: c.bottom } })
+      const pane = band.getBoundingClientRect()
+      const found = parts.filter((a) => a.right > pane.right - 6 || a.bottom - a.top > 34).map((a) => `${a.is} is cut or on two lines`)
+      parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom - 1 && b.top < a.bottom - 1) found.push(`${a.is} and ${b.is} overlap`) }))
+      return found
+    })
+    check(!wrong.length, `top of the call at ${width}${direct ? ', long name' : ''}: ${wrong.join(', ')}`)
+    if ([360, 1100, 1440].includes(width)) await page.screenshot({ path: `${out}/top-${typed ? 'typed' : 'call'}-${width}${direct ? '-long' : ''}.png` })
+  }
+}
+await page.setViewportSize({ width: 1100, height: 800 })
+await accessible(page, `top of a ${typed ? 'typed ' : ''}call`)
 })
 
 section('one on the line', async () => {

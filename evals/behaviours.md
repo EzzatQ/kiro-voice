@@ -563,6 +563,12 @@ The floating control can be made small: only the logo is left, on every page and
 - `ui/call.shot.mjs: minimized low`
 - Live (Kiro Crew): minimize the control on a phone, drag it to each side, let a session ask for an approval, open it from the pop-up.
 
+### top-of-the-call
+What the call does, its length, who hears you and the microphone stay apart, each on one line, in every window from a phone to a wide screen. That holds in a call without a microphone and with a long name too.
+
+- `ui/call.shot.mjs: top of a call`
+- `ui/call.shot.mjs: top of a typed call`
+
 ### topic-line
 During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
 

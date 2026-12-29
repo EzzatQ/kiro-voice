@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.42'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.3'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.3'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -173,15 +173,18 @@ export function Ghost({ asleep = false, className = '' }) {
 }
 
 // The band of a call: what it does, how long it runs, who is on the line and whether the microphone is open.
+// Who hears you, on one line. In a narrow band only the name stays in sight.
+export const TalkingTo = ({ name }) => h('span', { className: 'kv-whom' }, h('span', { className: 'kv-pre' }, 'Talking to '), name)
+
 export function CallBand({ v, who, label, sub, tone }) {
   const [name, says, under] = usePhase(v)
   const live = inCall(v)
   const off = v.muted || (v.status === 'reconnecting' && !v.mic) // a call that broke off has let go of the microphone
-  return h(Band, { name, tone },
+  return h(Band, { name, tone, className: v.noMic ? 'typed' : '' },
     h('div', { className: 'kv-state', role: 'status' }, label || says),
     live && v.since > 0 ? h(Timer, { since: v.since }) : h('span'),
     h('div', { className: 'kv-sub' }, sub || under || who),
-    live && !v.starting && (v.noMic ? h('button', { type: 'button', className: 'kv-who', onClick: () => store.micOn() }, h(Icon, { name: 'micOff' }), 'Turn on microphone')
+    live && !v.starting && (v.noMic ? h('button', { type: 'button', className: 'kv-who on', onClick: () => store.micOn() }, h(Icon, { name: 'micOff' }), 'Turn on mic')
       : h('div', { className: 'kv-mic' + (off ? ' off' : '') }, h(Icon, { name: off ? 'micOff' : 'mic' }), v.muted ? 'You are muted' : off ? 'Mic off' : v.paused ? 'Mic paused' : 'Mic on')))
 }
 
@@ -346,6 +349,8 @@ export const CSS = `
 
 .kv-pane{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--card,transparent);border:1px solid var(--border,#8886);border-radius:16px}
 .kv-band{position:relative;z-index:1;flex:none;height:128px;color:var(--text-strong,inherit)}
+.kv-pane>.kv-band{container:band/inline-size}
+@container band (max-width:400px){.kv-pane>.kv-band .kv-band-in{padding-left:74px;padding-right:14px}.typed .kv-pre{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .kv-pane>.kv-band .kv-wave{border-radius:15px 15px 0 0;clip-path:inset(0 0 -20px 0 round 15px 15px 0 0)}
 .kv-wave{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
 /* The purples of the logo, whatever the accent of the dashboard is. While it speaks, the band is the logo itself;
@@ -365,7 +370,13 @@ export const CSS = `
 .kv-band .face.shut{stroke-width:3.5}
 .kv-ghost .lids{stroke-width:26}
 .kv-ghost{border-radius:50%}
-.kv-band-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:22px 20px 0 92px}
+.kv-band-in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 12px;padding:22px 20px 0 92px}
+/* The words above and the time share one row, who hears you and the microphone the next: a wide one takes nothing from the other row. */
+.kv-band-in>.kv-state{grid-column:1/3}
+.kv-band-in>.kv-sub:nth-child(3){grid-column:1}
+.kv-band-in>:nth-child(4){grid-column:2/4;justify-self:end}
+.kv-whom{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv .kv-who.on{max-width:none;margin-right:-6px;white-space:nowrap}
 .kv .kv-state{font-size:26px;line-height:32px;font-weight:600;text-wrap:balance}
 .kv h2.kv-state{color:inherit;font-size:22px;line-height:28px}
 .kv .kv-state.small{font-size:18px;line-height:23px}

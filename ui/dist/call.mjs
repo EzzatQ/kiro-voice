@@ -1,12 +1,12 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261228.42'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
-import { Band, CallBand, MoveOn, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261228.42'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261228.42'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261228.42'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.3'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.3'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.3'
+import { Band, CallBand, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.3'
+import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261229.3'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.3'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -121,13 +121,13 @@ export function talk(v, active) {
 
 const FEW = 5
 function Who({ v, go }) {
-  if (v.sessionKey) return h('span', null, `Talking to ${nameOf(v, v.sessionKey) || 'one session'}`)
+  if (v.sessionKey) return h(TalkingTo, { name: nameOf(v, v.sessionKey) || 'one session' })
   const item = (key, label) => ({ label, checked: v.directKey === key, onPick: () => { if (v.directKey !== key) go(key) } })
   const bots = v.bots.filter((b) => b.thread)
   const known = [...bots.map((b) => b.id), ...v.sessions.slice(0, FEW).map((s) => s.key)]
   return h(Menu, { label: 'Talk to', className: 'kv-who', items: [item('', 'Kiro Voice'), ...(v.directKey && !known.includes(v.directKey) ? [item(v.directKey, v.direct)] : []),
     ...(bots.length ? [{ title: 'Bots' }, ...bots.map((b) => item(b.id, b.name))] : []), ...(v.sessions.length ? [{ title: 'Sessions' }, ...v.sessions.slice(0, FEW).map((s) => item(s.key, s.title))] : [])] },
-  `Talking to ${v.direct || 'Kiro Voice'}`, h(Icon, { name: 'down' }))
+  h(TalkingTo, { name: v.direct || 'Kiro Voice' }), h(Icon, { name: 'down' }))
 }
 
 const FIRST_ASKS = ['What can you do?', 'What are my sessions doing?']

@@ -23,6 +23,7 @@
 
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
 - A single "Needs you" card is no longer cut off in a low window.
+- The time of the call no longer covers "Listening" in a call without a microphone, and who you talk to stays on one line, on a phone and in a window of medium width.
 - The voice is told to say what a task wants when it waits for your approval, not only that it waits.
 - The voice is told not to start work for a plain remark, not to call something saved that was not, and to put a card on your screen before it says so.
 - Asked for a story, the voice is told to tell one.
