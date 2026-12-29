@@ -67,7 +67,7 @@ class Persona(test_orchestrator.Base):
 
     async def test_going_back_is_no_work_for_it(self):
         await self.through()
-        for words in ("go back to Kiro Voice", "Can you connect me to kirovoice again?"):
+        for words in ("go back to Kiro Voice", "back to caro voice please", "Can you connect me to kirovoice again?"):
             self.o.last_words = words
             self.assertIn("put_through", (await self.o.execute("send_to_task", {"text": words}))["next"])
             self.assertEqual(self.gw.sent, [])

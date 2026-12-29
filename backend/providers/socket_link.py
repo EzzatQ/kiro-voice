@@ -208,7 +208,14 @@ class SocketLink(Link):
         if to != self._talk:
             self._left[self._talk] = self._swap(self._left.get(to, ""))
             self._talk = to
-        await self.renew()
+        again = self._resumes()
+        try:
+            await self.renew()
+        except ConnectionError:
+            if not again or self._closed:
+                raise
+            self._swap("")      # the vendor does not know that conversation any more, or not with this set-up: begin a new one
+            await self.renew()
 
     async def rest(self) -> None:
         async with self._renewing:

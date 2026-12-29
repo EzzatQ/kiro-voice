@@ -58,7 +58,7 @@ PAGE_CLIP = 4000                 # characters of an answer on its card
 ONLY_START = ("Only the start of the last message is available, cut off where it ends here; reading it again brings nothing more. Tell only what stands here. "
               "Never guess the rest: say that you have only its start, and offer to ask the session itself for all of it, with send_to_task and its name.")
 KIRO_VOICE = ("kirovoice", "kirovoiceagent", "kirovoicebot", "thekirovoiceagent", "yourself", "assistant", "theassistant")
-_LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}\bkiro ?voice\b")
+_LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}\b(?:kiro|kyro|kira|caro|karo|carol|cairo|cara) ?voice\b")   # as it is heard
 MAX_PASTE = 60_000
 MAX_OTHERS = 30                  # other sessions named in one answer
 BOTS_FRESH_SECONDS = 15.0
