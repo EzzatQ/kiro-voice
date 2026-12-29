@@ -8,11 +8,12 @@
 - **What the call is about, and when to move on.** One line on the call page and on the small control names the topic, counts what is new elsewhere and shows when an approval waits. When it is quiet, "Stay on this" and "Next" pop up. The cards under Needs you say what is new, next, heard but still open, or not confirmed.
 - A soft tick when an update waits for its turn, with a switch in Settings, and a clearer sound when an approval waits.
 - **Dismiss anything under Needs you.** Each item has a × now, also questions and approvals. This only hides it in Kiro Voice, on every device: the session goes on waiting, the voice stops bringing it up, and it shows again when the session asks something new. "Undo" and "dismissed" bring it back.
+- **Approve from the page.** What waits for your approval stands at the foot of the conversation. Open the card to read the whole request, where it comes from and why, then press **Allow once** or **Reject**, without going to that session. A press counts only for the request you see: if it changed or was answered elsewhere, nothing is sent. The voice still can never approve anything. Requests of Bots are answered in their own chat.
 - The floating call control can be minimized to the logo. A question of the voice, an approval that waits and a dropped call pop up out of it.
 
 ### Changed
 
-- **The conversation has the whole page.** The rest stands behind one button: what the voice shows or what waits for you in full, then Needs you with one line each, and what is being worked on. It opens by itself for a new question, a new approval or something the voice shows, and goes when that is settled, but never while you type or read back. Find and History are behind "Sessions". On a phone the same opens between the conversation and the keys, in place of the two tabs.
+- **The conversation has the whole page.** The rest stands behind one button: what the voice shows or what waits for you in full, then Needs you with one line each, and what is being worked on. It opens by itself for a new question or something the voice shows, and goes when that is settled, but never while you type or read back. Find and History are behind "Sessions". On a phone the same opens between the conversation and the keys, in place of the two tabs.
 - A new logo: the purple call card with its eyes and waves.
 - The call page, the small control and the Voice tab show the new logo: its waves move with the sound, and buttons, links, ticks and highlights have the same purple. The app no longer takes the accent colour of the dashboard, which is green by default.
 - The README has a short demo video and a table of contents.

@@ -4,10 +4,13 @@ const ago = (minutes) => now - minutes * 60
 const LONG = 'Rename the configuration loader and everything that imports it in the payments workspace'
 const PATH = 'packages/server/src/authentication/providers/very_long_file_name_without_any_break_in_it.integration.test.ts'
 
+// A request that waits for the owner, as Kiro Crew gives it.
+export const ASKS = { mark: 'mark-1', tool: 'Run the migration', kind: 'execute', purpose: 'The new column must be there before the tests can run.', here: true,
+  input: JSON.stringify({ command: `cd ${PATH}\nmake migrate ENV=staging\nmake test`, timeout: 600 }, null, 2) }
 export const CALL = {
   tasks: [
     { id: 't1', kind: 'session', target: 'chat-11', title: 'Fix the login test', status: 'question', detail: 'Two ways to fix it. Which one do you want?', choices: ['Wait longer', 'Mock the clock'], updated: ago(3), told: false },
-    { id: 't2', kind: 'session', target: 'chat-12', title: LONG, status: 'approval', detail: '', choices: [], updated: ago(8), told: false },
+    { id: 't2', kind: 'session', target: 'chat-12', title: LONG, status: 'approval', detail: '', choices: [], updated: ago(8), told: false, approval: ASKS },
     { id: 't3', kind: 'bot', target: 'research', title: 'Compare the three queue libraries', status: 'done', detail: `All three keep the order. The second one is the smallest.\n\nDetails are in ${PATH}\n\nIt was tried with one million messages, and none was lost. The first one needs a server of its own, the third one has had no release for two years.`, choices: [], updated: ago(20), told: false },
     { id: 't4', kind: 'session', target: 'chat-13', title: 'Update the packages', status: 'failed', detail: 'The registry did not answer.', choices: [], updated: ago(31), told: false },
     { id: 't5', kind: 'bot', target: 'research', title: 'Read the release notes', status: 'working', detail: 'Reading page 3', choices: [], updated: ago(1), told: false },

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import math
 from datetime import UTC, datetime
 from typing import Any
@@ -10,6 +12,7 @@ BOT_PREFIX = "member-"
 _BOT_MEMORY = ".memory-"
 _UNNAMED = {"", "bot", "new session", "new chat", "untitled"}
 _RECENT = 6
+MAX_REQUEST = 40_000    # longer than anyone reads before pressing: such a request is answered in its own chat
 
 
 def slot_key(session_key: str) -> str:
@@ -64,6 +67,39 @@ def _last_activity(raw: dict) -> int | float | str:
     return 0
 
 
+def _whole(value: Any) -> str:
+    if value is None or isinstance(value, str):
+        return value or ""
+    return json.dumps(value, ensure_ascii=False, indent=2, default=str)
+
+
+def _answerable(raw: dict) -> bool:
+    """Sessions whose requests Kiro Crew lets this app answer: the owner's own on this machine, and the app's own."""
+    if raw.get("mode") == "member" or raw.get("executor") == "remote":
+        return False
+    linked = str(raw.get("linked_session_key") or "")
+    if raw.get("app"):
+        return raw["app"] == "kiro-voice" and not linked
+    return raw.get("origin", "user") == "user" and (not linked or linked.startswith("dashboard:"))
+
+
+def approval_of(raw: dict) -> dict | None:
+    """The request that waits for the owner, in full, or None. `mark` stands for exactly this text and this request.
+
+    `here` says whether the page can answer it: only a request of the session itself, in words the page shows in full.
+    """
+    info = raw.get("pending_approval_info")
+    if not isinstance(info, dict) or not info:
+        return None
+    shown = {"tool": _text(info.get("tool")), "kind": _text(info.get("tool_kind")), "purpose": _text(info.get("tool_purpose")),
+             "input": _whole(info.get("tool_input"))}
+    ids = {name: _text(info.get(name)) for name in ("request_id", "request_mid")}
+    mark = hashlib.sha256(json.dumps([*shown.values(), *ids.values()]).encode("utf-8", "replace")).hexdigest()[:32]
+    whole = bool(shown["tool"] or shown["input"]) and sum(map(len, shown.values())) <= MAX_REQUEST
+    here = info.get("origin") == "native" and all(ids.values()) and whole and _answerable(raw)
+    return {name: text[:MAX_REQUEST] for name, text in shown.items()} | ids | {"mark": mark, "here": here}
+
+
 def _title(raw: dict, key: str) -> str:
     return (_first_text(raw, "title", "name", "label") or key)[:120]
 
@@ -86,6 +122,7 @@ def _row(raw: dict, key: str) -> dict:
         "title": title,
         "running": bool(raw.get("running")),
         "pending_approval": bool(raw.get("pending_approval")),
+        "approval": approval_of(raw),
         "needs_input": bool(raw.get("needs_input")),
         "muted": bool(raw.get("muted")),
         "last_activity": _last_activity(raw),

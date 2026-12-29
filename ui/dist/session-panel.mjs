@@ -1,14 +1,13 @@
 // Talking to one session: the panel beside it, and the card that asks before anything is sent.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.34'
-import { Band, CallBand, Ghost, Icon, Keys, TalkingTo, Transcript, errText, inCall, nameOf, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.34'
-import { startOptions } from './call.mjs?v=0.1.0+dev.20261229.34'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.34'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.42'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.42'
+import { Band, CallBand, Ghost, Icon, Keys, TalkingTo, Transcript, errText, inCall, nameOf, useCaptions, useSteady } from './parts.mjs?v=0.1.0+dev.20261229.42'
+import { startOptions } from './call.mjs?v=0.1.0+dev.20261229.42'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.42'
 
 const h = React.createElement
 export const PAGE = '/apps/kiro-voice'
-const READ_MS = 1500 // nobody sends with a click that was meant for what was here before
 const EDITABLE = 'input,textarea,select,[contenteditable=""],[contenteditable=true]'
 const CONTROL = EDITABLE + ',button,a[href],summary,[role^=menuitem]'
 
@@ -17,25 +16,14 @@ export const sameSession = (a, b) => { const bare = (k) => String(k || '').repla
 export const ConfirmCard = ({ pending }) => (pending ? h(Card, { key: pending.pendingId, pending }) : null)
 
 function Card({ pending: p }) {
-  const [open, setOpen] = useState(false)
   const [sending, setSending] = useState(false)
   const box = useRef(null)
-  useEffect(() => { // time counts only while the page can be seen; after a click it starts again
-    let t = 0
-    const wait = () => {
-      clearTimeout(t)
-      setOpen(false)
-      if (document.visibilityState !== 'hidden') t = setTimeout(() => { setOpen(true); setSending(false) }, READ_MS)
-    }
-    wait()
-    document.addEventListener('visibilitychange', wait)
-    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', wait) }
-  }, [sending])
+  const open = useSteady(sending, () => setSending(false))
   useEffect(() => { // never away from a text the owner is writing
     const at = document.activeElement
     if (box.current && !(at && at.matches && at.matches(EDITABLE))) box.current.focus()
   }, [])
-  const send = (e) => { if (open && store.confirm(e.nativeEvent) !== false) { setOpen(false); setSending(true) } }
+  const send = (e) => { if (open && store.confirm(e.nativeEvent) !== false) setSending(true) }
   return h('div', { ref: box, className: 'kv-confirm', role: 'alertdialog', 'aria-labelledby': 'kv-confirm-title', 'aria-describedby': 'kv-confirm-about', tabIndex: -1 },
     h('h3', { id: 'kv-confirm-title' }, `Send this to ${p.title || 'the session'}?`, p.keyTail && h('small', null, ` …${p.keyTail}`)),
     h('p', { id: 'kv-confirm-about', className: 'kv-confirm-about' }, p.relay ? 'These are your own words.' : 'The voice wrote this from what you said. Read it before you send it.'),

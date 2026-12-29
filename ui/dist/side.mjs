@@ -1,9 +1,9 @@
 // What stands beside the conversation, and when it opens: a card from the voice or one item in full, then Needs you and what is worked on.
 // The page starts with the conversation alone. The owner opens the rest, or it opens by itself for something new.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.34'
-import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.34'
-import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.34'
+import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.42'
+import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.42'
+import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.42'
 
 const h = React.createElement
 
@@ -35,7 +35,7 @@ export function useSide(v, items, gone) {
   useEffect(() => { // after every drawing: cheap, and nothing is missed
     if (!v.loaded) return
     const was = state
-    set(follow(state, { asks: items.filter((x) => !x.isNew && !x.chose), here: [...items, ...gone], cards: cardsOf(v), busy: isBusy(), sessions: v.sessions.length > 0 }))
+    set(follow(state, { asks: items.filter((x) => x.kind === 'question' && !x.chose), here: [...items, ...gone], cards: cardsOf(v), busy: isBusy(), sessions: v.sessions.length > 0 }))
     if (was.open && !state.open && document.activeElement && document.activeElement.closest('.kv-beside,.kv-sheet')) requestAnimationFrame(toButton)
   })
   return s
@@ -70,8 +70,9 @@ function Card({ card, onOff }) {
 }
 
 // The cards of the voice and the item the owner opened, one at a time. Without either: the question that comes next.
-export function Stage({ v, items, sel, api, navigate, onSent, away, since }) {
+export function Stage({ v, items: all, sel, api, navigate, onSent, away, since }) {
   const [id, setId] = useState('')
+  const items = all.filter((x) => x.kind !== 'approval') // these stand at the foot of the conversation
   const cards = cardsOf(v)
   const newest = cards.length ? cards[0].id : ''
   useEffect(() => { setId('') }, [newest, sel])

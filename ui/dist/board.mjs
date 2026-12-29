@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
-// Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
+// Text from sessions is untrusted: it is only ever rendered as React text. An approval is answered in its own card, see approval.mjs.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261229.34'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.34'
-import { Chevron, Choices, Ghost, Icon } from './parts.mjs?v=0.1.0+dev.20261229.34'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.42'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261229.42'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.42'
+import { Chevron, Choices, Ghost, Icon } from './parts.mjs?v=0.1.0+dev.20261229.42'
 
 const h = React.createElement
 
@@ -13,7 +13,7 @@ export const ago = (at, now = Date.now()) => {
   if (!(at > 1e9) || m < 0) return ''
   return m < 1 ? 'now' : m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : m < 2880 ? 'Yesterday' : `${Math.round(m / 1440)} days`
 }
-const since = (at) => { const t = ago(at); return !t ? '' : t === 'now' ? 'just now' : t === 'Yesterday' ? 'yesterday' : t + ' ago' }
+export const since = (at) => { const t = ago(at); return !t ? '' : t === 'now' ? 'just now' : t === 'Yesterday' ? 'yesterday' : t + ' ago' }
 export const chatOf = (key) => '/chat?sid=' + encodeURIComponent(key)
 const placeOfTask = (t) => (t.kind === 'session' || t.kind === 'chat' ? chatOf(t.target) : '')
 const RESULT = { done: ['check', 'Done'], failed: ['cross', 'Did not work'], stopped: ['cross', 'Stopped'] }
@@ -22,6 +22,7 @@ const RESULT = { done: ['check', 'Done'], failed: ['cross', 'Did not work'], sto
 // One list for tasks and sessions. An item keeps its place while it waits; a new one goes to the end.
 const places = new Map() // id -> its order
 const inPlace = (a, b) => places.get(a.id) - places.get(b.id)
+const foldOf = (id, at, asks) => `${id}@${at}${asks ? '@' + asks.mark : ''}` // another request of the same session is another item
 function asking(v, away) {
   const bot = (t) => (t.kind === 'bot' ? (v.bots.find((b) => b.id === t.target) || {}).name || t.target : '')
   const items = []
@@ -29,13 +30,13 @@ function asking(v, away) {
     const asks = t.status === 'question' || t.status === 'approval'
     if (!asks && (t.told || !RESULT[t.status])) continue
     if (!!t.dismissed !== away) continue
-    items.push({ id: 't:' + t.id, task: t.id, to: { task: t.id }, stamp: t.updated, fold: `${t.id}@${t.updated}`, kind: t.status, title: t.title, by: bot(t),
+    items.push({ id: 't:' + t.id, task: t.id, session: t.target, to: { task: t.id }, stamp: t.updated, fold: foldOf(t.id, t.updated, t.approval), asks: t.approval || null, kind: t.status, title: t.title, by: bot(t),
       text: plain(t.detail), choices: t.status === 'question' ? t.choices || [] : [], at: t.updated, open: placeOfTask(t), canType: t.status === 'question' })
   }
   for (const s of v.sessions) {
     if (!['approval', 'question', 'choice'].includes(s.state) || !!s.dismissed !== away) continue
     // A question the session asks through its own form can only be answered there.
-    items.push({ id: 's:' + s.key, to: { session: s.key }, stamp: s.at, fold: `${s.key}@${s.at}`, kind: s.state === 'approval' ? 'approval' : 'question', title: s.title, by: '',
+    items.push({ id: 's:' + s.key, session: s.key, to: { session: s.key }, stamp: s.at, fold: foldOf(s.key, s.at, s.approval), asks: s.approval || null, kind: s.state === 'approval' ? 'approval' : 'question', title: s.title, by: '',
       text: plain(s.said), choices: s.state === 'choice' ? s.choices : [], at: s.at, open: chatOf(s.key), canType: s.state === 'choice' && s.choices.length > 0 })
   }
   return items
@@ -95,15 +96,15 @@ export function heldOf(v, item) {
 
 // One item in full, on the screen beside the call.
 export function Focus({ item, held = {}, live, next, api, navigate, onSent, onDismiss, err }) {
-  const asks = item.kind === 'question' || item.kind === 'approval'
+  const asks = item.kind === 'question'
   const about = [next || held.next ? 'Next' : '', MARK[item.kind][2], item.by, asks ? ago(item.at) : held.says].filter(Boolean).join(' · ')
-  const open = item.kind === 'approval' ? 'Open to approve' : asks && !item.canType ? 'Open to answer' : 'Open'
+  const open = asks && !item.canType ? 'Open to answer' : 'Open'
   return h('div', { className: 'kv-focus', tabIndex: 0, role: 'group', 'aria-label': item.title },
     h('div', { className: 'kv-focus-k' }, h(Mark, { kind: item.chose ? 'working' : item.kind }), h('small', null, item.chose ? 'Working' : about)), h('h3', null, item.title),
     live && !item.chose && h('div', { className: 'kv-asks-now' }, h(Ghost), 'The voice is asking about this'),
     item.chose ? h('p', { className: 'kv-text' }, `You chose: ${item.chose}`) : [
-      (item.text || item.kind === 'approval') && h('p', { key: 't', className: 'kv-text' }, item.text || 'Wants to run a tool.'),
-      asks && item.kind !== 'approval' && item.canType && h(Answer, { key: item.fold, item, api, onSent }),
+      item.text && h('p', { key: 't', className: 'kv-text' }, item.text),
+      asks && item.canType && h(Answer, { key: item.fold, item, api, onSent }),
       h('div', { key: 'a', className: 'kv-acts' }, item.open && navigate && h('button', { type: 'button', className: 'kv-b', 'aria-label': `${open}: ${item.title}`, onClick: () => navigate(item.open) }, open),
         h('button', { type: 'button', className: 'kv-b text', onClick: onDismiss }, 'Dismiss'))],
     err && h('div', { role: 'alert', className: 'kv-err' }, err))
@@ -155,16 +156,16 @@ export function useDismiss(api, onSent) {
 }
 
 // The same Undo where the list is not in sight.
-export const Undo = ({ away }) => away.gone.length > 0 && h('ul', { className: 'kv-list kv-undo' }, away.gone.map((x) => h(Gone, { key: x.id, item: x, err: away.errs[x.fold], onBack: () => away.put(x, true) })))
+export const Undo = ({ away }) => away.gone.length > 0 && h('ul', { className: 'kv-list kv-undo' }, away.gone.map((x) => h(Gone, { key: 'gone:' + x.fold, item: x, err: away.errs[x.fold], onBack: () => away.put(x, true) })))
 
-export function Needs({ v, items, away, sel, onPick }) {
+export function Needs({ v, items, away, sel, look, onPick }) {
   const just = new Set(away.gone.map((x) => x.fold))
   const list = [...items.filter((x) => !just.has(x.fold)), ...away.gone].sort(inPlace)
   const foot = h(Away, { list: dismissed(v).filter((x) => !just.has(x.fold)), onBack: (x) => away.put(x, true) })
   const left = list.filter((x) => !x.chose && !just.has(x.fold)).length
   return h('section', { className: 'kv-needs', 'aria-label': 'Needs you' }, h('div', { className: 'kv-sec' }, h('h2', null, 'Needs you', list.length > 0 && h('i', null, ' ', left))),
-    !list.length ? h('div', { className: 'kv-list kv-none' }, 'Nothing needs you.') : h('ul', { className: 'kv-list' }, list.map((x) => (just.has(x.fold) ? h(Gone, { key: x.id, item: x, err: away.errs[x.fold], onBack: () => away.put(x, true) })
-      : h(Line, { key: x.id, item: x, held: heldOf(v, x), on: sel === x.id, live: !!v.about && v.about === x.task && !x.chose, onPick: () => onPick(x.id), onDismiss: () => away.put(x), err: away.errs[x.fold] })))), foot)
+    !list.length ? h('div', { className: 'kv-list kv-none' }, 'Nothing needs you.') : h('ul', { className: 'kv-list' }, list.map((x) => (just.has(x.fold) ? h(Gone, { key: 'gone:' + x.fold, item: x, err: away.errs[x.fold], onBack: () => away.put(x, true) })
+      : h(Line, { key: x.id, item: x, held: heldOf(v, x), on: sel === x.id || look === x.id, live: !!v.about && v.about === x.task && !x.chose, onPick: () => onPick(x.id), onDismiss: () => away.put(x), err: away.errs[x.fold] })))), foot)
 }
 
 // -- rows ---------------------------------------------------------------------------------------------------------

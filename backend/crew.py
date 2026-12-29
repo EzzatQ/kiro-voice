@@ -1,6 +1,7 @@
 """The only way to Kiro Crew.
 
-Nothing here answers an approval, changes an approval mode or touches agents, and nothing here ever may.
+Nothing here answers an approval, changes an approval mode or touches agents, and nothing here ever may: the voice's own code holds this.
+The owner's press on an approval goes through approvals.py, which only the page can reach.
 """
 
 from __future__ import annotations
