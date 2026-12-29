@@ -89,6 +89,14 @@ class Grok(unittest.IsolatedAsyncioTestCase):
         await link.quiet()
         self.assertEqual(self.socket.kinds().count("response.create"), 1)
 
+    async def test_a_conversation_is_found_again_by_its_id(self):
+        first, second, third = FakeSocket(), FakeSocket(), FakeSocket()
+        link = await self.start(first, second, third)
+        await Feed(link, first).read({"type": "conversation.created", "conversation": {"id": "one"}})
+        await link.change("bot")
+        await link.change("")
+        self.assertEqual(["conversation_id=one" in url for url, *_ in self.dial.calls], [False, False, True])
+
     async def test_renew_goes_on_with_the_conversation(self):
         first, second = FakeSocket(), FakeSocket()
         link = await self.start(first, second)

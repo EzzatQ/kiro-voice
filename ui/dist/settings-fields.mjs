@@ -68,6 +68,7 @@ export const CSS = `
 .kv-frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,280px);gap:8px 24px;align-items:center}
 .kv-frow.stack{grid-template-columns:minmax(0,1fr);gap:8px}
 .kv-frow-text{min-width:0}
+.kv-linevoices{display:grid;gap:12px}
 .kv-frow-label{font-size:14px;line-height:20px;font-weight:500;color:var(--text-strong,inherit)}
 .kv-help{font-size:13px;line-height:18px;color:var(--muted,inherit);overflow-wrap:anywhere}
 .kv-frow-control{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;min-width:0}

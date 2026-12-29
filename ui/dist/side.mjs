@@ -1,9 +1,9 @@
 // What stands beside the conversation, and when it opens: a card from the voice or one item in full, then Needs you and what is worked on.
 // The page starts with the conversation alone. The owner opens the rest, or it opens by itself for something new.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.14'
-import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.14'
-import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.14'
+import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.15'
+import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.15'
+import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.15'
 
 const h = React.createElement
 

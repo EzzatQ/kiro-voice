@@ -427,7 +427,7 @@ class TalkTools:
         self._jobs.add(job)
         job.add_done_callback(self._jobs.discard)
         say = ("Say in one short line that the owner must confirm the message on the screen." if self._confirm_first
-               else "Say in one short line that you are passing it on, then keep listening.")
+               else "If you have not said so yet, say in a few words, as yourself, that you are on it, then keep listening.")
         return {"status": "accepted", "turnId": last.id, "say": say}
 
     async def _relay(self, last: Utterance, parts: list[Utterance], message: str) -> None:

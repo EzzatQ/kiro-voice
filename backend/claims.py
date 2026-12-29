@@ -13,6 +13,10 @@ NOT_ANSWERED = ("[SESSION EVENT] Check: the question of task {id} is still open 
                 "it, call send_to_task with task_id {id} and their answer now, then say in a few words, in the language you are speaking, that it had not gone "
                 "out yet and now has. If they did not answer it, do nothing and say nothing.")
 ANSWER_WINDOW, ANSWER_CHECKS = 180.0, 2   # how long after a question a reply without a send is suspicious, and how often one question is checked
+NOT_BEGUN = ("[SESSION EVENT] Check: you told the owner that you are on something, but nothing has reached your work since they last spoke. If they asked for it, call "
+             "send_to_task now with their words, and then say in a few words that you have begun. If they asked for nothing, do nothing and say nothing.")
+_DOING = re.compile(r"\bi(?:'m| am)(?: already| right)? on it\b|\b(?:right away|working on it)\b"
+                    r"|\bi(?:'ll| will)(?: now| just)? (?:get (?:right |started )?on|take care of|do (?:that|it)|fix|change|update|add|remove|look into|find out|start|sort)\b", re.I)
 _SENT = re.compile(
     r"\b(?:i(?: just| already| also)* (?:sent|passed (?:\w+ ){0,4}(?:on|along)|forwarded|relayed|(?:told|asked) (?:the|your|it\b|them\b))"
     r"|(?:i(?:'ve| have|'ll| will|'m| am)|it(?:'s| is| has been)|message (?:is|was|has been))(?: just| now| also| already)* "
@@ -50,6 +54,11 @@ def claims_sent(text: str) -> bool:
     text = text.replace("\u2019", "'")
     return bool(_SENT.search(text) or _START.search(text)
                 or any(_SENT_ELSEWHERE.search(s) for s in _SENTENCE.findall(text) if not is_asking(s)))
+
+
+def claims_doing(text: str) -> bool:
+    """For a voice that speaks as the one who does the work."""
+    return bool(_DOING.search(text.replace("\u2019", "'")))
 
 
 def claims_check(text: str) -> bool:

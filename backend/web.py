@@ -629,6 +629,11 @@ async def tasks(request: web.Request) -> dict[str, Any]:
     return await _done(request.app[SERVICES].desk.fresh_view())
 
 
+@route("GET", "/api/voices", Check.OWNER)
+async def line_voices(request: web.Request) -> dict[str, Any]:
+    return await _done(request.app[SERVICES].desk.voices_view())
+
+
 @route("POST", "/api/tasks/seen", Check.OWNER)
 async def task_seen(request: web.Request) -> dict[str, Any]:
     data = _object(request)
