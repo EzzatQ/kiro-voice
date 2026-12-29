@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Take back or merge what waits.** Messages to a session or Bot that is still busy wait for their turn. Say "cancel the last queued message", "merge the queued messages" or "what is still waiting?". This works in a call from the Kiro Voice page, also while you are put through.
 - Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. For any moment, the log shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
 - **What the call is about, and when to move on.** One line on the call page and on the small control names the topic, counts what is new elsewhere and shows when an approval waits. When it is quiet, "Stay on this" and "Next" pop up. The cards under Needs you say what is new, next, heard but still open, or not confirmed.
 - A soft tick when an update waits for its turn, with a switch in Settings, and a clearer sound when an approval waits.
@@ -11,6 +12,7 @@
 
 ### Changed
 
+- A message to a busy Bot, or to a busy session that Kiro Voice did not start, now waits in Kiro Voice and appears in that chat when its turn is over. Kiro Crew does not let an app take such a message back once it is in the chat's own queue. It outlives the call and a restart; after three hours, or if it cannot go out, the voice tells you that it was not sent.
 - A new logo: the purple call card with its eyes and waves.
 - The call page, the small control and the Voice tab show the new logo: its waves move with the sound, and buttons, links, ticks and highlights have the same purple. The app no longer takes the accent colour of the dashboard, which is green by default.
 - The README has a short demo video and a table of contents.

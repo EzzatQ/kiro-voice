@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261228.42'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.1'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.1'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -35,7 +35,7 @@ export const Icon = ({ name }) => h('svg', { className: 'kv-ic', viewBox: '0 0 2
 export const Chevron = () => h('svg', { className: 'kv-chev', viewBox: '0 0 12 12', 'aria-hidden': 'true' }, h('path', { d: 'M4 2l4 4-4 4' }))
 
 // -- what the call is doing ---------------------------------------------------------------------------------------
-const TOOL = { start_task: 'Starting the task', send_to_task: 'Sending it', search_memory: 'Looking in memory', show_card: 'Putting it on screen', put_through: 'Connecting you', stop_task: 'Stopping the task' }
+const TOOL = { start_task: 'Starting the task', send_to_task: 'Sending it', search_memory: 'Looking in memory', show_card: 'Putting it on screen', put_through: 'Connecting you', stop_task: 'Stopping the task', list_queued: 'Looking at what waits', cancel_queued: 'Taking it back', merge_queued: 'Merging the messages' }
 const NO_ANSWER_MS = 10000
 const GIVE_UP_MS = 45000 // then it is simply listening again: a sigh or a "thanks" needs no answer
 export const inCall = (v) => store.isActive(v) || v.status === 'reconnecting'
@@ -275,7 +275,8 @@ export const Choices = ({ list, about, busy, onPick }) => h('div', { className: 
 
 // Everything said. It follows the newest line unless the person scrolled up to read.
 const DID = { list_open: () => 'Checked your sessions', read_session: (x) => (x ? `Read ${x}` : 'Read a session'), read_result: (x) => (x ? `Read the result of ${x}` : 'Read a result'),
-  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task') }
+  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task'),
+  list_queued: () => 'Checked what waits', cancel_queued: (x) => (x ? `Cancelled a waiting message to ${x}` : 'Cancelled a waiting message'), merge_queued: (x) => (x ? `Merged the waiting messages to ${x}` : 'Merged the waiting messages') }
 export function Transcript({ lines, live }) {
   const ref = useRef(null)
   const [reading, setReading] = useState(false)

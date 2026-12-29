@@ -98,8 +98,9 @@ class SaysWhatIsTrue(Base):
         first = await self.o.execute("send_to_task", {"task_id": "Owner's own chat", "text": "yes, approve that"})
         self.assertIn("words cannot give one", first["error"])
         self.assertEqual(self.gw.sent, [])
-        await self.o.execute("send_to_task", {"task_id": "Owner's own chat", "text": "Keep the folder of 2024."})
-        self.assertEqual(len(self.gw.sent), 1)
+        # Words that are not the approval are taken, and wait until its turn is over.
+        self.assertEqual((await self.o.execute("send_to_task", {"task_id": "Owner's own chat", "text": "Keep the folder of 2024."}))["status"], "queued behind its current step")
+        self.assertEqual((self.gw.sent, len(self.o.ledger.outbox.of("mine"))), ([], 1))
 
     async def test_a_card_comes_with_what_to_say(self):
         await self.call()

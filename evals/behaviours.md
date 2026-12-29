@@ -103,6 +103,32 @@ A stopped task stays stopped: waiting messages are taken out first, and a sessio
 - `test_orchestrator.CrewWireTests.test_a_stop_first_takes_the_waiting_messages_out`
 - Real voice: `stop-it`
 
+### queued-messages
+A message to a session or Bot that is still busy waits. The owner can hear what waits, take one back or have all made into one, by voice, also while put through. A cancelled message never runs. When it is not clear which one is meant, nothing is cancelled. A waiting message is never lost without a word: it outlives the call and a restart, and if it cannot go out the owner is told.
+
+- `test_queued.ForABot.test_a_message_to_a_busy_bot_waits_and_then_goes_out_in_turn`
+- `test_queued.ForABot.test_the_last_one_is_cancelled_and_never_goes_out`
+- `test_queued.ForABot.test_all_are_cancelled_and_the_running_answer_is_still_told`
+- `test_queued.ForABot.test_merged_messages_go_out_as_one`
+- `test_queued.ForABot.test_an_unclear_wish_cancels_nothing`
+- `test_queued.ForABot.test_while_put_through_no_name_is_needed_and_a_wrong_one_hits_nobody`
+- `test_queued.ForABot.test_a_question_is_answered_before_what_waits`
+- `test_queued.ForABot.test_hanging_up_changes_nothing`
+- `test_queued.ForABot.test_a_restart_keeps_them_also_between_an_answer_and_the_next_message`
+- `test_queued.ForABot.test_what_can_not_go_out_is_told`
+- `test_queued.ForABot.test_a_refusal_and_a_closed_chat_are_told`
+- `test_queued.ForABot.test_stopping_drops_them_and_says_so`
+- `test_queued.ForAChatTheOwnerUses.test_what_runs_there_is_not_taken_for_the_answer`
+- `test_queued.ForAChatTheOwnerUses.test_a_cancelled_only_message_leaves_no_open_task`
+- `test_queued.ForASessionOfThisApp.test_cancel_in_kiro_crews_own_queue`
+- `test_queued.ForASessionOfThisApp.test_merge_there`
+- `test_queued.ForASessionOfThisApp.test_too_late_changes_nothing_and_is_said`
+- Real voice: `cancel-the-last-queued`
+- Real voice: `merge-the-queued`
+- Real voice: `what-is-queued`
+- Real voice: `take-it-back-from-a-bot`
+- Live (Kiro Crew): send a busy Bot two messages by voice, cancel the last one, and see in its chat that only the first one arrives.
+
 ### sent-means-sent
 The voice says "sent" or "started" only after it happened. A claim without a send is caught and put right, in every language people call in.
 
@@ -255,6 +281,7 @@ Once connected to a Bot, everything the owner says goes there, as one task, and 
 - `test_orchestrator.BotChatTests.test_a_conversation_with_a_connected_bot_is_one_task_and_every_answer_is_told`
 - `test_orchestrator.BotWithAChatTests.test_a_connected_bot_goes_on_in_one_task`
 - `test_orchestrator.BotChatTests.test_a_bots_name_wins_over_a_task_title_with_that_name_in_it`
+- Real voice: `take-it-back-from-a-bot`
 
 ### talk-in-a-bots-chat
 The Talk button of a session is also there in a Bot's own chat, and the call ends when the owner moves on to another Bot.
