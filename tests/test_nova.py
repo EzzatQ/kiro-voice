@@ -175,6 +175,20 @@ class NovaTests(unittest.IsolatedAsyncioTestCase):
         await self.p.hear(b"\0\0")
         self.assertEqual(new.kinds()[-1], "audioInput")
 
+    async def test_each_conversation_keeps_its_own_history(self):
+        await self.feed(*text("u", "USER", "find a flight"))
+        await self.next()
+        self.prompt, self.p.setup.voice = "as the Bot", "amy"
+        await self.p.change("bot")
+        self.assertEqual(self.streams[1].texts(), [("SYSTEM", False, "as the Bot")])
+        self.assertIn('"voiceId": "amy"', json.dumps(self.streams[1].sent))
+        await self.feed(*text("v", "USER", "how high is it"))
+        await self.next()
+        await self.p.change("")
+        self.assertEqual([t for r, _, t in self.streams[2].texts() if r != "SYSTEM"], ["find a flight"])
+        await self.p.change("bot")
+        self.assertEqual([t for r, _, t in self.streams[3].texts() if r != "SYSTEM"], ["how high is it"])
+
     async def test_rest_closes_the_connection_and_the_next_one_knows_the_thread(self):
         await self.feed(*text("u", "USER", "find a flight"), *text("f", "ASSISTANT", "On it."))
         for _ in range(2):

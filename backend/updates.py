@@ -27,6 +27,7 @@ class Stood:
     staying: bool = False
     cut: bool = False
     unsaid: str = ""            # what the voice was about to say, as far as the vendor told it
+    line: str = ""              # whom the owner was put through to
 
 
 @dataclass

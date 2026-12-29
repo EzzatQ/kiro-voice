@@ -25,7 +25,7 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     fail, usage,
     keys: Object.fromEntries(VENDORS.map((v) => [v, saved(v === 'gemini' && keys !== 'none' ? 'wxyz' : '')])),
     config: {
-      provider, language: 'en-US', transcriptionLanguages: ['ar', 'fr'], followSpokenLanguage: false, audioOutput: 'headset', outputDeviceId: '', voiceName: {}, soundCues: true, heldTick: true, greeting: true,
+      provider, language: 'en-US', transcriptionLanguages: ['ar', 'fr'], followSpokenLanguage: false, audioOutput: 'headset', outputDeviceId: '', voiceName: {}, ownVoices: true, lineVoices: {}, soundCues: true, heldTick: true, greeting: true,
       idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '', debugMode: false, debugDays: 0,
     },
     call: {},
@@ -59,6 +59,7 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     },
     'GET /usage': () => usageOf(state.usage, state.config.geminiTier),
     'GET /tasks': board,
+    'GET /voices': () => ({ bots: [{ key: 'research', name: 'Research', voice: 'Puck' }, { key: 'planner', name: 'Trip planner', voice: 'Leda' }], sessions: [{ key: 's1', name: 'Login page', voice: 'Orus' }, { key: 's2', name: 'Weekly report', voice: 'Kore' }] }),
     'DELETE /talk': () => { call().board = { ...call().board, past: { at: 0, lines: [] } }; return board() },
     'POST /tasks/seen': ({ task }) => { const t = (call().tasks || []).find((x) => x.id === task); if (t) t.told = true; return { ok: true } },
     'POST /tasks/dismiss': ({ task, session, back }) => {

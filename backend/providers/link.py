@@ -134,6 +134,7 @@ Event = Sound | Words | Planned | Cut | TurnDone | Call | Dropped | Leaving | Us
 
 class Link:
     name = ""
+    setup: Setup
     cut_within = 3.0        # seconds after the owner's last word in which the service says that it was interrupted
 
     async def open(self) -> None:
@@ -146,6 +147,10 @@ class Link:
 
     async def renew(self) -> None:
         """A new connection for the same conversation."""
+        raise NotImplementedError
+
+    async def change(self, to: str) -> None:
+        """A new connection with the set-up as it is now, for the conversation called *to*: a new one, or one that was left before."""
         raise NotImplementedError
 
     @property

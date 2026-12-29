@@ -103,6 +103,9 @@ def _languages(value: Any) -> list[str]:
     return tags
 
 
+MOST_LINE_VOICES = 300
+
+
 def _voices(value: Any) -> dict[str, str]:
     if not isinstance(value, dict) or not set(value) <= set(VOICE_PROVIDERS):
         raise ValueError(f"must give a voice for: {', '.join(VOICE_PROVIDERS)}")
@@ -113,6 +116,23 @@ def _voices(value: Any) -> dict[str, str]:
             raise ValueError(f"has a voice that {provider} does not offer")
         voices[provider] = found
     return voices
+
+
+def _line_voices(value: Any) -> dict[str, dict[str, str]]:
+    """For each voice service: the voices that the owner chose for Bots and sessions, by key."""
+    if not isinstance(value, dict) or not set(value) <= set(VOICE_PROVIDERS):
+        raise ValueError(f"must give voices for: {', '.join(VOICE_PROVIDERS)}")
+    out: dict[str, dict[str, str]] = {provider: {} for provider in VOICE_PROVIDERS}
+    for provider, chosen in value.items():
+        if not isinstance(chosen, dict) or len(chosen) > MOST_LINE_VOICES:
+            raise ValueError(f"can hold at most {MOST_LINE_VOICES} voices for each service")
+        for key, name in chosen.items():
+            found = voice_name(provider, name) if isinstance(name, str) else None
+            if found is None or not isinstance(key, str) or not 0 < len(key) <= 200 or not key.isprintable():
+                raise ValueError(f"has a voice that {provider} does not offer")
+            if found:
+                out[provider][key] = found
+    return out
 
 
 _SETTINGS: dict[str, tuple[Any, Check]] = {
@@ -135,6 +155,8 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "audioOutput": ("headset", _one_of("headset", "speakers", "speakers-only")),
     "voice": ("", _text(r"[A-Za-z0-9_\-]{1,64}", "is not a valid voice name")),
     "voiceName": (dict.fromkeys(VOICE_PROVIDERS, ""), _voices),
+    "ownVoices": (True, _yes_no),       # each Bot and session that the owner is put through to has its own
+    "lineVoices": ({provider: {} for provider in VOICE_PROVIDERS}, _line_voices),
     "outputDeviceId": ("", _text(r"[A-Za-z0-9+/=_.\-]{1,256}", "is not a valid device id")),
     "idleMinutes": (3, _whole(1, 30)),
     "dailyCapMinutes": (60, _whole(1, 600)),

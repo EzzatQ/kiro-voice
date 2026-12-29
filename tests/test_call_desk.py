@@ -40,7 +40,7 @@ class Desk(CallCase):
     async def test_connect(self):
         await self.say("connect", to="x" * 301)
         self.assertEqual(self.desk.connected, ["x" * 300])
-        self.assertEqual(self.link.all("note"), ["[SESSION EVENT] connected"])
+        self.assertEqual(self.link.all("note"), ["[SESSION EVENT] connected: " + "x" * 300])
         await self.say("connect", to="")
         await self.say("connect", to=None)
         self.assertEqual(self.desk.connected[1:], [""], "empty: back to the voice itself")

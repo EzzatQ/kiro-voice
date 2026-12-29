@@ -96,6 +96,9 @@ class FakeDesk:
     async def fresh_view(self):
         return {"tasks": ["fresh"]}
 
+    async def voices_view(self):
+        return {"bots": [], "sessions": []}
+
     def view(self):
         return {"tasks": []}
 
@@ -279,7 +282,7 @@ class Admission(WebCase):
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.SIGNED}, SIGNED_ONLY)
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.OPEN}, {("GET", "/health")})
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.TICKET}, {("GET", "/ws")})
-        self.assertEqual(len(self.api), 31)
+        self.assertEqual(len(self.api), 32)
         self.assertTrue(all(path.startswith("/api/") for _, path in self.api))
 
     async def test_no_signature(self):
@@ -497,6 +500,7 @@ class AwsRoutes(WebCase):
 class DeskRoutes(WebCase):
     async def test_reading(self):
         self.assertEqual(await self.ask("GET", "/api/tasks"), (200, {"tasks": ["fresh"]}))
+        self.assertEqual(await self.ask("GET", "/api/voices"), (200, {"bots": [], "sessions": []}))
         self.assertEqual(await self.ask("DELETE", "/api/talk"), (200, {"tasks": []}))
         self.assertIn("forget_talk", self.desk.asked)
         self.assertEqual(await self.ask("GET", "/api/briefing"), (200, {"items": 2, "receiving": False}))

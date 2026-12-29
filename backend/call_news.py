@@ -1,7 +1,7 @@
 """What the voice should tell the owner, and when: never over anyone, and nothing new before the subject is over.
 
 News about the subject the owner is on comes at the next pause. News about any other one waits for "next", for the owner
-to go there, or for a rest in which nobody speaks and no tool runs. "Stay on this" stops that rest from counting.
+to go there, or for a rest in which nobody speaks and no tool runs. "Stay on this" stops that rest from counting, and so does being put through to somebody.
 """
 
 from __future__ import annotations
@@ -87,10 +87,10 @@ class NewsQueue:
                  sleep: Callable[[float], Awaitable[Any]], busy: Callable[[], bool] = lambda: False,
                  asked: Callable[[], bool] = lambda: False,
                  cue: Callable[[list[Item], bool], Awaitable[None]] | None = None,
-                 changed: Callable[[], Awaitable[None]] | None = None) -> None:
+                 changed: Callable[[], Awaitable[None]] | None = None, on_line: Callable[[], bool] = lambda: False) -> None:
         self._floor, self._give, self._blocked, self._spawn = floor, give, blocked, spawn
         self._clock, self._sleep, self._busy, self._asked, self._cue = clock, sleep, busy, asked, cue
-        self._changed = changed
+        self._changed, self._on_line = changed, on_line
         self._items: list[Item] = []
         self._telling: _Telling | None = None
         self._put_off: _Telling | None = None    # cut off just now, so "stay on this" can still mean it
@@ -338,7 +338,7 @@ class NewsQueue:
         """Where the current subject stands while others wait."""
         if not any(not self._own(item) for item in self._items):
             return ""
-        if self.staying:
+        if self.staying or self._on_line():      # on the line with one of them, only the owner brings up another
             return STAY
         if self._telling is not None or self._busy() or self._floor.paused or self._blocked() or not self._floor.free:
             return BUSY

@@ -3,6 +3,7 @@
 import unittest
 from unittest import mock
 
+from backend import line
 from backend.orchestrator import INSTRUCTION
 from backend.prompts import talk_instructions
 from backend.reading import Reading
@@ -56,9 +57,13 @@ class TalkRules(unittest.TestCase):
 
     def test_follow_ups_are_answered_from_what_is_known(self):
         first, then, last = (self.text.index(part) for part in (
-            "First check whether what the session said in this conversation already answers the question", "call read_latest and answer from that",
-            "Only if that does not answer it, or the owner tells you to ask or check again, pass the question on"))
+            "First check whether what you wrote or said in this conversation already answers the question", "call read_latest and answer from that",
+            "Only if that does not answer it, or the owner tells you to check again, send the question with relay_user_request"))
         self.assertTrue(first < then < last)
+
+    def test_it_speaks_as_the_session(self):
+        for part in ("Speak as that session, always in the first person", "Never call yourself \"the session\""):
+            self.assertIn(part, self.text)
 
     def test_the_pieces_of_a_request_are_joined(self):
         for part in ("Send the whole request", "join the pieces", "If the request is cut off or unclear, send nothing and ask one short question"):
@@ -117,7 +122,7 @@ class SaysWhatIsTrue(Base):
         self.assertIn("words cannot give one", first["error"])
         self.assertEqual(self.gw.sent, [])
         # Words that are not the approval are taken, and wait until its turn is over.
-        self.assertEqual((await self.o.execute("send_to_task", {"task_id": "Owner's own chat", "text": "Keep the folder of 2024."}))["status"], "queued behind its current step")
+        self.assertEqual((await self.o.execute("send_to_task", {"task_id": "Owner's own chat", "text": "Keep the folder of 2024."}))["status"], line.QUEUED["status"])
         self.assertEqual((self.gw.sent, len(self.o.ledger.outbox.of("mine"))), ([], 1))
 
     async def test_a_card_comes_with_what_to_say(self):

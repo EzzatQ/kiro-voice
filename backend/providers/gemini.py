@@ -41,6 +41,10 @@ class GeminiLink(SocketLink):
     def _resumes(self) -> bool:
         return bool(self._handle)
 
+    def _swap(self, found_by: str) -> str:
+        was, self._handle = self._handle, found_by
+        return was
+
     def _url(self) -> str:
         return URL
 

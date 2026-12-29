@@ -10,8 +10,8 @@ from typing import Any
 
 from .call_floor import OWNER_PAUSE
 from .call_lines import Pieces
-from .claims import (ANSWER_CHECKS, ANSWER_WINDOW, NOT_ANSWERED, NOT_CHECKED, NOT_SENT, SENT_GRACE, SENT_RECENT,
-                     claims_check, claims_sent, is_asking)
+from .claims import (ANSWER_CHECKS, ANSWER_WINDOW, NOT_ANSWERED, NOT_BEGUN, NOT_CHECKED, NOT_SENT, SENT_GRACE, SENT_RECENT,
+                     claims_check, claims_doing, claims_sent, is_asking)
 
 
 def _now() -> float:
@@ -137,6 +137,9 @@ class Reminders:
                 return ""
             asked.checks += 1
             return NOT_ANSWERED.format(id=asked.task)
+        if self._desk.direct:
+            doing = claims_doing(answer) or claims_sent(answer) or claims_check(answer)
+            return NOT_BEGUN if doing and not is_asking(answer) and self._long_ago(self._desk.acted_at) else ""
         if claims_sent(answer) and self._long_ago(self._desk.sent_at):
             return NOT_SENT
         if claims_check(answer) and self._long_ago(self._desk.acted_at):

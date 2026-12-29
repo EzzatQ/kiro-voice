@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import unittest
 
@@ -123,6 +124,30 @@ class Gemini(unittest.IsolatedAsyncioTestCase):
             {"serverContent": None, "toolCall": [], "goAwayy": 1})
         self.assertEqual(got, [Call("1", "send", {"text": "a"}), Call("2", "status", {}), Dropped(["1", "2"]),
                                Leaving("50s")])
+
+    async def test_a_conversation_is_found_again_by_its_handle(self):
+        sockets = [FakeSocket(READY) for _ in range(3)]
+        link = await self.start(*sockets)
+        stream = link.stream()
+        for socket, handle, to in ((sockets[0], "h1", "bot"), (sockets[1], "h2", "")):
+            socket.give({"sessionResumptionUpdate": {"resumable": True, "newHandle": handle}}, {"serverContent": {"turnComplete": True}})
+            await soon(anext(stream))
+            await soon(link.change(to))
+        self.assertEqual([s.sent[0]["setup"]["sessionResumption"] for s in sockets], [{}, {}, {"handle": "h1"}])
+
+    async def test_a_conversation_the_vendor_does_not_take_up_again_begins_anew(self):
+        first, bot, refused, fresh = FakeSocket(READY), FakeSocket(READY), FakeSocket(None), FakeSocket(READY)
+        link = await self.start(first, bot, refused, fresh)
+        stream = link.stream()
+        first.give({"sessionResumptionUpdate": {"resumable": True, "newHandle": "h1"}}, {"serverContent": {"turnComplete": True}})
+        await soon(anext(stream))
+        await soon(link.change("bot"))
+        going_on = asyncio.create_task(anext(stream))
+        await asyncio.sleep(0)
+        await soon(link.change(""))
+        self.assertEqual([s.sent[0]["setup"]["sessionResumption"] for s in (refused, fresh)], [{"handle": "h1"}, {}])
+        fresh.give({"serverContent": {"turnComplete": True}})
+        self.assertEqual(await soon(going_on), TurnDone(), "the call goes on, without a fault")
 
     async def test_renew_resumes_with_the_last_good_handle(self):
         first, second = FakeSocket(READY), FakeSocket(READY)
