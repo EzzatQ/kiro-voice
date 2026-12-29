@@ -491,9 +491,10 @@ async def go_on_after_an_interruption(c: Conversation) -> None:
                     "One thing is open: should the pond be beside the wooden bench, or behind the greenhouse near the fence?", needs_input=True)
     await c.speaks(3)
     c.need("the voice was speaking", c.speaking)
+    mark = len(c.lines)
     await over_the_voice(c, "Sorry, please continue.")
-    c.need("stops when spoken to", c.cuts > 0)
-    rest = await c.listen()
+    rest = await c.listen(mark)     # the service can notice the interruption seconds after the app is quiet
+    c.check("stops when spoken to", c.cuts > 0)
     c.check("tells the rest", has(rest, "pond") or has(c.said(), "pond"))
     asked = len(re.findall("greenhouse", c.said()))
     later = await c.silence(25)
