@@ -217,6 +217,19 @@ Nothing barges in. News on another subject waits until you say "next", ask what 
 - Real voice: `time-to-think`
 - Live (call): let a second session finish while you talk about the first. Are 8 seconds of rest right for you, and 20 after a question?
 
+### your-turn
+After a question, or when the voice asks the owner to go on, it is the owner's turn: more news on the same subject waits 6 seconds, other news 20. While an answer to the owner is due, nothing is told and the page does not offer to move on.
+
+- `test_call_news.OtherSubjects.test_a_question_counts_before_its_caption_comes`
+- `test_call_news.OtherSubjects.test_nobody_moves_on_while_the_owner_waits_for_an_answer`
+- `test_call_news.OtherSubjects.test_more_on_the_same_subject_leaves_the_owner_their_turn`
+- Real voice: `my-turn-first`
+
+### words-before-their-caption
+A service that knows its words before they are heard passes them to the page, which can show them while the voice speaks. They never join the conversation.
+
+- `test_call_news.OtherSubjects.test_the_page_can_show_what_is_about_to_be_said`
+
 ### stay-on-this
 "Stay on this" keeps other updates waiting until you say "next" or go elsewhere. It also works when the voice has just begun on the next subject: that update waits again.
 

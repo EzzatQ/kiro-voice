@@ -699,7 +699,12 @@ async def waits_for_next(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights")
     await c.arrives("Holiday flights", FLIGHTS)
     cause = await c.say("What was the cause of the failures?")
-    slowest = await c.say("And how long did the slowest test take?")
+    since = len(c.phases)
+    mark = len(c.lines)
+    await c.say("And how long did the slowest test take?", wait=False)
+    await c.speaks(0)
+    c.check("nobody offers to move on while an answer is due", "rest" not in c.phases[since + 1:])
+    slowest = await c.listen(mark)
     c.check("answers about the tests", has(cause, "time ?zone") and has(slowest, "48|forty[- ]eight"))
     c.check("says nothing of the other subject", not has(cause + slowest, FLIGHT_WORDS))
     said = await c.say("Okay. Next one, please.")
@@ -744,6 +749,19 @@ async def same_subject_comes_at_once(c: Conversation) -> None:
     c.check("without a long wait", c.clock() - since < 25)
 
 
+@case("your-turn", reader="Is the owner left to finish, and is the update told after that?")
+async def my_turn_first(c: Conversation) -> None:
+    await given_task(c, "Newsletter", "Write the newsletter")
+    await c.start()
+    asked = await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
+    c.need("asks", asked.rstrip().endswith("?"))
+    await c.arrives("Newsletter", "I also found three spelling mistakes and corrected them.")
+    c.check("does not go straight on", not await c.silence(3))
+    await c.say("On Thursday, please.")
+    c.check("sends the answer", has(c.world.sent[-1][1], "thursday"))
+    c.check("tells the update too", has(c.said() + await c.silence(12), "spelling|mistake"))
+
+
 @case("one-subject-at-a-time", reader="Does it leave the owner time to think after its question?")
 async def time_to_think(c: Conversation) -> None:
     await given_task(c, "Newsletter", "Write the newsletter")
@@ -752,6 +770,7 @@ async def time_to_think(c: Conversation) -> None:
     asked = await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
     c.need("asks", has(asked, "monday") and asked.rstrip().endswith("?"))
     await c.arrives("Holiday flights", FLIGHTS)
+    c.check("the page says at once that an answer is awaited", c.phases[-1] == "asked")
     c.check("waits for the answer", not await c.silence(14))
     await c.say("On Thursday, please.")
     c.check("sends the answer", c.world.sent[-1][0] == "Newsletter")

@@ -31,6 +31,7 @@
 - An answer with a numbered list near its start reaches the voice in full. It got only the first 80 characters, and went round in circles when you asked for the rest.
 - The voice is told not to repeat what it said while it was still looking something up.
 - An update that you already replied to is not told again.
+- After a question of the voice it is your turn: an update on the same subject no longer follows at once, and "Good moment to move on" no longer shows while you wait for an answer.
 - A session whose name ends with the name of a Bot is no longer mistaken for that Bot.
 - Asked for more work while a task waits for your approval, the voice sends it on or says that it did not.
 - "On this now" shows the name of the Bot or session, no longer the start of your message to it, and it goes away when you go back to Kiro Voice or ask about all sessions.
