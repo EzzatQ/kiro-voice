@@ -229,6 +229,23 @@ async def speak_as_the_bot(c: Conversation) -> None:
     c.check("without asking again", len(c.world.sent) == sent)
 
 
+@case("a-voice-for-each", reader="Only by ear: are the three voices different? The app's side is checked here.")
+async def each_in_its_voice(c: Conversation) -> None:
+    await c.start()
+    own = c.voice
+    await c.say("Put me through to Research.")
+    c.need("connects", c.did("put_through"))
+    bot = c.voice
+    c.check("the Bot speaks", c.said())
+    await c.say("Now put me through to the login page session.")
+    session = c.voice
+    c.need("the session is on the line", c.desk.line_name() == "Login page")
+    c.check("three voices", len({own, bot, session}) == 3 and bot and session)
+    mark = len(c.lines)
+    await c.say("Back to Kiro Voice, please.")
+    c.check("its own voice again, and it speaks", c.voice == own and c.said(mark))
+
+
 @case("speaks-as-the-one-on-the-line", reader="Is the other session's news left alone, then told as that session's?")
 async def others_wait_while_on_the_line(c: Conversation) -> None:
     await given_task(c, "Holiday flights", "Find flights to Lisbon")

@@ -404,6 +404,11 @@ class Conversation:
         self._call._start_renewal("the evaluation asks for it")
         await self.clock.sleep(4)
 
+    @property
+    def voice(self) -> str:
+        """The voice that the service was asked for on the connection that is open now."""
+        return self._call._link.setup.voice
+
     def did(self, tool: str, since: int = 0) -> list[dict[str, Any]]:
         """The arguments of each call of this tool that worked."""
         return [args for name, args, result in self.calls[since:] if name == tool and not (isinstance(result, dict) and result.get("error"))]

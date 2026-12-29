@@ -148,6 +148,25 @@ test('a new voice for one service keeps the voices of the others', async () => {
   choose(ui, 'Voice', 'Kore'); await settle()
   assert.deepEqual(puts(api), [{ voiceName: { nova: 'leo', gemini: 'Kore' } }])
 })
+test('each Bot and session can get a voice of its own', async () => {
+  answers['GET /voices'] = { bots: [{ key: 'research', name: 'Research', voice: 'Puck' }], sessions: [{ key: 's1', name: 'Login page', voice: 'Orus' }, { key: 's2', name: 'Weekly report', voice: 'Leda' }] }
+  const { ui, api } = open({ lineVoices: { nova: { research: 'amy' }, gemini: { s2: 'Charon' } } })
+  assert.ok(!ui.has('Research'))
+  ui.button('Change who has which voice').props.onClick(); await settle()
+  assert.equal(options(ui, 'Research')[0], 'Automatic: Puck (upbeat)')
+  assert.equal(ui.field('Weekly report').props.value, 'Charon')
+  choose(ui, 'Research', 'Fenrir'); await settle()
+  assert.deepEqual(puts(api).at(-1), { lineVoices: { nova: { research: 'amy' }, gemini: { s2: 'Charon', research: 'Fenrir' } } })
+  choose(ui, 'Another session', 's1'); await settle()
+  choose(ui, 'Login page', 'Zephyr'); await settle()
+  assert.equal(puts(api).at(-1).lineVoices.gemini.s1, 'Zephyr')
+  choose(ui, 'Weekly report', ''); await settle()
+  assert.equal('s2' in puts(api).at(-1).lineVoices.gemini, false)
+  assert.equal(ui.field('Weekly report').props.value, '')
+  ui.field('A voice for each Bot and session').props.onClick(); await settle()
+  assert.deepEqual(puts(api).at(-1), { ownVoices: false })
+  assert.ok(!ui.has('Change who has which voice'))
+})
 const box = (ui, name) => ui.get((n) => n.type === 'label' && text(n) === name).children[0]
 test('languages: three others at most, removable, the default leaves the others', async () => {
   let { ui, api } = open({ transcriptionLanguages: ['de', 'fr'] })

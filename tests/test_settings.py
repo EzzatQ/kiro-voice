@@ -78,7 +78,7 @@ class Config(Case):
             "workAgent": "", "geminiTier": "free", "language": "en-US", "transcriptionLanguages": [],
             "followSpokenLanguage": True, "soundCues": True, "heldTick": True, "greeting": True, "improvePrompts": True,
             "confirmBeforeSending": False, "allowOtherSessions": False, "audioOutput": "headset", "voice": "",
-            "voiceName": {"nova": "", "gemini": "", "grok": "", "openai": ""}, "outputDeviceId": "",
+            "voiceName": {"nova": "", "gemini": "", "grok": "", "openai": ""}, "ownVoices": True, "lineVoices": {"nova": {}, "gemini": {}, "grok": {}, "openai": {}}, "outputDeviceId": "",
             "idleMinutes": 3, "dailyCapMinutes": 60, "debugMode": False, "debugDays": 0})
         self.s.get_config()["transcriptionLanguages"].append("x")
         self.s.get_config()["voiceName"]["nova"] = "x"

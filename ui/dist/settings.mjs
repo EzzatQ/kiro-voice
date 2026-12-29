@@ -1,18 +1,18 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.32'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.32'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261229.32'
-import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261229.32'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261229.32'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261229.32'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261229.32'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261229.32'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261229.32'
-import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261229.32'
-import { ago } from './board.mjs?v=0.1.0+dev.20261229.32'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261229.32'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261229.32'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.34'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261229.34'
+import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261229.34'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261229.34'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261229.34'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261229.34'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261229.34'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261229.34'
+import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261229.34'
+import { ago } from './board.mjs?v=0.1.0+dev.20261229.34'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261229.34'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261229.34'
 
 export { KeyField }
 const h = React.createElement
@@ -71,7 +71,40 @@ function Service({ api, settings, c, id, saver, reload }) {
 }
 
 const deviceOptions = (list, saved, known, kind) => [['', 'System default'], ...(saved && !isPresent(saved, list) ? [[saved, `Saved ${kind}${known ? ' (not connected)' : ''}`]] : []), ...list.map((d) => [d.id, d.label])]
-function Sound({ c, id, saver }) {
+// Who speaks with which voice. Nothing is chosen at first: the app gives each its own.
+function LineVoices({ api, c, id, saver }) {
+  const [who, setWho] = useState(null)
+  const [err, setErr] = useState('')
+  const [added, setAdded] = useState([])
+  const p = c.provider
+  useEffect(() => {
+    let gone = false
+    setAdded([])
+    api.get(`${apiBase}/voices`).then((x) => { if (!gone) { setWho(x); setErr('') } }, (e) => { if (!gone) setErr(errText(e)) })
+    return () => { gone = true }
+  }, [p, c.language, (c.transcriptionLanguages || []).join(), (c.voiceName || {})[p]])
+  if (err) return h('p', { role: 'alert', className: 'kv-err' }, err)
+  if (!who) return h('p', { role: 'status', className: 'kv-help' }, 'Loading')
+  const voices = voiceOptions(p)
+  const chosen = (c.lineVoices || {})[p] || {}
+  const known = [...who.bots, ...who.sessions]
+  const gone = Object.keys(chosen).filter((key) => !known.some((x) => x.key === key)).map((key) => ({ key, name: 'A Bot or session that is not listed now', voice: '' }))
+  const has = (x) => !!chosen[x.key] || added.includes(x.key)
+  const set = (key, voice) => {
+    const { [key]: _was, ...rest } = chosen
+    if (!added.includes(key)) setAdded([...added, key])     // it stays in the list when it goes back to automatic
+    saver.set({ lineVoices: { ...c.lineVoices, [p]: voice ? { ...rest, [key]: voice } : rest } })
+  }
+  const named = (voice) => (voices.find((v) => v.id === voice) || { label: 'the voice above' }).label
+  const row = (x, i) => h(Select, { key: x.key, id: id(`line-voice-${i}`), label: x.name, value: chosen[x.key] || '',
+    options: [['', x.voice ? `Automatic: ${named(x.voice)}` : 'Automatic'], ...voices.map((v) => [v.id, v.label])], onChange: (voice) => set(x.key, voice) })
+  const rest = who.sessions.filter((x) => !has(x))
+  return h('div', { className: 'kv-linevoices' }, [...who.bots, ...who.sessions.filter(has), ...gone].map(row),
+    !who.bots.length && !who.sessions.length && h('p', { className: 'kv-help' }, 'There are no Bots or sessions yet.'),
+    rest.length > 0 && h(Select, { id: id('line-voice-add'), label: 'Another session', help: 'Choose one to give it a voice of your choice.', value: '', options: [['', 'Choose a session'], ...rest.map((x) => [x.key, x.name])], onChange: (key) => key && setAdded([...added, key]) }))
+}
+
+function Sound({ api, c, id, saver }) {
   const [out, setOut] = useState({ supported: true, labelled: true, devices: [] })
   const [mics, setMics] = useState([])
   const [mic, setMic] = useState(read(LS_MIC, ''))
@@ -93,6 +126,7 @@ function Sound({ c, id, saver }) {
   const p = c.provider
   const voices = voiceOptions(p)
   const voice = (c.voiceName || {})[p] || ''
+  const [listing, setListing] = useState(false)
   return h(React.Fragment, null,
     h(Select, { id: id('mic'), label: 'Microphone', help: 'For this browser only.', value: mic, options: deviceOptions(mics, mic, known, 'microphone'), onChange: (x) => { write(LS_MIC, x); setMic(x); saver.saved() } }),
     h(Select, { id: id('speaker'), label: 'Speaker', help: out.supported ? 'Where you hear the voice.' : 'This browser cannot list speakers. The voice uses the one your system uses.', value: c.outputDeviceId || '', disabled: !out.supported,
@@ -103,6 +137,10 @@ function Sound({ c, id, saver }) {
     h(Row, { id: id('check'), group: true, stack: true, label: 'Sound check', help: 'See if the microphone hears you, and play a sound.' }, h(SoundCheck, { speaker: c.outputDeviceId, onHeard: () => look(listOutputs) })),
     voices.length > 0 && h(Select, { id: id('voice'), label: 'Voice', help: `For ${PROVIDER_LABEL[p]}.`, value: voice,
       options: [['', 'Default voice'], ...(voice && !voices.some((v) => v.id === voice) ? [[voice, `${voice} (not listed)`]] : []), ...voices.map((v) => [v.id, v.label])], onChange: (x) => saver.set({ voiceName: { ...c.voiceName, [p]: x } }) }),
+    voices.length > 0 && h(Switch, { id: id('own-voices'), label: 'A voice for each Bot and session', help: 'When you are put through to one, it speaks with its own voice. When this is off, all speak with the voice above.', on: c.ownVoices !== false, onChange: (ownVoices) => saver.set({ ownVoices }) }),
+    voices.length > 0 && c.ownVoices !== false && h(Row, { id: id('line-voices'), group: true, label: 'Who has which voice', help: 'The app picks them. You can choose others.' },
+      h('button', { type: 'button', className: 'kv-b', 'aria-expanded': listing, 'aria-controls': id('line-voice-list'), 'aria-label': listing ? 'Close the list of voices' : 'Change who has which voice', onClick: () => setListing(!listing) }, listing ? 'Close' : 'Change')),
+    voices.length > 0 && c.ownVoices !== false && listing && h('div', { id: id('line-voice-list') }, h(LineVoices, { api, c, id, saver })),
     h(Switch, { id: id('cues'), label: 'Call sounds', help: 'A short tone when a call starts and ends, and when an approval waits.', on: c.soundCues !== false, onChange: (soundCues) => saver.set({ soundCues }) }),
     c.soundCues !== false && h(Switch, { id: id('held'), label: 'Tick for updates', help: 'A soft tick when something new waits until your topic is done.', on: c.heldTick !== false, onChange: (heldTick) => saver.set({ heldTick }) }),
     h(Switch, { id: id('greeting'), label: 'Spoken greeting', help: 'The voice says hello when a call starts.', on: c.greeting !== false, onChange: (greeting) => saver.set({ greeting }) }))

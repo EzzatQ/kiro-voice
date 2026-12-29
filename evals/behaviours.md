@@ -62,6 +62,20 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `others-wait-while-on-the-line`
 - Real voice: `put-me-through`
 
+### a-voice-for-each
+Each Bot and session speaks with a voice of its own when the owner is put through to it, with every voice service. Without a choice they differ from each other and from Kiro Voice as far as the service has voices for the owner's languages, and stay the same from call to call. In Settings the owner picks others or turns it off.
+
+- `test_voices.Picking.test_everybody_sounds_different`
+- `test_voices.Picking.test_a_session_does_not_sound_like_a_bot_while_there_are_others`
+- `test_voices.Picking.test_it_stays_from_call_to_call`
+- `test_voices.Picking.test_the_owners_choice_wins_and_nobody_else_gets_it`
+- `test_voices.Picking.test_a_voice_that_speaks_the_language`
+- `test_voices.OnTheLine.test_the_voice_changes_with_the_line_and_back`
+- `test_voices.ForSettings.test_the_list`
+- `test_voices.ForSettings.test_what_can_be_saved`
+- `settings.test.mjs: each Bot and session can get a voice of its own`
+- Real voice: `each-in-its-voice`
+
 ### kiro-voice-folder
 A session that a call starts is filed in one "Kiro Voice" folder. A folder that fails never stops the task.
 

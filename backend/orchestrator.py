@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import briefing, line
+from . import briefing, line, voices
 from .board import WAITS, Board, asks as is_question, choices, labels, question, state
 from .crew import CrewError
 from .live import MAX_ANSWER, cut_short, only_start, same_reply
@@ -570,6 +570,25 @@ class Orchestrator:
     def line_key(self) -> str:
         found = self.line_topic()
         return found[0] if found else ""
+
+    def voice_key(self, key: str) -> str:
+        """A Bot is known by its id and by its chat, and has one voice."""
+        return next((b["id"] for b in self.bots if key and key in (b["id"], b["thread"])), key)
+
+    def voice(self, provider: str, key: str) -> str:
+        """For the voice service: the voice of the one with this key, "" being Kiro Voice itself."""
+        return voices.voice_of(self._settings.get_config(), provider, [b["id"] for b in self.bots], self.voice_key(key))
+
+    async def voices_view(self) -> dict[str, Any]:
+        """For Settings: who can have a voice of its own, and which one each has now without a choice."""
+        await self.fresh_view()
+        config = self._settings.get_config()
+        provider = config["provider"]
+        config = {**config, "ownVoices": True, "lineVoices": {provider: {}}}
+        bots = [b["id"] for b in self.bots]
+        sessions = sorted((r for r in self.board.rows if not r.get("bot")), key=lambda r: -(r.get("last_ts") or 0))[:100]
+        return {"bots": [{"key": b["id"], "name": b["name"], "voice": voices.voice_of(config, provider, bots, b["id"])} for b in self.bots],
+                "sessions": [{"key": r["key"], "name": safe_line(r["title"], 80), "voice": voices.voice_of(config, provider, bots, r["key"])} for r in sessions]}
 
     async def line_opens(self, talk: list[tuple[str, str]]) -> None:
         """Before the voice becomes the one on the line: what that one wrote last, and what was said so far."""

@@ -276,6 +276,9 @@ class FakeDesk:
             self.direct = key
         return self.problem
 
+    def voice(self, provider, key) -> str:
+        return f"{provider}-{key}" if key else ""
+
     def line_key(self) -> str:
         return self.direct
 

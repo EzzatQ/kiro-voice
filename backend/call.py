@@ -489,7 +489,7 @@ class Call:
             tools = TOOLS
         self._background_tools = {tool["name"] for tool in tools if tool.get("async")}
         setup = links.Setup(instructions=instructions, tools=tools, language=config["language"],
-                            voice=config["voiceName"].get(provider, ""), also_spoken=others, trace=self._trace)
+                            voice=self._voice_of(self.focus, config, provider), also_spoken=others, trace=self._trace)
         if provider == "nova":
             setup.aws_profile, setup.aws_region = config["awsProfile"], config["awsRegion"]
             setup.patience = config["patience"]
@@ -1016,6 +1016,9 @@ class Call:
         await self._show_topic()
         await self._change_line("")
 
+    def _voice_of(self, key: str, config: dict[str, Any], provider: str) -> str:
+        return self._all_desk.voice(provider, key) if self._all_desk is not None else config["voiceName"].get(provider, "")
+
     async def _change_line(self, words: str, *, greet: bool = True) -> None:
         """The voice becomes the one the owner is put through to, or itself again, in a conversation of its own."""
         async with self._changing:
@@ -1033,6 +1036,7 @@ class Call:
             if self._reminders is not None:
                 self._reminders.cut()
             link.setup.tools = desk.tools
+            link.setup.voice = self._voice_of(key, self._config, self._provider)
             self._background_tools = {tool["name"] for tool in desk.tools if tool.get("async")}
             self._start_renewal("the owner is put through" if key else "the owner is back", to=key)
             if greet:
