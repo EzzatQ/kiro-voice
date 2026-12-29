@@ -607,8 +607,9 @@ A call can be typed. The microphone stays closed until it is turned on.
 ## The call page
 
 ### logo-on-the-call-page
-The top of the call and the small character are the logo: its eyes, its waves and its own purple, whatever the accent of the dashboard is. The band is bright while the voice speaks and darker while it listens.
+The top of the call and the small character are the logo: its eyes, its waves and its own purple, whatever the accent of the dashboard is. The band is bright while the voice speaks and darker while it listens. Its waves are smooth curves in every window, however wide.
 
+- `band.test.mjs: the waves have no corners, however wide the window is`
 - `logo.test.mjs: the character in the pages is the logo: the same waves and colours`
 - `ui/logo.spec.mjs: the band is the logo`
 
