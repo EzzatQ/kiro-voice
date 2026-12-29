@@ -1,21 +1,21 @@
 // The one call of the page. It lives here and not in a view, because it goes on while the person looks elsewhere.
-import { Line } from './line.mjs?v=0.1.0+dev.20261229.9'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.9'
-import { declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.9'
-import { chime } from './chimes.mjs?v=0.1.0+dev.20261229.9'
-import { keepAwake, onPhone } from './awake.mjs?v=0.1.0+dev.20261229.9'
-import { clientLog } from './report.mjs?v=0.1.0+dev.20261229.9'
-import { BUILD } from './build.mjs?v=0.1.0+dev.20261229.9'
-import { Comeback } from './comeback.mjs?v=0.1.0+dev.20261229.9'
-import { EMPTY, NO_PAST, OVER, isActive as active, reduce } from './reduce.mjs?v=0.1.0+dev.20261229.9'
-import { config, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.9'
-import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.1.0+dev.20261229.9'
-import { watchPage } from './place.mjs?v=0.1.0+dev.20261229.9'
+import { Line } from './line.mjs?v=0.1.0+dev.20261229.31'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.31'
+import { declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.31'
+import { chime } from './chimes.mjs?v=0.1.0+dev.20261229.31'
+import { keepAwake, onPhone } from './awake.mjs?v=0.1.0+dev.20261229.31'
+import { clientLog } from './report.mjs?v=0.1.0+dev.20261229.31'
+import { BUILD } from './build.mjs?v=0.1.0+dev.20261229.31'
+import { Comeback } from './comeback.mjs?v=0.1.0+dev.20261229.31'
+import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.1.0+dev.20261229.31'
+import { config, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.31'
+import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.1.0+dev.20261229.31'
+import { watchPage } from './place.mjs?v=0.1.0+dev.20261229.31'
 
 export { BUILD }
-export { SHORTCUTS, placeOf } from './place.mjs?v=0.1.0+dev.20261229.9'
-export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.9'
-export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.1.0+dev.20261229.9'
+export { SHORTCUTS, placeOf } from './place.mjs?v=0.1.0+dev.20261229.31'
+export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.31'
+export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.1.0+dev.20261229.31'
 
 const PAGE = '/apps/kiro-voice'
 const ANSWER_MS = 45000 // from a started line to the backend's `listening`
@@ -94,13 +94,15 @@ function hear(e) {
       if (state.starting) { end({ error: e.message || 'The call was refused.', code: e.code || 'connect' }, true); return }
       if (c.wait) { c.wait.fail(coded(e.message || 'The call was refused.', e.code || 'connect', { final: !!e.code && !['connect', 'offline', 'provider_closed'].includes(e.code) })); return }
       c.direct = null
+      c.files = []
       break
     case 'closed':
       if (c.wait && c.back.busy && ['', 'provider_closed'].includes(e.reason || '')) { c.wait.fail(coded('The call was closed.', 'connect')); return }
       end({ ...reduce(state, e), ...(state.starting && !e.reason ? { code: 'connect' } : {}) }, true)
       return
     case 'transcript': if (e.text && (e.role === 'user' || document.visibilityState === 'hidden')) c.back.heard(); break
-    case 'tasks': e = keepDirect(e); break
+    case 'tasks': e = keepDirect(e); if (c.again) e = { ...e, past: state.past }; break // the past then holds what this call shows already
+    case 'attached': e = { ...e, url: e.kind === 'file' ? pictureOf(c, e.name) : '' }; break
     case 'held': heldSound(e.kind); return
     default:
   }
@@ -137,9 +139,8 @@ function keepDirect(e) {
 
 function listening(e) {
   const c = call
-  const again = c.back.busy
   const { wait } = c
-  set({ ...reduce(state, e), since: state.since || Date.now(), error: '', code: '', ...(again && !state.sessionKey ? { lines: [] } : {}) })
+  set({ ...reduce(state, e), since: state.since || Date.now(), error: '', code: '' })
   if (!c.begun) {
     c.begun = c.sounded = true
     const ms = cues() ? chime('start', c.output) : 0
@@ -156,7 +157,8 @@ function listening(e) {
 // -- starting and ending ------------------------------------------------------------------------------------------
 export async function start({ api, provider, sessionKey = '', halfDuplex = false, audio, stay = false, first = '', to = '', mic = true }) {
   if (call) { set({ error: 'A call is running already. End it before you start another.' }); return }
-  const c = call = { api, options: { provider, sessionKey, halfDuplex, audio: audio || {}, mic }, output: config().outputDeviceId || '', to, first, line: null }
+  const c = call = { api, options: { provider, sessionKey, halfDuplex, audio: audio || {}, mic }, output: config().outputDeviceId || '', to, first, line: null, files: [] }
+  state.lines.forEach((l) => { if (l.url) URL.revokeObjectURL(l.url) })
   const { tasks, bots, sessions, sessionCount, sessionTotal, events, cards, past, ttfa } = state
   set({ ...EMPTY, tasks, bots, sessions, sessionCount, sessionTotal, events, cards, past, ttfa, provider, sessionKey, stay: !!stay, status: 'connecting', starting: true, noMic: !mic })
   c.back = new Comeback(comebackOf(c))
@@ -195,15 +197,17 @@ function lost(e) {
   const c = call
   if (c.back.busy && c.wait && e.code !== 4001) { c.wait.fail(coded('The connection broke.', 'connect')); return }
   if (state.starting && e.code !== 4001) { end({ error: 'The connection to Kiro Voice broke.', code: 'connect' }, true); return }
-  note('dropped', `code=${e.code} away=${c.back.awaySeconds}s`)
+  note('dropped', `code=${e.code}${e.why ? ` why=(${e.why})` : ''} away=${c.back.awaySeconds}s`)
   if (e.code === 4001 || state.paused || !(c.back.busy || ['listening', 'reconnecting'].includes(state.status))) { end(reduce(state, e), true); return }
   c.options = { ...c.options, mic: !state.noMic }
   c.begun = false
+  c.again = true
+  c.files = []
   c.toDone = false
   c.to = state.directKey || c.to || ''
   c.direct = c.to ? { key: c.to, until: Infinity } : null
   dropLine()
-  set({ status: 'reconnecting', mic: null, chip: '', tool: '', toolAt: 0, waitAt: 0, pending: null, pendingShownAt: 0, error: '', code: '' })
+  set({ ...broken(state), status: 'reconnecting', mic: null, chip: '', tool: '', toolAt: 0, waitAt: 0, pending: null, pendingShownAt: 0, error: '', code: '' })
   refreshChip()
   c.back.lost()
 }
@@ -260,7 +264,15 @@ export function sendText(text) {
 }
 
 const send = (message) => { if (call && call.line) call.line.sendJson(message) }
-export function attach(kind, name, body) { send({ t: 'attach', kind, name, body }) }
+// `picture`: the address of a picture in this browser, for the conversation. The backend answers in the same order.
+export function attach(kind, name, body, picture = '') {
+  if (call) call.files.push({ name, picture })
+  send({ t: 'attach', kind, name, body })
+}
+function pictureOf(c, name) {
+  const i = c.files.findIndex((f) => f.name === name)
+  return i < 0 ? '' : c.files.splice(i, 1)[0].picture
+}
 
 export const next = () => send({ t: 'next' })
 export const stayOn = () => send({ t: 'stay' })

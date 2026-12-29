@@ -1,10 +1,10 @@
 // Talking to one session: the panel beside it, and the card that asks before anything is sent.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.9'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.9'
-import { Band, CallBand, Ghost, Icon, Keys, Transcript, errText, inCall, nameOf, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.9'
-import { startOptions } from './call.mjs?v=0.1.0+dev.20261229.9'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.9'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.31'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.31'
+import { Band, CallBand, Ghost, Icon, Keys, TalkingTo, Transcript, errText, inCall, nameOf, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.31'
+import { startOptions } from './call.mjs?v=0.1.0+dev.20261229.31'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.31'
 
 const h = React.createElement
 export const PAGE = '/apps/kiro-voice'
@@ -97,7 +97,7 @@ export function VoiceControls({ api, sessionKey, navigate }) {
   const button = (label, onClick, tone = 'main') => h('button', { type: 'button', className: 'kv-b ' + tone, onClick }, label)
 
   if (active && mine) {
-    return h('section', { className: 'kv-pane kv-panel', 'aria-label': 'Call' }, h(CallBand, { v, who: h('span', null, `Talking to ${name}`) }),
+    return h('section', { className: 'kv-pane kv-panel', 'aria-label': 'Call' }, h(CallBand, { v, who: h(TalkingTo, { name }) }),
       h('div', { className: 'kv-in' }, captions ? h(Transcript, { lines: v.lines.filter((l) => l.role === 'did' || (l.text || '').trim()), live: true }) : h('div', { className: 'kv-gap' }, h('small', null, 'Captions are hidden.')),
         v.error && h('div', { className: 'kv-between kv-err', role: 'alert' }, v.error),
         v.notice && h('div', { className: 'kv-between', role: 'status' }, h('small', null, v.notice)),
