@@ -1,10 +1,10 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.19'
-import { ahead, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.19'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.19'
-import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.19'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.20'
+import { ahead, awaySays, Back, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, isHere, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.20'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.20'
+import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.20'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -160,7 +160,7 @@ function useSays(v) {
 }
 // Something waits for an answer right now, and shows here.
 const asks = (v, items) => !!(v.error || v.pending || asked(v, items) || canMove(v))
-const asked = (v, items) => v.about && items.find((x) => x.task === v.about && x.choices.length > 0)
+const asked = (v, items) => v.about && items.find((x) => x.task === v.about && x.choices.length > 0 && isHere(v)(x))
 const HOLD = 'A message waits for your OK. Open the call to send it.'
 
 function Panel({ v, resize }) {
@@ -173,7 +173,7 @@ function Panel({ v, resize }) {
   if (plan && !goesOn && lines.length > 1) lines.shift()
   const items = waiting(v).filter((x) => !x.chose)
   const about = asked(v, items)
-  const waits = asks(v, items) || items.some((x) => x.kind === 'approval' && !closed.has(x.fold))
+  const waits = asks(v, items) || items.some((x) => x.kind === 'approval' && !closed.has(x.fold) && isHere(v)(x))
   const own = useRef(null)
   useEffect(() => {
     if (waits || !forAnswer) return undefined
@@ -189,7 +189,7 @@ function Panel({ v, resize }) {
       v.error ? h('p', { className: 'kv-err', role: 'alert' }, v.error) : v.pending && h('p', { role: 'alert' }, HOLD),
       lines.map((l, i) => h('p', { key: i, className: l.role === 'user' ? 'me' : 'it' }, h('b', null, l.role === 'user' ? 'You' : 'Kiro'), ' ', tail(l.text), goesOn && l === latest && [' ', h(React.Fragment, { key: 'p' }, plan)])),
       plan && !goesOn && h('p', { className: 'it' }, h('b', null, 'Kiro'), ' ', plan),
-      v.direct ? link('Back to Kiro Voice', () => store.connect('')) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
+      v.direct ? h(Back, { v, className: 'kvf-link' }) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
     about && api && h('div', { className: 'kvf-ask', role: 'group', 'aria-label': about.title }, h('strong', null, about.title), h(Answer, { key: about.fold, item: about, api, small: true })),
     h(MoveOn, { v, mini: true }),
     h('div', { className: 'kvf-acts', onClick: () => { forAnswer = false } }, // who uses it wants it open
@@ -230,7 +230,8 @@ function Mini({ v, resize }) {
   const [, again] = useState(0)
   const items = waiting(v).filter((x) => !x.chose)
   const about = asked(v, items)
-  const keys = items.filter((x) => x.kind === 'approval')
+  const keys = items.filter((x) => x.kind === 'approval' && isHere(v)(x))
+  const there = awaySays(v)
   const f = v.flow
   const resting = canMove(v)
   const fresh = keys.filter((x) => !closed.has(x.fold))
@@ -246,7 +247,7 @@ function Mini({ v, resize }) {
   const n = f ? f.fresh : items.length
   const off = v.muted || v.noMic
   const says = [label, v.noMic && 'microphone off', keys.length > 0 && (keys.length === 1 ? 'an approval waits' : `${keys.length} approvals wait`),
-    items.length > 0 && (items.length === 1 ? '1 thing needs you' : `${items.length} things need you`)].filter(Boolean).join(', ')
+    there || items.length > 0 && (items.length === 1 ? '1 thing needs you' : `${items.length} things need you`)].filter(Boolean).join(', ')
   return h(Frame, { small: true }, pop,
     h(Face, { asleep: v.paused || v.starting || v.status === 'reconnecting', speaking: name === 'speaking', label: 'Open the call control', says, onClick: (e) => { const back = asks(v, items) || fresh.length > 0; resize(false, e.currentTarget.closest('.kvf')); forAnswer = back } }),
     h('span', { className: 'kv-sr', role: 'status' }, label),
@@ -265,6 +266,7 @@ const CSS = `
 .kvf-text,.kv .kvf-text{display:grid;gap:4px;justify-items:start;padding:22px 14px 0;overflow-wrap:anywhere}
 .kvf-text b{font-weight:400;color:var(--muted,inherit)}
 .kv .kvf-link{margin-top:2px;padding:2px 0;border:0;background:none;text-decoration:underline;text-align:left}
+.kvf-link .kv-back-n{display:inline-block;text-decoration:none}
 .kvf-ask{display:grid;gap:8px;margin:10px 14px 0;padding:10px 12px;border-radius:10px;background:var(--accent-subtle,transparent)}
 .kvf-ask strong{font-weight:600;color:var(--text-strong,inherit)}
 .kv.kvf .kv-b{min-height:34px}

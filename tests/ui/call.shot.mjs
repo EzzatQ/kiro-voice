@@ -1035,6 +1035,45 @@ await topic({})
 check(await float.getByRole('group').count() === 0 && await float.locator('.kvf-dot').innerText() === '2', 'it leaves when the quiet ends, and the number says what is new')
 })
 
+// Put through to somebody: nothing about the others opens or pops up, only a number says that something waits in Kiro Voice.
+for (const [size, width, height] of [['computer', 1360, 800], ['phone', 390, 844], ['low', 1100, 560]]) section(`elsewhere ${size}`, async () => {
+const task = (id, title, status, more = {}) => ({ id, title, kind: 'session', target: 'dashboard:m-' + id, status, detail: 'Which one should it be?', choices: [], told: true, updated: 3, ...more })
+const board = { ...BOARD, sessions: [], events: [], cards: [] }
+const page = await open({ theme: size === 'low' ? 'light' : 'dark', width, height, touch: size === 'phone', data: { TASKS: [task('login', 'Login test', 'working')], BOTS, BOARD: board } })
+const wait = (id, title, kind) => ({ id: 'n-' + id, key: 'dashboard:m-' + id, task: id, title, kind, state: 'new' })
+const line = { topic: { key: 'dashboard:m-login', title: 'Login test' }, line: 'dashboard:m-login', phase: 'stay', left: null, approval: null }
+const tasks = (list) => push(page, { t: 'tasks', ...board, bots: BOTS, tasks: list, direct: 'Login test', directKey: 'dashboard:m-login' })
+await start(page)
+await tasks([task('login', 'Login test', 'working')])
+await push(page, { t: 'topic', ...line, waiting: [] }, ...said('user', 'Put me through to the login test.'), ...said('assistant', 'Hi. I am still running the tests.'))
+const back = page.getByRole('button', { name: /^Back to Kiro Voice/ })
+await back.waitFor()
+check(await back.innerText() === 'Back to Kiro Voice', 'no number while nothing waits')
+const others = [task('login', 'Login test', 'working'), task('app', 'Mobile app release', 'question', { choices: ['Today', 'Tomorrow'], told: false, updated: 4 }), task('db', 'Database move', 'approval', { told: false, updated: 5 })]
+await tasks(others)
+await push(page, { t: 'topic', ...line, approval: { title: 'Database move', count: 1 }, waiting: [wait('db', 'Database move', 'approval'), wait('app', 'Mobile app release', 'question')] })
+await back.getByText('2 new').waitFor()
+await page.waitForTimeout(400)
+check(await page.locator('.kv-beside,.kv-sheet,.kv-appr,.kv-apprs').count() === 0, 'nothing about the others opens')
+check(await page.getByRole('button', { name: 'Next', exact: true }).count() === 0, 'no Next while put through')
+check(await page.getByText('Approval waits').count() === 0, 'no approval of others in the topic line')
+await page.screenshot({ path: `${out}/elsewhere-${size}.png` })
+await accessible(page, `elsewhere ${size}`)
+await page.evaluate(() => window.__leave())
+const float = page.getByRole('region', { name: 'Kiro Voice call', exact: true })
+await float.getByText('2 new').waitFor()
+await page.screenshot({ path: `${out}/elsewhere-${size}-float.png` })
+await accessible(page, `elsewhere ${size} small control`)
+await button(float, 'Minimize').click()
+await page.waitForTimeout(250)
+check(await float.getByRole('group').count() === 0 && await float.locator('.kvf-dot').innerText() === '2', 'minimized, only the number')
+await page.screenshot({ path: `${out}/elsewhere-${size}-minimized.png` })
+await accessible(page, `elsewhere ${size} minimized`)
+await float.getByRole('button', { name: /2 updates in Kiro Voice/ }).click()
+await float.getByRole('button', { name: /^Back to Kiro Voice/ }).click()
+check((await sent(page, 'connect')).at(-1).to === '', 'the number stands on the way back')
+})
+
 section('light', async () => {
   let page
   const { part, needsYou, side, box, float, last, asked } = finders(() => page)

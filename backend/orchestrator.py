@@ -343,6 +343,7 @@ class Orchestrator(QueueTools):
         self.zone = ""                   # the time zone of the browser the owner calls from
         self._listener: Listener | None = None
         self._changed: Changed | None = None
+        self._meanwhile: list[str] = []     # what the owner did on the screen about others while put through to somebody
         self.tell_voice: Callable[[str], Awaitable[None]] | None = None   # set by the call: a note for the voice about something done on screen
         self._watch: asyncio.Task[None] | None = None
         self._bot_turns: dict[str, asyncio.Task[None]] = {}
@@ -391,6 +392,7 @@ class Orchestrator(QueueTools):
         if self._listener != listener:  # a bound method is a new object each time it is read: compare, never "is"
             return  # a newer call already took over
         self._listener = self._changed = self.tell_voice = None
+        self._meanwhile = []
         self._connect("")
         self._hold(recent, seconds, stood)
         self.ledger.call_over()
@@ -694,7 +696,9 @@ class Orchestrator(QueueTools):
         """What the voice is told once the line has changed. *talk*: what was said on the line that the owner left."""
         if self.direct:
             return line.came(self.line_name(), words)
-        return line.went(left, self._end_of(as_talk(talk), line.TALK_CLIP - 200) if talk else "", words)
+        done, self._meanwhile = "".join(f"{x}\n" for x in self._meanwhile), []
+        return line.went(left, self._end_of(as_talk(talk), line.TALK_CLIP - 200) if talk else "", words,
+                         f"Meanwhile, on the screen:\n{done}Do not ask about that again.\n" if done else "", bool(self.untold()))
 
     async def search(self, text: str) -> dict[str, Any]:
         await self.refresh_board()
@@ -730,10 +734,12 @@ class Orchestrator(QueueTools):
         self.updates.dismiss(target, away)
         self.ledger.save()
         await self._push()
-        if away and self.tell_voice is not None:
-            await self.tell_voice(f"[SESSION EVENT] The owner dismissed the question of '{safe_line(title, 60)}' on the screen. It was not answered, and nothing "
-                                  "was sent to the session. Do not ask about it again and do not bring it up by yourself. If you were just asking about it, "
-                                  "say 'okay' and go on; otherwise say nothing.")
+        if away:
+            name = safe_line(title, 60)
+            await self._tell(target, f"The owner dismissed the question of '{name}'. It was not answered.",
+                             f"[SESSION EVENT] The owner dismissed the question of '{name}' on the screen. It was not answered, and nothing "
+                             "was sent to the session. Do not ask about it again and do not bring it up by yourself. If you were just asking about it, "
+                             "say 'okay' and go on; otherwise say nothing.")
         return {"status": "ok"}
 
     def tool_target(self, name: str, args: Any, result: dict[str, Any]) -> str:
@@ -1413,12 +1419,20 @@ class Orchestrator(QueueTools):
             self._set(task, WORKING, "", told=True)
         return dict(HAS_TO_WAIT) if queued else {"status": "sent"}
 
-    async def _answered(self, title: str, text: str) -> None:
+    async def _tell(self, key: str, briefly: str, text: str) -> None:
+        """For the voice, about something the owner did on the screen. With somebody else on the line it is for Kiro Voice, later."""
+        if self.direct and key != self.line_key():
+            self._meanwhile = [*self._meanwhile, briefly][-10:]
+        elif self.tell_voice is not None:
+            await self.tell_voice(text)
+
+    async def _answered(self, key: str, title: str, text: str) -> None:
         """The voice must not go on asking what the owner just answered with a button."""
-        if self.tell_voice is not None:
-            await self.tell_voice(f"[SESSION EVENT] The owner answered '{safe_line(title, 60)}' on the screen and the answer was sent. "
-                                  "Do not ask about it again and do not send it. If you were just asking about it, say 'got it' and go on; otherwise say nothing.\n"
-                                  + fence(text, 300))
+        name = safe_line(title, 60)
+        await self._tell(key, f"The owner answered '{name}', and the answer was sent.",
+                         f"[SESSION EVENT] The owner answered '{name}' on the screen and the answer was sent. "
+                         "Do not ask about it again and do not send it. If you were just asking about it, say 'got it' and go on; otherwise say nothing.\n"
+                         + fence(text, 300))
 
     async def reply(self, task_id: str, text: str, stamp: float | None = None) -> dict[str, Any]:
         """The owner typed on the card: their own text, so no transcript is added. *stamp* is the question they saw:
@@ -1432,7 +1446,7 @@ class Orchestrator(QueueTools):
         finally:
             self.last_words = words
         if "error" not in out and task is not None:
-            await self._answered(task.title, text)
+            await self._answered(task.target, task.title, text)
         return out
 
     async def reply_session(self, key: str, text: str, stamp: float | None = None) -> dict[str, Any]:
@@ -1455,7 +1469,7 @@ class Orchestrator(QueueTools):
             self.last_words = words
         await self._push()
         if "error" not in out:
-            await self._answered(row["title"], text)
+            await self._answered(row["key"], row["title"], text)
         return out
 
     async def _t_show_card(self, args: dict[str, Any]) -> dict[str, Any]:

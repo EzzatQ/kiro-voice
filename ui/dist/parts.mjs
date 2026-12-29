@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.19'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.19'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.20'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.20'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -265,6 +265,15 @@ export function Keys({ v, captions, onCaptions }) {
 
 // -- the topic ----------------------------------------------------------------------------------------------------
 const NOW = { busy: 'Talking about', asked: 'Waits for your answer', stay: 'Staying here' }
+// Put through to somebody, only that one's own things come forward. The rest waits in Kiro Voice.
+export const isHere = (v) => (x) => !v.direct || !v.flow || !v.flow.line || [v.flow.line, v.directKey].includes(x.session)
+const updates = (n) => (n === 1 ? '1 update' : `${n} updates`)
+export const awaySays = (v) => (v.direct && v.flow && v.flow.fresh > 0 ? `${updates(v.flow.fresh)} in Kiro Voice` : '')
+// The way back, with the only sign that something waits there.
+export const Back = ({ v, className = 'kv-b' }) => {
+  const n = awaySays(v) ? v.flow.fresh : 0
+  return h('button', { type: 'button', className: className + ' kv-back', onClick: () => store.connect('') }, 'Back to Kiro Voice', n > 0 && ' ', n > 0 && h('span', { className: 'kv-back-n' }, `${n} new`))
+}
 // Quiet, and something waits. After a question it is just as quiet, only for longer.
 export const canMove = (v) => !!v.flow && ['rest', 'asked'].includes(v.flow.phase) && !!v.flow.next && !v.paused
 // How long until the next update is told. It runs from what is left, also when it is drawn again.
@@ -277,9 +286,9 @@ export function TopicLine({ v, mini = false, onNeeds }) {
   const f = v.flow
   if (!f || (!f.title && !f.next && !f.approval)) return null
   const quiet = canMove(v)
-  const phase = v.direct && f.phase === 'stay' ? 'busy' : f.phase // put through, updates from others wait without being asked to
+  const phase = v.direct && f.phase === 'stay' ? 'busy' : f.phase // put through, nobody asked to stay
   const rest = quiet && f.phase === 'rest'
-  const pill = f.approval ? { className: 'kv-topic-n key', says: f.approval.count > 1 ? `${f.approval.count} approvals` : 'Approval waits' } : f.fresh > 0 && !rest ? { className: 'kv-topic-n', says: `${f.fresh} new` } : null
+  const pill = f.approval ? { className: 'kv-topic-n key', says: f.approval.count > 1 ? `${f.approval.count} approvals` : 'Approval waits' } : f.fresh > 0 && !rest && !f.line ? { className: 'kv-topic-n', says: `${f.fresh} new` } : null
   const inPill = pill && [f.approval && h(Icon, { key: 'i', name: 'key' }), pill.says]
   return h('div', { className: `kv-topic ${rest ? 'rest' : phase} ${mini ? 'mini' : ''}` },
     h('div', { className: 'kv-topic-t', role: 'status' }, (rest || f.title) && h('small', null, rest ? 'Good moment to move on' : NOW[phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'Updates wait')),
@@ -441,6 +450,7 @@ export const CSS = `
 .kv-moveon.mini{margin:10px 14px 0;padding:0;background:none;box-shadow:none}
 .kv.kvf .kv-moveon .kv-b{min-height:38px;font-size:14px}
 .kv-topic-b{display:flex;gap:6px}
+.kv-back-n{margin-left:8px;padding-left:8px;border-left:1px solid var(--border-strong,var(--border,#888));font-weight:400;font-variant-numeric:tabular-nums}
 .kv-topic-b:empty{display:none}
 .kv-topic+.kv-seg.wide{margin-top:10px}
 .kv-pane>.kv-topic+.kv-in .kv-log{margin-top:8px;padding-top:14px}
