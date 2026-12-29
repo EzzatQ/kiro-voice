@@ -714,7 +714,8 @@ async def tells_after_a_rest(c: Conversation) -> None:
     await c.say("What was the cause of the failures?")
     since = c.clock()
     said = await c.told("Holiday flights", FLIGHTS)
-    c.check("lets some time pass first", c.clock() - since > 12)
+    c.check("lets some time pass first", c.clock() - since > 6)
+    c.check("but not too much", c.clock() - since < 30)
     c.check("names the subject and tells it", has(said, FLIGHT_WORDS) and has(said, "89|eighty[- ]nine"))
 
 
@@ -751,7 +752,7 @@ async def time_to_think(c: Conversation) -> None:
     asked = await c.told("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
     c.need("asks", has(asked, "monday") and asked.rstrip().endswith("?"))
     await c.arrives("Holiday flights", FLIGHTS)
-    c.check("waits for the answer", not await c.silence(30))
+    c.check("waits for the answer", not await c.silence(14))
     await c.say("On Thursday, please.")
     c.check("sends the answer", c.world.sent[-1][0] == "Newsletter")
 

@@ -18,8 +18,8 @@ from .call_lines import Pieces
 LOOK_EVERY = 0.25
 WAIT_AT_MOST = 20.0
 TAKEN_WITHIN = 6.0
-REST = 20.0                 # nobody speaks and no tool runs for this long: the subject is over
-REST_AFTER_ASKING = 60.0    # the voice has just asked something: the owner may be thinking
+REST = 8.0                  # nobody speaks and no tool runs for this long: the subject is over
+REST_AFTER_ASKING = 20.0    # the voice has just asked something: the owner may be thinking
 HEARD_AFTER = 2.0           # seconds of speech; a shorter turn was no news
 NAMES_ENOUGH = 3            # words of the news that the voice said: then it was the news
 PLAYED_TO = 1.0             # an interruption this close to the end took nothing away

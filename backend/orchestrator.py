@@ -56,7 +56,6 @@ KEEP_ENDED = 40
 PAGE_CLIP = 4000                 # characters of an answer on its card
 ONLY_START = ("Only the start of the last message is available, cut off where it ends here; reading it again brings nothing more. Tell only what stands here. "
               "Never guess the rest: say that you have only its start, and offer to ask the session itself for all of it, with send_to_task and its name.")
-SAID_FOR_A_TITLE = re.compile(r"[.?!…]$|^.{39,40}$")     # earlier versions made a Bot's task title from the owner's words
 MAX_PASTE = 60_000
 MAX_OTHERS = 30                  # other sessions named in one answer
 BOTS_FRESH_SECONDS = 15.0
@@ -256,6 +255,11 @@ NOT_BY_WORDS = {"error": "not sent: it waits for an approval, and words cannot g
 STALE = "The question changed while you were answering. Nothing was sent. Read it again."
 
 
+def _said_for_a_title(title: str) -> bool:
+    """Earlier versions made a Bot's task title from the first 40 letters of the owner's words."""
+    return bool(re.search(r"[.?!…]$|^.{39,40}$|^[a-z]", title)) or len(title.split()) > 5
+
+
 def safe_line(text: str, limit: int) -> str:
     line = re.sub(r"\s+", " ", outbound(str(text))).strip()[:4 * limit]
     return without_any_marks(line).strip()[:limit]
@@ -433,7 +437,7 @@ class Orchestrator:
         for row in (*self.ledger.tasks.values(), *self.updates.all):
             key = row.target if isinstance(row, Task) else row.key
             bot = next((b for b in out if key and key in (b["id"], b["thread"])), None)
-            if bot is not None and SAID_FOR_A_TITLE.search(row.title):
+            if bot is not None and (isinstance(row, Update) or _said_for_a_title(row.title)):
                 row.title = bot["name"]
 
     async def fresh_view(self) -> dict[str, Any]:
@@ -675,11 +679,14 @@ class Orchestrator:
         task = self.ledger.tasks.get(self.direct)
         return self._subject_of(task, self._peer) if self.direct else None
 
-    @staticmethod
-    def _subject_of(task: Task | None, peer: dict[str, Any] | None) -> tuple[str, str] | None:
+    def _subject_of(self, task: Task | None, peer: dict[str, Any] | None) -> tuple[str, str] | None:
         if peer is not None:
             return str(peer.get("thread") or peer["id"]), str(peer["name"])
-        return (task.target, task.title) if task is not None else None
+        return (task.target, self._subject(task)) if task is not None else None
+
+    def _subject(self, task: Task) -> str:
+        """What the owner calls it: a Bot has one chat for all it is asked, so there it is the Bot's name."""
+        return next((b["name"] for b in self.bots if task.target and task.target in (b["id"], b["thread"])), task.title)
 
     def news_text(self, key: str, *, moves: bool, others: int) -> tuple[str, list[str]]:
         """Everything new about one subject, for the voice, and the updates it covers."""
@@ -718,7 +725,8 @@ class Orchestrator:
 
     def event_text(self, news: Update, before: str = "") -> str:
         task = self.ledger.tasks.get(news.task)
-        who = f"Task {task.id}, '{news.title}', " if task else f"The owner's session '{news.title}', which you did not start, "
+        of = f" of the Bot {news.title}" if task and task.title != news.title else ""
+        who = f"Task {task.id}, '{task.title}'{of}, " if task else f"The owner's session '{news.title}', which you did not start, "
         head = f"[SESSION EVENT] {before}{who}"
         if news.kind == QUESTION:
             return head + f"has a question. Ask the owner, then send the answer to {'this task' if task else 'it with send_to_task and its name'}.\n" + self._first_part(news)
@@ -755,7 +763,7 @@ class Orchestrator:
 
     async def _news(self, task: Task, status: str, detail: str) -> None:
         task.news += 1
-        update = self.updates.add(task.target, task.title, status, detail[:MAX_ANSWER], self._clock(), task=task.id, later=task.again)
+        update = self.updates.add(task.target, self._subject(task), status, detail[:MAX_ANSWER], self._clock(), task=task.id, later=task.again)
         self._set(task, status, detail)
         log.info("task %s is now %s%s", task.id, status, " (later news)" if task.again else "")
         if self._listener is not None:
@@ -1015,7 +1023,7 @@ class Orchestrator:
             self.ledger.save()
             await self._crew.send_chat(key, self._brief(text))
         self.ledger.save()
-        _ABOUT.set((task.target, task.title))
+        _ABOUT.set((task.target, self._subject(task)))
         return {"task_id": task.id, "status": "started"}
 
     def _bot_in_words(self) -> str:
@@ -1188,7 +1196,7 @@ class Orchestrator:
             return self._which(hits)
         if task is None:
             return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
-        _ABOUT.set((task.target, task.title))
+        _ABOUT.set((task.target, self._subject(task)))
         if task.status == APPROVAL and self._hold_back(task.id, task.news):
             return NOT_BY_WORDS
         text, problem = self._with_attachments(str(args.get("text") or "").strip(), args.get("attach"))
@@ -1368,7 +1376,7 @@ class Orchestrator:
         task = self._task(args.get("task_id"))
         if task is None:
             return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
-        _ABOUT.set((task.target, task.title))
+        _ABOUT.set((task.target, self._subject(task)))
         answer, whole = await self._answer(task)
         if not whole and answer:
             return {"status": task.status, "text": fence(answer, 300), "note": ONLY_START}

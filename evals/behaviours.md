@@ -192,7 +192,7 @@ A finished session is noticed within 2.5 seconds. News on the subject you are on
 - Real voice: `same-subject-comes-at-once`
 
 ### one-subject-at-a-time
-Nothing barges in. News on another subject waits until you say "next", ask what is new, go to that subject, or rest for 20 seconds (60 after a question of the voice). Then the voice says how many updates wait and names the subject first. Questions come before results.
+Nothing barges in. News on another subject waits until you say "next", ask what is new, go to that subject, or rest for 8 seconds (20 after a question of the voice). Then the voice says how many updates wait and names the subject first. Questions come before results.
 
 - `test_call_news.OtherSubjects.test_waits_for_a_rest`
 - `test_whole_call.WholeCallTests.test_the_subject_ends_when_the_owner_goes_back_or_asks_about_all`
@@ -215,7 +215,7 @@ Nothing barges in. News on another subject waits until you say "next", ask what 
 - Real voice: `whats-new`
 - Real voice: `same-subject-comes-at-once`
 - Real voice: `time-to-think`
-- Live (call): let a second session finish while you talk about the first. Are 20 seconds of rest right for you?
+- Live (call): let a second session finish while you talk about the first. Are 8 seconds of rest right for you, and 20 after a question?
 
 ### stay-on-this
 "Stay on this" keeps other updates waiting until you say "next" or go elsewhere. It also works when the voice has just begun on the next subject: that update waits again.

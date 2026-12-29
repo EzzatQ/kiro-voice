@@ -826,11 +826,11 @@ class BotChatTests(Base):
 
     async def test_a_bots_old_task_is_named_after_the_bot_and_not_after_what_was_said(self):
         await self.call()
-        for said, title in (("Do you have any updates?", "Code Reviewer"), ("By the way, I updated the garden app and", "Code Reviewer"), ("Garden app", "Garden app")):
+        for said, title in (("Do you have any updates?", "Code Reviewer"), ("By the way, I updated the garden app and", "Code Reviewer"), ("what are we doing", "Code Reviewer"), ("Garden app", "Garden app")):
             task = self.o._new(said, "bot", self.row["key"])
             self.o.updates.add(task.target, said, "done", "Yes.", 1.0, task=task.id)
             await self.o.refresh_bots()
-            self.assertEqual((task.title, self.o.updates.all[-1].title), (title, title))
+            self.assertEqual((task.title, self.o.updates.all[-1].title), (title, "Code Reviewer"))
 
     async def test_a_session_whose_title_ends_with_a_bots_name_is_not_the_bot(self):
         self.other["title"] = "Garden lights: voice control for Code Reviewer"
