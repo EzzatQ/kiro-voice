@@ -145,6 +145,13 @@ class PipeTest(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(reader, 1)
         self.assertEqual(got, [b"a", "b"])
 
+    async def test_says_for_the_log_how_it_stood(self):
+        self.pipe.take(1, [b"a"])
+        self.assertRegex(self.pipe.stood(), r"^open 0s, last down 0s ago, last up 0s ago, posts 1$")
+        self.response.fail = ConnectionResetError()
+        await self.pipe.beat()
+        self.assertTrue(self.pipe.stood().endswith("write failed: ConnectionResetError"))
+
     async def test_end_wakes_the_reader(self):
         async def read():
             return [m async for m in self.pipe.messages()]

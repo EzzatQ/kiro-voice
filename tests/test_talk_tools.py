@@ -283,13 +283,25 @@ class Finding(Case):
     async def test_only_the_start_of_a_reply(self):
         self.tools()
         self.crew.rows[0]["last_message"] = "I looked at the three causes and…"
-        self.assertIn("offer to ask", (await self.run_tool("read_latest"))["note"])
+        for name in ("read_latest", "get_status"):
+            self.assertIn("call relay_user_request at once", (await self.run_tool(name))["note"])
         self.crew.rows[0]["latest_reply"] = "An older answer. " * 500
         out = await self.run_tool("read_latest", part=2)
         self.assertIn("three causes", out["last_assistant"])
-        self.assertIn("offer to ask", out["note"])
+        self.assertIn("call relay_user_request at once", out["note"])
         self.crew.rows[0].update(last_message="Done.", latest_reply="")
-        self.assertNotIn("note", await self.run_tool("read_latest"))
+        self.assertNotIn("only the start", (await self.run_tool("read_latest"))["note"])
+
+    async def test_the_latest_message_is_not_all_of_the_work(self):
+        self.tools()
+        self.crew.rows[0].update(last_message="The plan is in plan.md.", latest_reply="The plan is in plan.md.")
+        self.assertIn("not all of your work", (await self.run_tool("read_latest"))["note"])
+        self.assertNotIn("note", await self.run_tool("get_status"))
+
+    async def test_another_session_is_not_spoken_for(self):
+        self.tools(allow_others=True)
+        self.crew.rows[1]["last_message"] = "I looked at the three causes and…"
+        self.assertIn("offer to ask", (await self.run_tool("read_latest", session=self.crew.rows[1]["title"]))["note"])
 
 
 class Instruction(Case):
