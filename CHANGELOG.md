@@ -4,7 +4,7 @@
 
 ## [0.2.0] - 2026-12-29
 
-You can now interrupt the voice, approve from the call page, and talk to a session or Bot as if it were on the line itself; and with debug mode you can see why the voice did what it did.
+You can now interrupt the voice when it plays from speakers, approve from the call page, and talk to a session or Bot as if it were on the line itself; and with debug mode you can see why the voice did what it did.
 
 **Try it and tell us.** This is an early version. What felt slow, wrong or confusing helps most: [Send feedback](https://github.com/EzzatQ/kiro-voice#send-feedback) says what to add for which problem. An issue on GitHub is public, and so is every file in it. Attach a debug log only if you made it with **Leave out what was said**, and read it first.
 
