@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import briefing, line, voices
+from . import briefing, line, unfinished, voices
 from .board import WAITS, Board, approval_view, asks as is_question, choices, labels, question, state
 from .crew import CrewError
 from .live import MAX_ANSWER, cut_short, only_start, same_reply
@@ -584,7 +584,7 @@ class Orchestrator(QueueTools):
         """The voice is the session or Bot that the owner is put through to."""
         what = "one of your owner's Bots, with a role and a memory of your own" if self._line_is_bot() else "one of your owner's work sessions"
         role = next((b["description"] for b in self.bots if self.line_key() in (b["id"], b["thread"])), "")
-        parts = [line.INSTRUCTION.format(name=self.line_name(), what=what, speak=language_rule(language, self.follow_language, self.other_languages), more=LINE_MORE,
+        parts = [line.INSTRUCTION.format(name=self.line_name(), what=what, speak=language_rule(language, self.follow_language, self.other_languages), more=LINE_MORE, patience=unfinished.WAIT_RULE if unfinished.LISTEN else "",
                                          role=f"Your role:\n{fence(role, 300)}\n" if role else ""), self._today()]
         if self.briefing.text:
             parts.append("Background about the owner, which may be out of date. Use it to understand names and projects:\n" + fence(self.briefing.text, briefing.MAX_CHARS))

@@ -1,10 +1,11 @@
-"""TRIAL: does a pause cut a request in two? Three ways, with the real voice:
+"""TRIAL: does a pause cut a request in two? Four ways, with the real voice:
 
     today    nothing changed
     hold     the voice's request waits up to 4 s when its last word leaves the sentence open (backend/unfinished.py)
+    listen   the voice itself notices the open sentence, and calls a tool that keeps it quiet for up to 6 s
     freeze   the service hears nothing during the pause, as if a perfect detector had noticed that the sentence is open
 
-    python tools/trial_pauses.py today|hold|freeze [options of voice_evals.py] [names]
+    python tools/trial_pauses.py today|hold|freeze|listen [options of voice_evals.py] [names]
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 WAY = sys.argv.pop(1)
 os.environ["KV_TRIAL_HOLD"] = "4" if WAY == "hold" else "0"
+os.environ["KV_TRIAL_LISTEN"] = "6" if WAY == "listen" else "0"
 
 from tools import voice_cases, voice_evals  # noqa: E402
 from tools.voice_evals import Case, Conversation  # noqa: E402
@@ -53,15 +55,18 @@ async def measured(c: Conversation, spoken_at: float) -> None:
 def split(first: str, second: str, has1: str, has2: str, pause: float):
     async def play(c: Conversation) -> None:
         await c.start("login-page")
+        mark = len(c.lines)
         if WAY == "freeze":
             await c.say(first, FREEZE_AFTER, wait=False)
             c._call._link.frozen = True
             await c.clock.sleep(pause - FREEZE_AFTER)
             c._call._link.frozen = False
-            await c.say(second)
         else:
-            await c.say(first, pause, second)
+            await c.say(first, pause, wait=False)
+        between = c.said(mark)
+        await c.say(second)
         await c.silence(3)
+        c.check("says nothing in the pause", not between)
         c.need("sends something", c.world.sent)
         c.check("sends one message", len(c.world.sent) == 1)
         whole = c.world.sent[-1][1]

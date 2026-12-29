@@ -60,7 +60,7 @@ _ZONE = re.compile(r"[A-Za-z0-9_+\-]{1,40}(/[A-Za-z0-9_+\-]{1,40}){0,2}")
 _CODE = re.compile(r"[A-Za-z0-9_:.\-]{1,60}")
 # These act on the call itself, so the call runs them also when the desk offers them.
 _OWN_TOOLS = {"set_language", "stop_listening"}
-_CALL_TOOLS = {*_OWN_TOOLS, "next_update", "stay_on_this"}
+_CALL_TOOLS = {*_OWN_TOOLS, "next_update", "stay_on_this", "wait_for_more"}
 _READS = {"read_result", "read_session"}
 _SHOWS = {"show_card", "hide_card"}
 _NO_SUBJECT = {"list_open", "put_through"}      # all of them at once, or back to the voice itself
@@ -816,7 +816,18 @@ class Call:
             await self._sleep(0.1)
         return False
 
+    async def _more(self) -> dict[str, str]:
+        """TRIAL: the voice noticed that the owner stopped in the middle, and keeps quiet until they speak on."""
+        began = self._clock()
+        while self._live and self._clock() - began < unfinished.LISTEN:
+            if self._floor.quiet_for < self._clock() - began:
+                return dict(unfinished.WENT_ON)
+            await self._sleep(0.1)
+        return dict(unfinished.NOTHING_MORE)
+
     async def _result_of(self, call: links.Call) -> Any:
+        if unfinished.LISTEN and call.name == "wait_for_more":
+            return await self._more()
         if self._desk is not None and call.name in ("next_update", "stay_on_this"):
             return self._stays() if call.name == "stay_on_this" else self._next_update(call.args)
         if self._desk is not None and call.name not in _CALL_TOOLS:

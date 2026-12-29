@@ -7,6 +7,14 @@ import re
 import unicodedata
 
 HOLD = float(os.environ.get("KV_TRIAL_HOLD") or 0)     # seconds a request waits for the rest of the sentence; 0 is today's behaviour
+LISTEN = float(os.environ.get("KV_TRIAL_LISTEN") or 0)     # seconds the voice keeps quiet when it notices itself that the owner stopped in the middle
+WAIT_TOOL = {"name": "wait_for_more", "async": True, "parameters": {"type": "object", "properties": {}},
+             "description": "The owner stopped in the middle of a sentence: it ends in 'and', 'um', 'the', 'because' or the like, or its end is missing. "
+                            "Keeps the line quiet until they speak on. Call it in place of asking for the rest, and say nothing with it."}
+WAIT_RULE = ("\n   People stop to think. When the owner's words end in the middle of a sentence, call wait_for_more and nothing else, and say nothing: not that you did not catch it, "
+             "not that something was cut off, no question. When they have gone on, take what they said before and after the stop as one request.")
+WENT_ON = {"status": "the owner is speaking on", "next": "Say nothing now. Listen to the end, then take all they said, before and after the stop, as one request."}
+NOTHING_MORE = {"status": "the owner said nothing more", "next": "Ask in at most six words what they wanted to say."}
 SENDS = {"send_to_task", "start_task", "relay_user_request"}
 GOES_ON = {"status": "not sent yet", "reason": "The owner only paused in the middle of the sentence and is speaking on.",
            "next": "Say nothing now and listen. When they have finished, call this tool once, with the whole request: what they said before the pause and after it."}
