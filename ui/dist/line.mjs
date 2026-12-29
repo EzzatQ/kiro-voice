@@ -1,8 +1,8 @@
 // One call, from the page's side: the connection, the microphone and the speaker, and what passes between them.
-import { openLink } from './link.mjs?v=0.1.0+dev.20261229.18'
-import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.18'
-import { device } from './device.mjs?v=0.1.0+dev.20261229.18'
-import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.18'
+import { openLink } from './link.mjs?v=0.1.0+dev.20261229.19'
+import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.19'
+import { device } from './device.mjs?v=0.1.0+dev.20261229.19'
+import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.19'
 
 const SPEECH = 600   // RMS of a frame somebody speaks in
 const FULL = 6000    // RMS that fills the level
