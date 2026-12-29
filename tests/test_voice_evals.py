@@ -6,7 +6,7 @@ import time
 import unittest
 import wave
 from collections import Counter, deque
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date
 from pathlib import Path
 from unittest import mock
@@ -149,7 +149,8 @@ class Played(unittest.IsolatedAsyncioTestCase):
         said, clock = deque(), voice_evals.Clock(speed)
 
         def speech(text, _language):
-            said.append(spoken or text)
+            if not said or said[-1] != (spoken or text):      # a case can have a line made before it says it
+                said.append(spoken or text)
             return LOUD * 5
         with mock.patch.object(call_reminders, "_now", clock):
             return await voice_evals.run_case(next(c for c in CASES if c.name == name), 1, "gemini", self.owner, speech, clock,
@@ -357,6 +358,15 @@ class SpeechTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, mock.patch("shutil.which", lambda tool: tool), mock.patch("subprocess.run", slow), ThreadPoolExecutor(6) as pool:
             speech = voice_evals.Speech(Path(folder))
             self.assertEqual(list(pool.map(lambda n: speech(f"line {n}", "en"), range(6))), [f"line {n}".encode() * 2 for n in range(6)])
+
+    def test_a_line_that_is_ready_does_not_wait_for_another(self):
+        with tempfile.TemporaryDirectory() as folder:
+            speech = voice_evals.Speech(Path(folder))
+            speech._made["stop", "en"] = b"stop"
+            with ThreadPoolExecutor(1) as pool, speech._one:       # another call is making its line
+                waiting = pool.submit(speech, "stop", "en")
+                done = wait([waiting], timeout=2).done
+            self.assertIn(waiting, done)
 
 
 class CaseTests(unittest.TestCase):

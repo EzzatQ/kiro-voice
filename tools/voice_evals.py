@@ -93,6 +93,8 @@ class Speech:
         return bool(self._tool)
 
     def __call__(self, text: str, language: str) -> bytes:
+        if (made := self._made.get((text, language))) is not None:
+            return made                  # not behind the line that another call has made just now: it would come late
         with self._one:
             return self._spoken(text, language)
 

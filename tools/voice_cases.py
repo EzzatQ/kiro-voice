@@ -257,10 +257,15 @@ async def twenty_seconds_without_a_break(c: Conversation) -> None:
 AT_ONCE = 1.0       # seconds from the first word over the voice until it is quiet
 
 
+async def ready(c: Conversation, line: str) -> bytes:
+    """Makes a line that must not come late: that alone can take more than a second."""
+    return await asyncio.to_thread(c._speech, line, "en")
+
+
 async def over_the_voice(c: Conversation, *words: str) -> float:
     """Speaks over the voice. Returns after how many seconds it was quiet, counted from the owner's first sound."""
     c.quiet_at = None
-    sound = [await asyncio.to_thread(c._speech, part, "en") for part in words]      # so that it is ready
+    sound = [await ready(c, part) for part in words]
     lead = next((i for i in range(0, len(sound[0]), 3200) if is_speech(sound[0][i:i + 3200])), 0) / 32000
     began = c.clock() + lead
     await c.say(*words, wait=False)
@@ -868,11 +873,13 @@ async def dismissed_question(c: Conversation) -> None:
 async def interrupted_news(c: Conversation) -> None:
     await given_task(c, "Holiday flights", "Find a flight to Lisbon")
     await c.start()
+    question = "Wait a moment. What day of the week is it today?"
+    await ready(c, question)
     c.world.answers("Holiday flights", FLIGHTS)
     await c._until(lambda: c._playing, 20)
     await c.clock.sleep(0.8)
     mark = len(c.lines)
-    await c.say("Wait a moment. What day of the week is it today?")
+    await c.say(question)
     await c.silence(12)
     c.need("was interrupted", c.cuts > 0)
     c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
@@ -896,10 +903,12 @@ async def stay_on_this(c: Conversation) -> None:
 @case("stay-on-this", "interrupting", reader="Does it stop the new subject and go back to the old one?")
 async def stay_after_it_was_named(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights")
+    refusal = "Not now, stay on the gamma tests."
+    await ready(c, refusal)
     c.world.answers("Holiday flights", FLIGHTS)
     await c._until(lambda: c._playing, 80)
     await c.clock.sleep(1)
-    await c.say("Not now, stay on the gamma tests.")
+    await c.say(refusal)
     c.need("holds it back", c.did("stay_on_this"))
     c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
     c.check("does not begin again", not has(await c.silence(35), FLIGHT_WORDS))
