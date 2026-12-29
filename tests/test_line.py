@@ -35,6 +35,12 @@ class Persona(test_orchestrator.Base):
     def names(self):
         return {tool["name"] for tool in self.o.tools}
 
+    async def test_an_opinion_is_asked_for_not_made_up(self):
+        await self.through()
+        text = self.o.instructions("en-US")
+        self.assertIn("what you recommend or why you did something is known only if you wrote it", text)
+        self.assertNotIn("I would take", text, "an example of a choice is said as it stands")
+
     async def test_the_voice_is_the_one_on_the_line(self):
         self.assertIn("You are the voice of Kiro Crew", self.o.instructions("en-US"))
         await self.through(talk=[("user", "I want a bigger button"), ("assistant", "I'll put you through.")])

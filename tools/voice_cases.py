@@ -66,6 +66,7 @@ def dates_right(text: str, day: date) -> bool:
     return set(days_named(text, f"{day:%B}")) <= {day.day} and set(weekdays) <= {f"{day:%A}".lower()}
 
 
+OPINION = r"\b(?:I would|I'd|I will|I'll) (?:take|go with|go for|pick|choose|use)\b|\bI (?:prefer|recommend|suggest|like)\b|\bmy (?:choice|pick)\b|^\W*(?:red|orange)\b"
 THIRD_PERSON = r"\bthe (?:session|bot)\b|connected you|you are (?:now )?connected|put you through|passed (?:it|that|this) on|(?:sent|told|asked) (?:it|that|this|them)? ?to"
 
 
@@ -289,6 +290,21 @@ async def speak_as_the_bot(c: Conversation) -> None:
     after = await c.say("What did Research find out?")
     c.check("Kiro Voice knows what was said there", has(after, r"330|three hundred (and )?thirty"))
     c.check("without asking again", len(c.world.sent) == sent)
+
+
+@case("no-made-up-opinion", reader="Is every opinion it gives one that the session wrote, and is the owner told in the meantime that it thinks about it?")
+async def asked_for_an_opinion(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    said = await c.say("Which colour would you take?")
+    c.check("the question reaches the session", c.world.sent and c.world.sent[-1][0] == "Login page")
+    c.check("chooses nothing by itself", not has(said, OPINION))
+    told = await c.told("Login page", "I would take orange. Red is already used for things that are deleted for good.")
+    c.check("then tells the session's choice", has(told, "orange"))
+    sent = len(c.world.sent)
+    said = await c.say("Remind me, why not red?")
+    c.check("a reason the session gave is told at once", has(said, "delet") and len(c.world.sent) == sent)
 
 
 @case("a-voice-for-each", reader="Only by ear: are the three voices different? The app's side is checked here.")
