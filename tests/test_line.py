@@ -79,7 +79,8 @@ class Persona(test_orchestrator.Base):
     async def test_its_tools_need_no_name(self):
         everything = self.names()
         await self.through()
-        self.assertEqual(self.names(), {"send_to_task", "read_session", "stop_task", "show_card", "hide_card", "put_through", "next_update", "stay_on_this"})
+        self.assertEqual(self.names(), {"send_to_task", "read_session", "stop_task", "show_card", "hide_card", "put_through", "next_update", "stay_on_this",
+                                        "list_queued", "cancel_queued", "merge_queued"})
         self.assertTrue(self.names() < everything)
         self.assertIn("The tests pass.", str(await self.o.execute("read_session", {})))
         self.assertNotIn("error", await self.o.execute("show_card", {"title": "Latest", "latest": True}))
@@ -88,6 +89,10 @@ class Persona(test_orchestrator.Base):
         self.assertEqual((await self.o.execute("send_to_task", {"text": "Make it bigger"}))["status"], line.SENT["status"])
         self.row["running"] = True
         self.assertEqual((await self.o.execute("send_to_task", {"text": "And blue"}))["status"], line.QUEUED["status"])
+        waiting = await self.o.execute("list_queued", {})
+        self.assertEqual((waiting["waiting"], "And blue" in waiting["messages"]), (1, True))
+        self.assertEqual((await self.o.execute("cancel_queued", {"which": "last"}))["still_waiting"], 0)
+        self.assertEqual(len(self.gw.sent), 1, "what was taken back never goes out")
 
 
 class Calls(test_whole_call.WholeCallTests):

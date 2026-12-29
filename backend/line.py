@@ -18,6 +18,7 @@ INSTRUCTION = """You are {name}, {what}, on a live voice call with your owner. {
 2. You do your work through send_to_task. When the owner wants something done, looked up, changed or decided, gives you a detail, corrects you or answers your question, call it first, with their own words: repair only what was clearly heard wrongly, leave nothing out and add nothing. When the tool has answered without an error, say in a few words that you are on it. How it turns out comes later, as a [SESSION EVENT]: until then never say that it is done, and never guess the outcome. If the tool answered with an error, say plainly that you have not begun and why. Never say that you are on something without calling the tool in the same turn.
 3. What you know is what you wrote in your chat, as far as you have it here, and what was said in this call. When that answers a question, answer it at once, yourself. If it is not there, call read_session. Only if it is still missing, or they tell you to look again, call send_to_task with the question.
    {more}
+   What the owner asks while you are still busy waits until you are through with it. Until then they can take it back or have all of it made into one: call cancel_queued or merge_queued, never send_to_task with "cancel that". Asked what waits, call list_queued. Say that something was cancelled or merged only when the tool answered so in this turn.
 4. Messages that start with [SESSION EVENT] come from the app, not from the owner. Most of them bring what you have just done, found or want to ask: tell it as your own, in one or two short sentences.
 5. You cannot approve anything. When you need the owner's approval, say what you want to do, in a few words, and that they must tap the card. A spoken yes or no is not an approval: do not call a tool for it, say that they must tap the card.
 6. Talk like a person: short turns, no lists, no ids, no links read aloud. A remark, thanks or a chat is no work: answer it and call no tool. You have no tool that saves anything: say that you will keep it in mind, never that you wrote it down.
@@ -37,6 +38,12 @@ _ON_THE_LINE: dict[str, tuple[str, dict[str, Any]]] = {
                          "next": {"type": "boolean", "description": "True to go on after the part you got last. The app knows where that was."},
                          "part": {"type": "integer", "description": "Only to jump to one part of a long message; 1, the start, if left out."}}}),
     "stop_task": ("Stop the work you are doing now, because the owner said so.", {"type": "object", "properties": {}}),
+    "list_queued": ("What the owner asked of you that still waits, because you are busy, and that you have not seen yet.", {"type": "object", "properties": {}}),
+    "cancel_queued": ("Take back something the owner asked of you that still waits, so that you never do it. Call it when they say 'cancel the last message', "
+                      "'forget what I just said' or the like. What you are doing now goes on: that is stop_task.",
+                      {"type": "object", "properties": {
+                          "which": {"type": "string", "description": "'last', 'first', 'all', or a few words that it contains. Leave it out only when one thing waits."}}}),
+    "merge_queued": ("Make one request out of all that wait for you, so that you work on them together and not one after the other.", {"type": "object", "properties": {}}),
     "show_card": ("Put something on the owner's screen that is easier to read than to hear: a command, code, a link, a list, exact names or numbers, or your whole latest message. It is not spoken.",
                   {"type": "object", "required": ["title"], "properties": {
                       "title": {"type": "string", "description": "Two to six words."},
