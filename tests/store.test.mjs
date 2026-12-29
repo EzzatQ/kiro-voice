@@ -468,7 +468,7 @@ test('from the Talk chip', async () => {
   await say({ t: 'state', state: 'listening' })
   await ready
   await pass(100)
-  assert.deepEqual([last().told('start')[0].halfDuplex, env.asked.deviceId, s().stay, told.length], [true, { exact: 'desk-mic' }, false, 0])
+  assert.deepEqual([last().told('start').length, env.asked.deviceId, s().stay, told.length], [1, { exact: 'desk-mic' }, false, 0])
   store.stop()
   env.refuseMic = ['NotAllowedError']
   await chip()

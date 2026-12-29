@@ -207,6 +207,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `backend/personal.py`, `ui/dist/share.mjs` | A debug log to give away, without personal details |
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
+| `ui/dist/gate.mjs` | Tells the owner from the echo of the voice when it plays from speakers |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |
 
 </details>

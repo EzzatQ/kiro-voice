@@ -9,6 +9,7 @@ from collections.abc import Callable
 LOUD = 700
 OWNER_PAUSE = 1.2      # shorter than this, the owner may only be taking a breath
 HEARING = 0.8
+OVER_AFTER = 0.5       # speech this soon after the voice began is the end of the question
 NOISE_AFTER, NOISE_GAP = 60.0, 5.0     # loud for this long without one word heard: a street, not the owner
 
 
@@ -22,6 +23,7 @@ class Floor:
         self._clock = clock
         self.paused = False
         self._audible = self._answering = False
+        self._audible_since = -math.inf
         self.owner_came = False    # the owner said or typed something in this call
         self._spoke_at = self._loud_since = self._words_at = -math.inf
         self._busy_at = clock()    # when the voice, a tool or a pause last held the floor
@@ -36,6 +38,8 @@ class Floor:
     def audible(self, on: bool) -> None:
         if self._audible:
             self.busy()
+        elif on:
+            self._audible_since = self._clock()
         self._audible = on
 
     @property
@@ -75,6 +79,11 @@ class Floor:
     @property
     def hearing(self) -> bool:
         return self._clock() - self._spoke_at < HEARING
+
+    @property
+    def talked_over(self) -> bool:
+        """The owner spoke while the page played the rest of an answer that is complete."""
+        return self.audible and not self.answering and self._spoke_at - self._audible_since >= OVER_AFTER
 
     @property
     def silent(self) -> bool:

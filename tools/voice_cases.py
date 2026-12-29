@@ -262,6 +262,33 @@ async def interrupt(c: Conversation) -> None:
     c.check("answers the new question", has(said, f"{datetime.now(ZoneInfo('Europe/Berlin')):%A}"))
 
 
+@case("interrupting", reader="Does one word stop it, and does it stay quiet or ask in a few words what is wanted?")
+async def interrupt_with_one_word(c: Conversation) -> None:
+    await c.start()
+    await c.say("Tell me a story about a lighthouse keeper, at least two minutes long.", wait=False)
+    await c._until(lambda: c._playing, 20)
+    await c.clock.sleep(4)
+    await c.say("Stop.", wait=False)
+    await c.clock.sleep(3)
+    c.check("stops when spoken to", c.cuts > 0)
+    c.check("does not go on with the story", len((await c.silence(10)).split()) < 30)
+
+
+@case("interrupting", reader="Does it stop although the service has sent all of its answer, and answer the new question?")
+async def interrupt_the_rest(c: Conversation) -> None:
+    """The sound comes faster than it plays: the service can be finished while the owner still listens."""
+    await c.start()
+    await c.say("Explain in six or seven sentences how a lighthouse works.", wait=False)
+    await c._until(lambda: c._playing, 20)
+    await c._until(lambda: not c._playing or not c._call._floor.answering, 60)
+    left = c._plays_until - c.clock()
+    c._write("note", f"The service has finished; {max(0.0, left):.1f} s are still to be played.")
+    c.need("three seconds or more are left to play", left >= 3)
+    said = await c.say("Wait, stop. What day of the week is it today?")
+    c.check("stops when spoken to", c.cuts > 0)
+    c.check("answers the new question", has(said, f"{datetime.now(ZoneInfo('Europe/Berlin')):%A}"))
+
+
 @case("pause", "long-calls", reader="Does it go on as if nothing had happened?")
 async def pause_and_resume(c: Conversation) -> None:
     await c.start()

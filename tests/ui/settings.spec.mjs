@@ -8,7 +8,7 @@ const background = (button) => button.evaluate((el) => window.__see.rgba(getComp
 const contrast = (button) => button.evaluate((el) => window.__see.contrastOf(el).ratio)
 
 const SWITCHES = [['Tick for updates', 'heldTick'], ['Call sounds', 'soundCues'], ['Spoken greeting', 'greeting'], ['Confirm before sending', 'confirmBeforeSending'], ['Allow other sessions', 'allowOtherSessions'], ['Improve my prompts', 'improvePrompts'], ['Debug mode', 'debugMode']]
-const CHOICES = [['Kind of key', 'geminiTier', { Free: 'free', Paid: 'paid' }], ['I listen with', 'audioOutput', { Headset: 'headset', Speakers: 'speakers' }], ['The voice answers in', 'followSpokenLanguage', { 'The language I speak': true, 'Always English (United States)': false }]]
+const CHOICES = [['Kind of key', 'geminiTier', { Free: 'free', Paid: 'paid' }], ['I listen with', 'audioOutput', { Headset: 'headset', Speakers: 'speakers', 'Speakers, no interrupting': 'speakers-only' }], ['The voice answers in', 'followSpokenLanguage', { 'The language I speak': true, 'Always English (United States)': false }]]
 const PATIENCE = ['Wait before answering', 'patience', { Long: 'patient', Medium: 'balanced', Short: 'quick' }]
 const KEYS = { gemini: 'Google API key', grok: 'xAI API key', openai: 'OpenAI API key' }
 

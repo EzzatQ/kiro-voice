@@ -109,7 +109,7 @@ class Call:
         self._attached = False
         self._own_tools: TalkTools | None = None
         self._background_tools: set[str] = set()
-        self._half_duplex = self._ptt = self._away = False
+        self._away = False
         self._began_at = 0.0
         self._last_error = ""
         self._failed_at = -math.inf
@@ -266,9 +266,12 @@ class Call:
     async def _on_away(self, obj: dict) -> None:
         self._away = obj.get("on") is True
 
-    async def _on_ptt(self, obj: dict) -> None:
-        self._ptt = obj.get("down") is True
+    async def _on_ptt(self, _obj: dict) -> None:
         self._floor.touch()
+
+    async def _on_over(self, obj: dict) -> None:
+        """With speakers: the page took this for the owner's voice. If it was the echo, the log shows it."""
+        self._trace.add("over", **{name: obj[name] for name in ("level", "sound", "echo") if type(obj.get(name)) in (int, float)})
 
     async def _on_playback(self, obj: dict) -> None:
         if obj.get("idle") is not True or not self.active:
@@ -326,7 +329,6 @@ class Call:
             raise _Refused(f"No key is saved for {provider}. Add one in Settings.", "no_key")
         self.focus, self._provider, self._config = focus, provider, config
         self._phase = "connecting"
-        self._half_duplex = config["audioOutput"] == "speakers" and obj.get("halfDuplex") is True
         self._last_error, self._failed_at, self._broken = "", -math.inf, False
 
     async def _connect(self, obj: dict) -> None:
@@ -479,9 +481,6 @@ class Call:
     async def _audio(self, pcm: bytes) -> None:
         traffic, floor = self._traffic, self._floor
         traffic.frame()
-        if self._half_duplex and floor.audible and not (self._ptt or floor.paused):
-            traffic.dropped += 1    # the microphone hears the loudspeaker, not the owner
-            return
         if is_speech(pcm):
             floor.owner_spoke(active=not self._away)     # street noise must not keep a locked phone's call open
             traffic.speech(pcm)
@@ -579,6 +578,8 @@ class Call:
             if words.text.strip():
                 self._floor.owner_words()
                 self._news.owner_words()
+                if self._floor.talked_over:     # the service has finished, and says nothing of what still plays
+                    await self._cut(by="app")
             if self._desk is None:
                 self._utterances.heard(words.text, whole=words.whole, done=words.final, item=words.item)
             else:
@@ -593,8 +594,9 @@ class Call:
         await self._send({"t": "transcript", "role": words.role, "text": words.text, "final": words.final,
                           "cumulative": words.whole, "itemId": words.item})
 
-    async def _cut(self) -> None:
-        self._trace.add("cut")
+    async def _cut(self, by: str = "service") -> None:
+        self._trace.add("cut", by=by)
+        self._traffic.cuts += 1
         self._floor.answering = self._floor.audible = False
         self._utterances.cut()
         self._news.cut()
@@ -1116,6 +1118,6 @@ class Call:
 
     _PAGE: dict[str, Callable[[Call, dict], Coroutine[Any, Any, None]]] = {
         "start": _on_start, "stop": _on_stop, "confirm": _on_confirm, "reject": _on_reject, "pause": _on_pause,
-        "ptt": _on_ptt, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "next": _on_next, "stay": _on_stay, "attach": _on_attach,
+        "ptt": _on_ptt, "over": _on_over, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "next": _on_next, "stay": _on_stay, "attach": _on_attach,
         "wake": _on_wake, "away": _on_away, "diag": _on_diag, "tone": _on_tone,
     }

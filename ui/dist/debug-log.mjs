@@ -1,5 +1,5 @@
 // Reads the debug log of a call: a title for each event, and what the voice knew at any moment. No page here.
-import { clock } from './parts.mjs?v=0.1.0+dev.20261228.42'
+import { clock } from './parts.mjs?v=0.1.0+dev.20261229.3'
 
 export const GROUPS = [['all', 'Everything'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
 const SERVICE = { nova: 'Amazon Nova', gemini: 'Gemini', grok: 'Grok', openai: 'OpenAI', test: 'Test tone' }
@@ -34,7 +34,8 @@ const KIND = {
   },
   heard: (e) => ['talk', 'You', e.text],
   said: (e) => ['talk', 'The voice', e.text],
-  cut: () => ['talk', 'You spoke over the voice', ''],
+  over: (e) => ['talk', 'Sound came through the voice, taken for yours', `Loudness of the microphone ${e.level}, of the voice ${e.sound}, echo expected ${Math.round(100 * e.echo)}% of it.`],
+  cut: (e) => ['talk', 'You spoke over the voice', e.by === 'app' ? 'The app stopped the rest: the voice service had finished already.' : e.by ? 'The voice service heard you and stopped.' : ''],
   turn: (e) => ['talk', 'The voice finished', `Speech of the voice: ${e.voice} s. Microphone sound sent since the last turn: ${e.microphone} s.`],
   tool: (e) => ['work', `The voice called ${e.name}`, json(e.args)],
   tool_done: (e) => [e.ok ? 'work' : 'trouble', `${e.name} ${e.ok ? 'finished' : 'did not work'} after ${e.seconds} s`, [e.target, e.error && json(e.error)].filter(Boolean).join('\n')],

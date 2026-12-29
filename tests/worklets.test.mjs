@@ -44,7 +44,7 @@ test('a minute of speech in a burst plays complete and in order', () => {
 test('says how loud it is every 100 ms, only while it sounds', () => {
   const s = load('speaker-worklet.js')
   play(s, 100)
-  assert.equal(s.posts.length, 0)
+  assert.equal(s.posts.filter(([m]) => !m.wave).length, 0)
   s.node.port.onmessage({ data: new Int16Array(4800).fill(-16384).buffer })
   play(s, 100)
   const levels = s.posts.filter(([m]) => m.level !== undefined).map(([m]) => m.level)
@@ -59,4 +59,12 @@ test('flushing empties it and says so once', () => {
   s.node.port.onmessage({ data: { flush: true } })
   assert.ok(play(s, 5).every((x) => x === 0))
   assert.equal(s.posts.filter(([m]) => m.idle).length, 1)
+})
+test('says how loud each 20 ms were, also in silence', () => {
+  const s = load('speaker-worklet.js')
+  play(s, 19)
+  assert.equal(JSON.stringify(s.posts), '[[{"wave":[0,0,0,0,0]},null]]')
+  s.node.port.onmessage({ data: new Int16Array(24000).fill(-1000).buffer })
+  play(s, 60)
+  assert.equal(String(s.posts.filter(([m]) => m.wave).at(-1)[0].wave.map(Math.round)), '1000,1000,1000,1000,1000')
 })

@@ -10,7 +10,7 @@ const pass = async (ms) => { mock.timers.tick(ms); await settle() }
 const sounds = () => last().frames.filter((f) => f.type === 0)
 async function started(more = {}) {
   const line = make()
-  await line.start({ provider: 'nova', sessionKey: 'k', halfDuplex: true, audio: { deviceId: 'desk' }, ...more })
+  await line.start({ provider: 'nova', sessionKey: 'k', audio: { deviceId: 'desk' }, ...more })
   await pass(100)
   return line
 }
@@ -19,7 +19,7 @@ const quiet = () => { assert.ok(env.mics.every((t) => t.readyState === 'ended'))
 
 test('starts in order and says what it opened', async () => {
   const line = await started({ again: true })
-  assert.deepEqual(last().said[0], { t: 'start', again: true, provider: 'nova', sessionKey: 'k', halfDuplex: true, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  assert.deepEqual(last().said[0], { t: 'start', again: true, provider: 'nova', sessionKey: 'k', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
   assert.deepEqual(of('mic'), [{ t: 'mic', echoCancellation: true, noiseSuppression: false, autoGainControl: true, sampleRate: 48000 }])
   assert.equal(navigator.audioSession.type, 'play-and-record')
   line.close()
@@ -272,5 +272,46 @@ test('a chosen speaker that is gone is told', async () => {
   line.setOutput('gone')
   await line.start({ audio: {}, mic: false })
   assert.deepEqual(of('sink'), [{ t: 'sink', result: 'fallback' }])
+  line.close()
+})
+
+const wave = (level) => speakerNode().say({ wave: Array(5).fill(level) })
+const loudest = (f) => Math.max(...new Int16Array(f.bytes.slice().buffer))
+test('with speakers, echo goes on as silence and the owner is let through while the voice plays', async () => {
+  const line = await started({ speakers: 'speakers' })
+  const step = async (played, heard) => { wave(played); micNode().say(frame(heard)); await pass(100) }
+  for (let i = 0; i < 10; i++) await step(3000, 150)
+  assert.equal(sounds().length, 10)
+  assert.ok(sounds().slice(1).every((f) => loudest(f) === 0))
+  for (let i = 0; i < 3; i++) await step(3000, 3000)
+  assert.equal(loudest(sounds().at(-1)), 3000)
+  assert.deepEqual(last().told('over'), [{ t: 'over', level: 3000, sound: 3000, echo: last().told('over')[0].echo }])
+  line.close()
+})
+test('push to talk and a pause hold nothing back; a headset never does', async () => {
+  const line = await started({ speakers: 'speakers' })
+  const step = async () => { wave(3000); micNode().say(frame(150)); await pass(100); return loudest(sounds().at(-1)) }
+  await step()
+  assert.equal(await step(), 0)
+  line.ptt(true)
+  assert.equal(await step(), 150)
+  line.ptt(false)
+  await step()
+  assert.equal(await step(), 0)
+  await line.hold(true)
+  assert.equal(await step(), 150)
+  line.close()
+  const other = await started()
+  await step()
+  assert.equal(await step(), 150)
+  other.close()
+})
+test('speakers without interrupting: only silence while the voice plays, all of it afterwards', async () => {
+  const line = await started({ speakers: 'speakers-only' })
+  const step = async (played) => { wave(played); micNode().say(frame(3000)); await pass(100); return loudest(sounds().at(-1)) }
+  for (let i = 0; i < 12; i++) assert.equal(await step(3000), 0)
+  for (let i = 0; i < 8; i++) await step(0)
+  assert.equal(await step(0), 3000)
+  assert.deepEqual(last().told('over'), [])
   line.close()
 })

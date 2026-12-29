@@ -310,15 +310,29 @@ Speech that arrives much faster than it plays is played whole and in order. It n
 - Live (call): ask for an answer of about a minute and listen for jumps.
 
 ### interrupting
-Talking over the voice stops it at once when "I listen with" is Headset. With Speakers the microphone is off while it talks, on purpose.
+Talking over the voice stops it, with a headset and with speakers, and also when the service has sent its whole answer and the page only plays the rest. With
+speakers the voice must not stop at its own echo: the page sends silence in its place until somebody speaks over it. "Speakers, no interrupting" turns the
+microphone off while the voice talks. The debug log says what stopped the voice.
 
 - `worklets.test.mjs: flushing empties it and says so once`
 - `line.test.mjs: interrupted flushes; closed lets go of the microphone too`
 - `test_nova.NovaTests.test_both_interruption_signals`
-- `test_call_sound.SoundUp.test_loudspeaker_mode`
+- `test_call_sound.SoundUp.test_the_microphone_stays_on_while_the_voice_plays`
+- `test_call_sound.Events.test_talking_over_the_rest_of_a_complete_answer_stops_it`
+- `test_call_sound.Events.test_a_late_transcript_of_the_question_stops_nothing`
+- `line.test.mjs: with speakers, echo goes on as silence and the owner is let through while the voice plays`
+- `gate.test.mjs: the owner comes through within half a second, first word included`
+- `gate.test.mjs: one short word is enough`
+- `line.test.mjs: speakers without interrupting: only silence while the voice plays, all of it afterwards`
+- `test_call_sound.Events.test_the_log_tells_what_stopped_the_voice`
+- `gate.test.mjs: the echo of the voice never opens it`
+- `gate.test.mjs: a voice that was stopped by its own echo soon goes on undisturbed`
 - Real voice: `interrupt`
+- Real voice: `interrupt-with-one-word`
+- Real voice: `interrupt-the-rest`
 - Real voice: `stay-after-it-was-named`
 - Live (call): with a headset, interrupt a long answer.
+- Live (call): with speakers, on a computer and on a phone, let the voice give a long answer and say nothing: it must not stop. Then say "stop" over the next one.
 
 ### no-false-reconnect
 Talking for a long time without an answer is not a dead connection. A really dead one is replaced, and what is said meanwhile arrives.

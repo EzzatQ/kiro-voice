@@ -21,7 +21,7 @@ BYTES_PER_SECOND = 32000     # PCM16 mono at 16 kHz
 class Traffic:
     def __init__(self, clock: Callable[[], float]) -> None:
         self._clock = clock
-        self.frames = self.dropped = self.events = self.turns = 0
+        self.frames = self.cuts = self.events = self.turns = 0
         self._speech = 0.0
         self._speech_at = -math.inf
         self._event_at = self._stats_at = clock()
@@ -58,5 +58,5 @@ class Traffic:
         if now - self._stats_at < STATS_EVERY:
             return
         self._stats_at = now
-        log.info("call: frames=%d dropped=%d events=%d turns=%d news=%d unheard_speech=%.1fs last_event=%.0fs ago",
-                 self.frames, self.dropped, self.events, self.turns, news, self._speech, now - self._event_at)
+        log.info("call: frames=%d cuts=%d events=%d turns=%d news=%d unheard_speech=%.1fs last_event=%.0fs ago",
+                 self.frames, self.cuts, self.events, self.turns, news, self._speech, now - self._event_at)

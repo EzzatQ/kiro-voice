@@ -1,18 +1,18 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261228.42'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261228.42'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261228.42'
-import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261228.42'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261228.42'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261228.42'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261228.42'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261228.42'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261228.42'
-import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261228.42'
-import { ago } from './board.mjs?v=0.1.0+dev.20261228.42'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261228.42'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261228.42'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.3'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.3'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.1.0+dev.20261229.3'
+import { BUILD, VERSION } from './build.mjs?v=0.1.0+dev.20261229.3'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.1.0+dev.20261229.3'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.1.0+dev.20261229.3'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.1.0+dev.20261229.3'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261229.3'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261229.3'
+import { useBriefing } from './briefing.mjs?v=0.1.0+dev.20261229.3'
+import { ago } from './board.mjs?v=0.1.0+dev.20261229.3'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.1.0+dev.20261229.3'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.1.0+dev.20261229.3'
 
 export { KeyField }
 const h = React.createElement
@@ -99,7 +99,7 @@ function Sound({ c, id, saver }) {
       options: deviceOptions(out.devices, c.outputDeviceId, known, 'speaker'), onChange: (outputDeviceId) => { if (store.isActive()) store.setOutput(outputDeviceId); saver.set({ outputDeviceId }) } },
     out.supported && !out.labelled && h('button', { type: 'button', className: 'kv-b', onClick: async () => { await look(revealLabels); if (alive.current) setAsked(true) } }, 'Show device names'),
     asked && !out.labelled && h('small', { role: 'status' }, 'The browser did not allow it. Allow the microphone for this page, then try again.')),
-    h(Choice, { id: id('hear'), label: 'I listen with', help: 'With speakers, the microphone is off while the voice talks.', value: c.audioOutput, options: [['headset', 'Headset'], ['speakers', 'Speakers']], onChange: (audioOutput) => saver.set({ audioOutput }) }),
+    h(Choice, { id: id('hear'), label: 'I listen with', help: 'You can talk over the voice to stop it. If it stops by itself with speakers, choose the last one: the microphone is then off while it talks.', value: c.audioOutput, options: [['headset', 'Headset'], ['speakers', 'Speakers'], ['speakers-only', 'Speakers, no interrupting']], onChange: (audioOutput) => saver.set({ audioOutput }) }),
     h(Row, { id: id('check'), group: true, stack: true, label: 'Sound check', help: 'See if the microphone hears you, and play a sound.' }, h(SoundCheck, { speaker: c.outputDeviceId, onHeard: () => look(listOutputs) })),
     voices.length > 0 && h(Select, { id: id('voice'), label: 'Voice', help: `For ${PROVIDER_LABEL[p]}.`, value: voice,
       options: [['', 'Default voice'], ...(voice && !voices.some((v) => v.id === voice) ? [[voice, `${voice} (not listed)`]] : []), ...voices.map((v) => [v.id, v.label])], onChange: (x) => saver.set({ voiceName: { ...c.voiceName, [p]: x } }) }),
