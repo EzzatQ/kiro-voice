@@ -1,6 +1,6 @@
 # A Bot without access
 
-**State:** being built. **Issue:** none. **Pull request:** not open yet.
+**State:** in review. **Issue:** none. **Pull request:** not open yet.
 
 ## Goal
 
@@ -22,6 +22,11 @@ that the Bot exists, that access is missing, and how to give it.
 
 ## Result
 
-- Being tested.
+- Built as decided. Choosing such a Bot on the page gives the same explanation in short.
+- **Tested:** automated tests with a stand-in for Kiro Crew. Five real voice cases with Nova passed 3 of 3, three of them new: put through, work for such a Bot, and a Bot that the app can not see. Asked again after the
+  tick, the voice connected in the same call.
+- **Seen when reading them:** asked to pass on work, the voice says that it has no access yet and to ask again. It does not add in words that nothing was sent.
+- **Not tested:** a real Kiro Crew, and Gemini, Grok and OpenAI.
+- **Left:** a button on the page that opens the place where access is given.
 
 Behaviours: `bot-without-access`.
