@@ -3,22 +3,18 @@
 import json
 import re
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+
+from private_details import SECRETS  # noqa: E402
+
 APP = json.loads((ROOT / "app.json").read_text(encoding="utf-8"))
 # Made by an installation or a run; `secrets` holds the owner's keys.
 NEVER = {"secrets", "data", "node_modules", "__pycache__", ".venv", ".env", "keys.json"}
-SECRETS = {
-    "a Google key": rb"AIza[\w-]{35}",
-    "an xAI key": rb"xai-[A-Za-z0-9]{40,}",
-    "an OpenAI key": rb"sk-(?:proj-)?[A-Za-z0-9]{40,}",
-    "an Anthropic key": rb"sk-ant-api\d\d-[\w-]{40,}",
-    "an AWS key": rb"\b(?:AKIA|ASIA)(?!.{0,12}EXAMPLE)[A-Z2-7]{16}\b",
-    "a GitHub token": rb"\bgh[pousr]_[A-Za-z0-9]{36}\b",
-    "a private key": rb"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/=]{40}",
-}
 
 
 def git(*args) -> str:
@@ -40,6 +36,12 @@ class Tracked(unittest.TestCase):
             for what, shape in SECRETS.items():
                 # Only the place: a found key must not reach the test log.
                 self.assertFalse(bool(re.search(shape, content)), f"{name} holds something like {what}")
+
+    def test_no_key_can_reach_the_code_of_a_stranger(self):
+        # `pull_request_target` runs with the secrets of this repository, also for a pull request from a fork.
+        flows = "".join(path.read_text(encoding="utf-8") for path in (ROOT / ".github/workflows").glob("*.y*ml"))
+        self.assertNotIn("pull_request_target", flows)
+        self.assertEqual(set(re.findall(r"secrets\.(\w+)", flows)), {"PRIVATE_WORDS"})
 
     def test_what_the_manifest_names_is_there(self):
         contributes = APP["contributes"]

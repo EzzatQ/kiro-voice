@@ -1,15 +1,15 @@
 // The first run: who runs the voice, who pays, a sound check, and the first call. Each finished step becomes one line.
 import React, { useId, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.27'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.27'
-import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261229.27'
-import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261229.27'
-import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261229.27'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261229.27'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261229.27'
-import { Teach, CSS as TEACH } from './teach.mjs?v=0.1.0+dev.20261229.27'
-import { taught } from './voice-filter.mjs?v=0.1.0+dev.20261229.27'
-import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261229.27'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.28'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.28'
+import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261229.28'
+import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261229.28'
+import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261229.28'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261229.28'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261229.28'
+import { Teach, CSS as TEACH } from './teach.mjs?v=0.1.0+dev.20261229.28'
+import { taught } from './voice-filter.mjs?v=0.1.0+dev.20261229.28'
+import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261229.28'
 
 const h = React.createElement
 const COST = { nova: 'Uses your AWS account.', gemini: 'Uses a Google API key.', grok: 'Uses an xAI API key.', openai: 'Uses an OpenAI API key. Not tried live yet.' }

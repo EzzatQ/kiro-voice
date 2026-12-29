@@ -40,6 +40,8 @@ python tools/voice_evals.py --aws-profile NAME      # where Kiro Voice is not se
 - A model answers differently each time, so a case is "passed 2 of 3", not right or wrong.
 - The report in `evals/results` (not in git) has every conversation. The checks look at tools and key words. Each case also names what to
   judge by reading.
+- **At its end it prints a block for the text of the pull request.** The check **Real voice results** (`tools/voice_results.py`) fails when a pull request
+  touches the voice and has no such block for the newest code. Commit before you run. [CONTRIBUTING.md](../CONTRIBUTING.md#tests-with-a-real-voice) has the steps.
 - The owner's lines are clean computer speech. Real rooms, headsets and accents still need a person.
 
 `tools/nova_history.py --aws-profile NAME` measures how much history Nova takes when a connection opens, what it still knows of it, and how much it

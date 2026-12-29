@@ -18,6 +18,8 @@ Asked how the sessions stand, the voice can tell it for every session, also thos
 - `test_orchestrator.BotChatTests.test_read_session_full_reply_preview_and_unclear_names`
 - `test_live.SessionRowTests.test_the_full_reply_is_used_only_when_it_is_the_current_one`
 - `test_voice_rules.CallPageRules.test_every_session_is_in_reach`
+- `test_voice_rules.CallPageRules.test_how_things_stand_is_looked_up_every_time`
+- Real voice: `does-anything-need-me`
 - Real voice: `how-are-my-sessions`
 - Real voice: `one-session`
 
@@ -118,6 +120,17 @@ A follow-up question is answered from what the session already said. Only when t
 - `test_voice_rules.LongAnswers.test_the_voice_gets_the_whole_of_a_long_answer`
 - Real voice: `follow-up`
 - Real voice: `talk-updates`
+
+### one-session-knows-its-work
+A session on the line knows that it has only its latest message at hand. Asked for its status when it has only the start of that message, or about all of its work, it looks in its own chat. It does not offer to "ask the session", and does not pass its latest message off as everything.
+
+- `test_line.Persona.test_with_only_the_start_of_its_message_it_asks_itself`
+- `test_talk_tools.Finding.test_only_the_start_of_a_reply`
+- `test_talk_tools.Finding.test_the_latest_message_is_not_all_of_the_work`
+- `test_talk_tools.Finding.test_another_session_is_not_spoken_for`
+- `test_voice_rules.TalkRules.test_the_latest_message_is_not_all_of_the_work`
+- Real voice: `only-the-start-on-the-line`
+- Real voice: `all-of-its-papers`
 
 ### says-it-once
 What the voice said before a tool answered is not said again after it, and no answer is begun twice.
@@ -333,8 +346,13 @@ A service that knows its words before they are heard passes them to the page, wh
 - Real voice: `stay-after-it-was-named`
 
 ### heard-once
-What you heard is not told again, in this call or the next one, also when you read it on the page or answered it in the dashboard. An update that was cut off is told once more, after the voice answered you. After that it stands as not confirmed.
+What you heard is not told again, in this call or the next one, also when you read it on the page or answered it in the dashboard. An update that was cut off is told once more, after the voice answered you. After that it stands as not confirmed. When you let the voice go on and it tells the rest, that counts as told.
 
+- `test_call_news.TheRest.test_the_rest_is_not_told_again`
+- `test_call_news.TheRest.test_nor_when_the_owner_answers_at_once`
+- `test_call_news.TheRest.test_another_answer_is_not_the_rest`
+- `test_call_news.TheRest.test_the_rest_cut_off_as_well_is_told_once_more`
+- `test_call_news.TheRest.test_something_newer_there_is_still_told`
 - `test_call_news.Telling.test_cut_off_is_told_once_more_after_the_owner_was_answered`
 - `test_call_news.Telling.test_a_turn_that_answers_the_owner_does_not_count`
 - `test_call_news.Telling.test_an_answer_over_the_last_word_is_no_interruption`
@@ -521,6 +539,7 @@ the microphone is off while the voice talks. The debug log says what stopped the
 - `test_call_sound.Events.test_the_log_tells_what_stopped_the_voice`
 - `gate.test.mjs: the echo of the voice never opens it`
 - `gate.test.mjs: a voice that was stopped by its own echo soon goes on undisturbed`
+- Real voice: `go-on-after-an-interruption`
 - Real voice: `interrupt`
 - Real voice: `interrupt-with-one-word`
 - Real voice: `interrupt-the-rest`

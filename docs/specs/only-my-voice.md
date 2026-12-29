@@ -11,15 +11,15 @@ In a shared room anybody near the microphone can talk to Kiro Voice and start or
 
 The first keeps others out most of the time. The second is the one that holds when the first is wrong, or when somebody plays a recording.
 
-## Part 1: Answer only my voice
+## Decisions
 
-### What was tried first
+### Part 1: Answer only my voice
+
+#### What was tried first
 
 A demo page with the same filter was tried by the owner in an office. Others were never let in. The owner was missed at times: short words, and with others talking close by. After a repair (it goes on learning during the call) the owner was content.
 
 Measured with public recordings: with voices behind the owner nearly as loud, 28% of the owner's words came through, 94% in quiet. With learning during the call, 13 of 26 people were recognised in that noise instead of 5; others 0 of 650. Single words of half a second are too short to be sure of.
-
-### Decisions
 
 - **It runs in the page, not in the backend.** The sound of others then never leaves the device. In the backend it would need onnxruntime and numpy, and one way of installing puts an app's packages into Kiro Crew's own Python, where another numpy could break something. Price: about 12 MB of files, loaded once for each browser, and work for the phone's processor.
 - **Model:** CAM++ "zh_en common advanced" of the 3D-Speaker project (Apache 2.0), the best of seven that were compared. Runtime: onnxruntime-web 1.22.0 (MIT), one thread. Both ship in `ui/dist/voice/` with their licences: the app must work without asking another server.
@@ -39,13 +39,11 @@ Measured with public recordings: with voices behind the owner nearly as loud, 28
 - **The voice print is kept on the computer that runs Kiro Crew,** in the app's data folder, readable only by the owner's account, one for computers and one for phones, because microphones differ. A device uses its own kind, else the other. It is 192 numbers; the recording is thrown away. It is never sent to a voice service, not in debug logs, reports or shared files. "Delete my voice" removes it and turns the switch off.
 - **Debug mode** logs for each piece of speech: let in, held back or released by a press, its length and score. No sound.
 
-### What it cannot do
+#### What it cannot do
 
 It is a filter, not a lock. Somebody who goes on right after the owner without a pause gets through for up to about 2 s, and the last 0.8 s of somebody who spoke right before the owner can go along. A recording or a copied voice can pass, and so can somebody who sounds very alike. Others talking at the same time as the owner go through with them. Settings say this in one sentence.
 
-## Part 2: Confirm before sending, in every call
-
-### Decisions
+### Part 2: Confirm before sending, in every call
 
 - **One switch for all calls.** The switch that exists, `confirmBeforeSending`, now also covers calls from the Kiro Voice page. Who had it on for Talk gets it there too: the name says so already.
 - **What waits:** `start_task` and `send_to_task`, also while put through to somebody, and also when the owner typed to the voice, because the voice words it anew. Not what the owner pressed or typed on a card. Reading, listing, showing cards and going to somebody need no press. Stopping a task and taking back a waiting message need none either: they must be quick, and they start nothing. Settings say so.
@@ -58,11 +56,11 @@ It is a filter, not a lock. Somebody who goes on right after the owner without a
 - **After the press** the voice hears that it was sent, and says nothing or a word. After Cancel or 120 s it hears that nothing was sent.
 - **A line that breaks** keeps what waits on the Kiro Voice page, and shows it again when the call is back within that time. Hanging up drops it.
 
-## Settings
+### Settings
 
 A new section "Who it listens to" with both switches. "Confirm before sending" moves there from "Talking in a session".
 
-## Tests
+### Tests
 
 - Filter logic with made-up scores: held, let in, somebody else goes on, short word soon and late, a refused start before the owner, slow comparisons, failure closes the microphone, "That was me".
 - The voice print of a fixed sound in Node equals the one from the Python reference.
@@ -74,3 +72,7 @@ A new section "Who it listens to" with both switches. "Confirm before sending" m
 - For a person: an office, a phone, other languages.
 
 Behaviours: `only-my-voice`, `confirm-before-sending` in `evals/behaviours.md`.
+
+## Result
+
+To be written after the runs with a real voice.

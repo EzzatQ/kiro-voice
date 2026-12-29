@@ -9,7 +9,10 @@ test-results/
 playwright-report/
 
 data/
-/.claude/
+/.claude/*
+!/.claude/skills/
+/CLAUDE.local.md
+/.private-words
 /.playwright-mcp/
 /~/
 /docs/ideas/

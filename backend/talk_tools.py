@@ -33,6 +33,10 @@ MAX_TEXT = 1000
 MAX_RESULT = 16_000       # bytes: one part of an answer in any script
 STATUS_READ = 1500
 ONLY_START = "Only the start of this reply is available. To hear more of it, offer to ask the session itself."
+OWN_START = ("You have only the start of your latest message at hand; reading it again brings nothing more. This start is no answer. When the owner asks how you stand, or about "
+             "anything that it does not say, do not offer to look: call relay_user_request at once with their question, and say in a few words that you are looking.")
+OWN_SCOPE = ("This is only your latest message, not all of your work. Asked about anything earlier, or for all of something, such as every file or decision, call "
+             "relay_user_request with the question. Never say that there was nothing else because it is not here.")
 MAX_LISTED = 15
 _LANGUAGE = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}")
 _THIS = {"", "current", "this", "focused", "this session", "current session"}
@@ -255,16 +259,22 @@ class TalkTools:
         return {"sessions": [_summary(row) for row in _latest_first(await self._load())[:MAX_LISTED]]}
 
     async def _get_status(self, args: dict) -> dict:
-        row = await self._crew.get_slot(await self._find(args.get("session")))
-        return _summary(row) | {"last_assistant": fence(row.get("last_assistant") or "", STATUS_READ)}
+        key = await self._find(args.get("session"))
+        row = await self._crew.get_slot(key)
+        last = row.get("last_assistant") or ""
+        short = key == self._focus and last != (row.get("latest_reply") or "") and only_start(last)
+        return _summary(row) | {"last_assistant": fence(last, STATUS_READ)} | ({"note": OWN_START} if short else {})
 
     async def _read_latest(self, args: dict) -> dict:
         key = await self._find(args.get("session"))
         row = await self._crew.get_slot(key)
+        own = key == self._focus
         last, full = row.get("last_assistant") or "", row.get("latest_reply") or ""
         text, note = self.reading.give(key, last or full, args.get("part"), args.get("next"))
         if last and last != full and only_start(last):       # the session list has only the start of a reply
-            text, note = fence(last, STATUS_READ), ONLY_START
+            text, note = fence(last, STATUS_READ), OWN_START if own else ONLY_START
+        elif own and text:
+            note = f"{note} {OWN_SCOPE}".strip()
         return _summary(row) | ({"last_assistant": text} if text else {}) | ({"note": note} if note else {})
 
     async def _set_language(self, args: dict) -> dict:

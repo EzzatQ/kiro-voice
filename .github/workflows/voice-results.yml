@@ -1,0 +1,32 @@
+name: Real voice results
+
+# Its own workflow, because an edited text of a pull request must be read again.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+# No key of a voice service is here, and none may come: this runs the code of any pull request.
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-results-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voice-results:
+    name: Real voice results
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Results of the real voice cases, for a change of the voice
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python tools/voice_results.py --base "$BASE"

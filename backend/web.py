@@ -337,7 +337,8 @@ class Calls:
         old = self.open
         if old is None:
             return
-        log.info("call: ending the open one (%s)", reason)
+        stood = f"; its stream: {old.page.stood()}" if isinstance(old.page, Pipe) else ""
+        log.info("call: ending the open one (%s)%s", reason, stood)
 
         async def end() -> None:
             try:

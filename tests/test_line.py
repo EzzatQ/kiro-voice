@@ -3,6 +3,7 @@ import asyncio
 
 from backend import line
 from backend.call_news import REST
+from backend.orchestrator import LINE_NEWS_START, LINE_SCOPE, LINE_START
 from backend.providers import link
 from backend.updates import DONE, QUESTION, Update
 from tests import test_orchestrator, test_whole_call
@@ -130,6 +131,17 @@ class Persona(test_orchestrator.Base):
         self.assertEqual((waiting["waiting"], "And blue" in waiting["messages"]), (1, True))
         self.assertEqual((await self.o.execute("cancel_queued", {"which": "last"}))["still_waiting"], 0)
         self.assertEqual(len(self.gw.sent), 1, "what was taken back never goes out")
+
+    async def test_with_only_the_start_of_its_message_it_asks_itself(self):
+        await self.through()
+        self.assertEqual((await self.o.execute("read_session", {}))["scope"], LINE_SCOPE)
+        self.row.update(latest_reply="", last_message="The three places are in the file with the...")
+        out = await self.o.execute("read_session", {})
+        self.assertEqual(out["note"], LINE_START)
+        self.assertNotIn("ask the session", str(out))
+        news = self.o.event_text(Update("u1", "mine", "Login page", DONE, "The three places are in the file with the...", 1.0))
+        self.assertIn(LINE_NEWS_START, news)
+        self.assertNotIn("scope", await self.o.execute("read_session", {"name": "other"}))
 
 
 class Calls(test_whole_call.WholeCallTests):

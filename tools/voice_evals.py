@@ -43,6 +43,7 @@ from backend.orchestrator import Orchestrator  # noqa: E402
 from backend.live import same_reply  # noqa: E402
 from backend.providers import link as links  # noqa: E402
 from backend.settings import Settings  # noqa: E402
+from tools import voice_results  # noqa: E402
 
 MIC_RATE, VOICE_RATE = 16_000, 24_000
 FRAME = bytes(3200)             # 100 ms of silence, as an open microphone sends it
@@ -622,23 +623,35 @@ def tokens_line(tokens: Counter[str]) -> str:
     return "Tokens: " + (", ".join(f"{n:,.0f} {what}" for what, n in sorted(tokens.items())) or "none reported") + "."
 
 
-def report(runs: list[Run], provider: str, left_out: int) -> str:
-    by_case: dict[str, list[Run]] = {}
+def by_name(runs: list[Run]) -> dict[str, list[Run]]:
+    groups: dict[str, list[Run]] = {}
     for run in sorted(runs, key=lambda r: r.number):
-        by_case.setdefault(run.case.name, []).append(run)
+        groups.setdefault(run.case.name, []).append(run)
+    return groups
+
+
+def summary(runs: list[Run]) -> str:
     spent = f"about ${sum(r.usd for r in runs):.2f}" if runs and all(r.usd is not None for r in runs) else "cost not known"
-    out = [f"# Real voice: {provider}, {datetime.now():%Y-%m-%d %H:%M}", "",
-           f"{len(by_case)} cases, {len(runs)} runs, {sum(r.minutes for r in runs):.0f} minutes, {spent}."
-           + (f" {left_out} runs are missing: this report was written before they ended, the minutes were used up, or the service could not be reached." if left_out else ""),
-           tokens_line(sum((r.tokens for r in runs), Counter())), "",
-           "| Case | Passed | What failed |", "| --- | --- | --- |"]
-    for name, group in by_case.items():
+    return f"{len(by_name(runs))} cases, {len(runs)} runs, {sum(r.minutes for r in runs):.0f} minutes, {spent}."
+
+
+def table(runs: list[Run]) -> list[str]:
+    rows = ["| Case | Passed | What failed |", "| --- | --- | --- |"]
+    for name, group in by_name(runs).items():
         tried = [r for r in group if not r.problem]
         failed = [what for r in tried for what, ok in r.checks if not ok]
         notes = [f"{what} ({failed.count(what)}x)" for what in dict.fromkeys(failed)] + [f"no result: {r.problem}" for r in group if r.problem]
-        out.append(f"| {name} | {sum(r.passed for r in tried)} of {len(tried)} | {'; '.join(notes).replace('|', '/')} |")
+        rows.append(f"| {name} | {sum(r.passed for r in tried)} of {len(tried)} | {'; '.join(notes).replace('|', '/')} |")
+    return rows
+
+
+def report(runs: list[Run], provider: str, left_out: int, code: str = "not known") -> str:
+    out = [f"# Real voice: {provider}, {datetime.now():%Y-%m-%d %H:%M}", "", f"Commit: {code}", "",
+           summary(runs)
+           + (f" {left_out} runs are missing: this report was written before they ended, the minutes were used up, or the service could not be reached." if left_out else ""),
+           tokens_line(sum((r.tokens for r in runs), Counter())), "", *table(runs)]
     out += ["", "The checks look at tools and key words. Read the conversations for the rest: each case names what to judge."]
-    for name, group in by_case.items():
+    for name, group in by_name(runs).items():
         out += ["", f"## {name}", "", f"Judge by reading: {group[0].case.reader}"]
         for run in group:
             out += ["", f"### Run {run.number}: {'no result, ' + run.problem if run.problem else 'passed' if run.passed else 'failed'}", ""]
@@ -694,6 +707,7 @@ def call_all(cases: list[Case], args: argparse.Namespace, owner: Settings) -> in
         print(f"{provider} is not set up in Kiro Voice on this computer. Open its Settings and set it up there first.", file=sys.stderr)
         return 2
     logging.basicConfig(level=logging.ERROR)
+    code = voice_results.code_now()         # before the calls: this is the code that they try
     with tempfile.TemporaryDirectory(prefix="kiro-voice-speech-") as folder:
         speech = Speech(Path(folder))
         if not speech.ready:
@@ -704,10 +718,13 @@ def call_all(cases: list[Case], args: argparse.Namespace, owner: Settings) -> in
         path = args.out / f"{datetime.now():%Y%m%d-%H%M%S}-{provider}.md"
 
         def save(runs: list[Run], left: int) -> None:      # after each run, so that a computer that goes to sleep costs no conversation
-            path.write_text(report(runs, provider, left), encoding="utf-8")
+            path.write_text(report(runs, provider, left, code), encoding="utf-8")
         runs, left_out = asyncio.run(run_all(cases, args.repeat, args.minutes, args.parallel, provider, owner, speech, save))
         save(runs, left_out)
     print(f"\n{sum(r.passed for r in runs)} of {len(runs)} runs passed. Report: {path}")
+    if runs:
+        print("\nFor the text of the pull request, once you have read the conversations:\n")
+        print(voice_results.block(provider, code, f"{datetime.now():%Y-%m-%d %H:%M}", summary(runs), table(runs)))
     return int(left_out > 0 or not all(r.passed for r in runs))
 
 
