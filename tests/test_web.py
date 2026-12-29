@@ -96,6 +96,9 @@ class FakeDesk:
     async def fresh_view(self):
         return {"tasks": ["fresh"]}
 
+    async def look_again(self):
+        self.asked.append("look_again")
+
     async def voices_view(self):
         return {"bots": [], "sessions": []}
 
@@ -282,7 +285,7 @@ class Admission(WebCase):
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.SIGNED}, SIGNED_ONLY)
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.OPEN}, {("GET", "/health")})
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.TICKET}, {("GET", "/ws")})
-        self.assertEqual(len(self.api), 32)
+        self.assertEqual(len(self.api), 33)
         self.assertTrue(all(path.startswith("/api/") for _, path in self.api))
 
     async def test_no_signature(self):

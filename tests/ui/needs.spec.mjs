@@ -17,8 +17,9 @@ for (const [width, height, zoom] of LOW) test.describe(`${width}x${height} at ${
   test.use({ deviceScaleFactor: zoom })
   for (const task of WAITING) test(`one card is whole, ${task.id} ${task.status}`, async ({ page, open }) => {
     await open({ keys: 'saved' }, { size, call: day([task]) })
-    await show(page)
-    const got = await page.locator('.kv-focus').evaluate((el) => ({ all: el.scrollHeight, room: el.clientHeight, bottom: el.getBoundingClientRect().bottom, last: [...el.querySelectorAll('button')].at(-1).getBoundingClientRect().bottom }))
+    if (task.status === 'approval') await page.getByRole('button', { name: /^Approval: / }).click()
+    else await show(page)
+    const got = await page.locator('.kv-focus,.kv-appr').evaluate((el) => ({ all: el.scrollHeight, room: el.clientHeight, bottom: el.getBoundingClientRect().bottom, last: [...el.querySelectorAll('button')].at(-1).getBoundingClientRect().bottom }))
     expect(got.all, JSON.stringify(got)).toBeLessThanOrEqual(got.room + 1)
     expect(got.last, JSON.stringify(got)).toBeLessThanOrEqual(got.bottom)
   })

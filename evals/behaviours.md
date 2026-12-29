@@ -624,7 +624,7 @@ The conversation has the whole page, and its lines stay short enough to read. A 
 - `ui/pages.spec.mjs: call page`
 
 ### opens-by-itself
-What stands beside the conversation opens by itself for a new question, a new approval or something the voice shows. A finished result only raises the number. It goes by itself when what opened it is settled; what the voice shows stays until it is taken off. Closed by the owner it stays closed until something new, and opened by the owner it stays open. It never opens while someone types or reads back.
+What stands beside the conversation opens by itself for a new question or something the voice shows. A finished result only raises the number, and an approval has its own card at the foot of the conversation. It goes by itself when what opened it is settled; what the voice shows stays until it is taken off. Closed by the owner it stays closed until something new, and opened by the owner it stays open. It never opens while someone types or reads back.
 
 - `follow.test.mjs: what waited before is no news`
 - `follow.test.mjs: a new question opens it and is the one shown; settled, it closes`
@@ -656,8 +656,29 @@ Every card under "Needs you" can be dismissed, also a question or an approval. T
 - `test_orchestrator.FromThePageTests.test_a_dismissed_question_stays_away_until_the_task_asks_again`
 - `test_orchestrator.FromThePageTests.test_a_dismissed_approval_still_holds_the_task_up`
 - `test_board.OrchestratorBoardTests.test_a_dismissed_question_of_a_session_comes_back_when_it_says_something_newer`
+- `test_approvals.OnTheDesk.test_the_view_has_it_and_a_new_request_comes_back_after_a_dismissal`
 - `ui/call.shot.mjs: dismiss`
 - Real voice: `dismissed-question`
+
+### approve-by-press
+What waits for an approval stands at the foot of the conversation, closed to one line. Open, it shows the whole request, never a part of it, with where it comes from and why, and the owner allows it once or rejects it there. The press counts only for the request that was shown: if that changed or was answered elsewhere, nothing is sent and the card says so. The buttons wait a moment, also after a change, and a press made by a script is none. Where Kiro Crew lets only the session's own chat answer, such as for a Bot, there is "Open to approve" instead.
+
+- `test_approvals.WhatIsShown.test_the_whole_request`
+- `test_approvals.WhatIsShown.test_every_change_gives_another_mark`
+- `test_approvals.WhatIsShown.test_text_beyond_what_is_shown_changes_the_mark_and_takes_the_buttons_away`
+- `test_approvals.WhatIsShown.test_only_sessions_that_an_app_may_answer`
+- `test_approvals.APress.test_it_names_the_request_that_was_shown`
+- `test_approvals.APress.test_a_request_that_changed_or_went_is_not_answered`
+- `test_approvals.APress.test_what_kiro_crew_says`
+- `test_approvals.TheRoute.test_only_a_clear_answer`
+- `test_approvals.OnTheDesk.test_a_task_shows_the_request_of_its_session`
+- `request.test.mjs: nothing of it is left out: what does not read back word for word stays as it came`
+- `request.test.mjs: what draws nothing or turns the text around shows by its number`
+- `ui/call.shot.mjs: approval computer`
+- `ui/call.shot.mjs: approval phone`
+- `ui/call.shot.mjs: approval low`
+- `ui/call.shot.mjs: approval small`
+- Live (Kiro Crew): let a session that Kiro Voice did not start ask for an approval, allow it on the page, and see it go on. Then reject one, and answer one in the session while its card is open here.
 
 ### needs-you-height
 However many items wait, every row of "Needs you" can be reached, and the list scrolls in its own space.
@@ -923,11 +944,13 @@ The README has a table of contents whose links work, the install steps through t
 ## What never changes
 
 ### voice-never-approves
-The voice cannot approve a tool call, and the page has no button for it.
+The voice cannot approve a tool call: no tool of it leads there, a spoken yes goes nowhere, and only the route behind the owner's own press on the page can answer one.
 
 - `test_orchestrator.TaskTests.test_approval_is_announced_and_no_tool_can_answer_it`
 - `test_board.BoardTests.test_an_approval_never_gets_buttons`
 - `test_crew.Refusals.test_nothing_else_is_offered`
+- `test_approvals.NeverTheVoice.test_only_the_page_route_reaches_it`
+- `test_approvals.NeverTheVoice.test_no_tool_is_for_it`
 - `test_voice_rules.CallPageRules.test_it_cannot_approve`
 - `test_voice_rules.SaysWhatIsTrue.test_an_approval_comes_with_what_it_is_for`
 - `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`

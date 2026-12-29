@@ -90,7 +90,7 @@ Open the side panel and choose **Voice** to see the call beside the chat: who is
 - Want to check each message first? Turn on **Confirm before sending**.
 - The Talk button in a Bot's own chat needs Kiro Crew 0.18.
 
-In both kinds of call, the voice can **never approve a tool call**. You do that yourself, in the session.
+In both kinds of call, the voice can **never approve a tool call**. You do that yourself: press **Allow once** or **Reject** on the card at the foot of the conversation, which shows the whole request, or answer in the session.
 
 ## Install
 
@@ -110,7 +110,7 @@ You need Kiro Crew 0.17.0 or newer on macOS or Linux, and a Chromium browser or 
 
 **Allow it**
 
-5. The app stays off until you allow it. Read **Permissions** on its page, then press **Enable and allow chat control** and confirm. Kiro Crew's question says that the app can also "approve or deny tool prompts" and switch a chat's approval mode, because one permission covers all of that. Kiro Voice needs it to send your words and answers; the voice has no way to approve a tool call.
+5. The app stays off until you allow it. Read **Permissions** on its page, then press **Enable and allow chat control** and confirm. Kiro Crew's question says that the app can also "approve or deny tool prompts" and switch a chat's approval mode, because one permission covers all of that. Kiro Voice needs it to send your words and answers, and to pass on your own press on an approval; the voice has no way to approve a tool call.
 6. Further down on the same page, under **Bots this app can reach**, tick the Bots the voice may ask, and press **Save bot access**. Without a tick it reaches none of them. You can change this at any time.
 
 **Set up your first call**
@@ -156,7 +156,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 | Permission | Why |
 | --- | --- |
-| Chats and their events (`/api/chat`, `chatSlots`, `slots:user`, `sessionApproval`) | Start sessions, send your words, read answers, and see who waits for you. Tool approvals are only shown, never given |
+| Chats and their events (`/api/chat`, `chatSlots`, `slots:user`, `sessionApproval`) | Start sessions, send your words, read answers, and see who waits for you. A tool approval is given only by your own press on its card, never by the voice |
 | Bots (`crewApi`, `memberThreads`) | Ask a Bot you ticked, or go on in the chat you already have with it |
 | Shared memory (`memory`, episodic search) | Answer "what did we decide about…" |
 | `chatLaunch` | Open the optional chat that tells the voice about your earlier work |
@@ -203,6 +203,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `backend/briefing.py` | What the voice knows about your earlier work |
 | `backend/aws.py`, `backend/settings.py` | The chosen profile, settings and keys |
 | `ui/dist/call.mjs`, `ui/dist/board.mjs` | The call page: the call, Needs you, Working, Find and History |
+| `backend/approvals.py`, `ui/dist/approval.mjs`, `ui/dist/request.mjs` | Your own press on an approval, and the card that shows the whole request |
 | `ui/dist/side.mjs`, `ui/dist/follow.mjs` | What stands beside the conversation, and when it opens by itself |
 | `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
 | `ui/dist/debug.mjs`, `ui/dist/debug-log.mjs` | The debug logs, and what the voice knew at any moment |

@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.14'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.14'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.15'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.15'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -34,6 +34,24 @@ const ICONS = {
 }
 export const Icon = ({ name }) => h('svg', { className: 'kv-ic', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: ICONS[name] }))
 export const Chevron = () => h('svg', { className: 'kv-chev', viewBox: '0 0 12 12', 'aria-hidden': 'true' }, h('path', { d: 'M4 2l4 4-4 4' }))
+
+// Nobody presses with a click that was meant for what was here before. Time counts only while the page can be seen, and starts again when `again` changes.
+const READ_MS = 1500
+export function useSteady(again, onSteady) {
+  const [steady, setSteady] = useState(false)
+  useEffect(() => {
+    let t = 0
+    const wait = () => {
+      clearTimeout(t)
+      setSteady(false)
+      if (document.visibilityState !== 'hidden') t = setTimeout(() => { setSteady(true); if (onSteady) onSteady() }, READ_MS)
+    }
+    wait()
+    document.addEventListener('visibilitychange', wait)
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', wait) }
+  }, [again])
+  return steady
+}
 
 // -- what the call is doing ---------------------------------------------------------------------------------------
 const TOOL = { start_task: 'Starting the task', send_to_task: 'Sending it', search_memory: 'Looking in memory', show_card: 'Putting it on screen', put_through: 'Connecting you', stop_task: 'Stopping the task', list_queued: 'Looking at what waits', cancel_queued: 'Taking it back', merge_queued: 'Merging the messages' }

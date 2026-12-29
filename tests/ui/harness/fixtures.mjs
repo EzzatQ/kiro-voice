@@ -67,6 +67,14 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
       if (x) x.dismissed = !back
       return { ok: true }
     },
+    'POST /approvals': ({ session, mark, answer }) => {
+      const { tasks = [], board: { sessions = [] } = {} } = call()
+      const x = tasks.find((t) => t.target === session && t.status === 'approval') || sessions.find((s) => s.key === session && s.state === 'approval')
+      if (!x || !x.approval) throw refusal(409, 'It no longer waits. It was answered elsewhere, or its time ran out.', 'gone')
+      if (x.approval.mark !== mark) throw refusal(409, 'The request changed. Read it again.', 'changed')
+      x.approval = null; if (x.status) x.status = 'working'; else x.state = 'working'
+      return { status: answer === 'allow' ? 'allowed' : 'rejected' }
+    },
     'POST /tasks/reply': () => ({ status: 'sent' }),
     'POST /sessions/search': ({ text }) => ({ sessions: (board().sessions || []).filter((s) => s.title.toLowerCase().includes(String(text).toLowerCase())) }),
     'GET /briefing': briefing,

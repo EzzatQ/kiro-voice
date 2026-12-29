@@ -1,7 +1,7 @@
 """What the page shows next to a call: the state of every session, what just happened in them, and one-click answers.
 
 Read from the session list only. The activity lines are kept in a file, so a restart does not empty them. The answers a button can give are the ones the session itself
-offered. A tool approval is never one of them.
+offered. A tool approval is never one of them: it has a card of its own, see approvals.py.
 """
 
 from __future__ import annotations
@@ -90,6 +90,12 @@ def _without_sources(body: str) -> str:
     return "\n\n".join(parts[:start])
 
 
+def approval_view(row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What the page shows of a request that waits. The ids stay here; the page gives back only the mark."""
+    waits = (row or {}).get("approval") if row and state(row) == APPROVAL else None
+    return {k: waits[k] for k in ("mark", "tool", "kind", "purpose", "input", "here")} if waits else None
+
+
 def question(text: str) -> str:
     """The part that asks, without the answers that become buttons and without the sources below it."""
     body, offered = _split(text)
@@ -122,7 +128,7 @@ class Board:
         self._path = path
         self.rows: list[dict[str, Any]] = []
         self.events: deque[dict[str, Any]] = deque(maxlen=MAX_EVENTS)
-        self._seen: dict[str, tuple[str, str, str]] | None = None
+        self._seen: dict[str, tuple[str, str, str, str]] | None = None
         self._n = 0
         self._load()
 
@@ -149,7 +155,7 @@ class Board:
 
     def update(self, rows: list[dict[str, Any]], now: float) -> bool:
         """Take the new list and note what changed since the last one. The first list is only where things stand."""
-        seen = {r["key"]: (state(r), str(r.get("last_message") or ""), str(r.get("step") or "")) for r in rows}
+        seen = {r["key"]: (state(r), str(r.get("last_message") or ""), str(r.get("step") or ""), (r.get("approval") or {}).get("mark", "")) for r in rows}
         before, self._seen = self._seen, seen
         newest = self._n
         changed = before != seen
@@ -160,7 +166,7 @@ class Board:
             old, new = before.get(r["key"]), seen[r["key"]]
             if old == new or r.get("muted") or (old is None and new[0] == IDLE):
                 continue
-            what = self._what(r, old or (IDLE, "", ""), new)
+            what = self._what(r, old or (IDLE, "", "", ""), new)
             if what:
                 self._n += 1
                 name = line(f"Bot {r['bot']}" if r.get("bot") else r["title"], 60)
@@ -170,7 +176,7 @@ class Board:
         return changed
 
     @staticmethod
-    def _what(row: dict[str, Any], old: tuple[str, str, str], new: tuple[str, str, str]) -> tuple[str, str] | None:
+    def _what(row: dict[str, Any], old: tuple[str, str, str, str], new: tuple[str, str, str, str]) -> tuple[str, str] | None:
         said = "" if row.get("last_role") == "user" else new[1]
         if new[0] != old[0]:
             return {APPROVAL: ("Needs your approval", ""), QUESTION: ("Asked you a question", said), CHOICE: ("Waits for your choice", said),
@@ -188,7 +194,7 @@ class Board:
     def _row(r: dict[str, Any]) -> dict[str, Any]:
         return {"key": r["key"], "title": line(r["title"], 80), "state": state(r), "said": line(r.get("last_message"), 100),
                 "mine": r.get("last_role") == "user", "at": r.get("last_ts") or 0, "step": line(r.get("step"), 120),
-                "steps": r.get("steps") or "", "choices": labels(r["options"]) if state(r) == CHOICE else []}
+                "steps": r.get("steps") or "", "choices": labels(r["options"]) if state(r) == CHOICE else [], "approval": approval_view(r)}
 
     def view(self, hidden: set[str]) -> dict[str, Any]:
         """Sessions for the page, the ones that wait first. *hidden* already have a card of their own."""

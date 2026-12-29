@@ -36,8 +36,10 @@ test('a card keeps its buttons inside on a phone', async ({ page, open }) => {
   for (const name of names) {
     const row = needs.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Dismiss ${name}`, exact: true }) }).locator('.kv-q-t')
     if (await row.getAttribute('aria-expanded') === 'false') await row.click()
-    await expect(page.getByRole('region', { name: 'On your screen' }).getByRole('heading', { name, exact: true })).toBeVisible()
-    const out = await page.locator('.kv-stage,.kv-needs li').evaluateAll((boxes) => boxes.flatMap((box) => [...box.querySelectorAll('button,input')].filter((b) => b.getBoundingClientRect().right > box.getBoundingClientRect().right + 1).map((b) => b.getAttribute('aria-label') || b.textContent)))
+    const key = page.getByRole('region', { name: 'Approvals' }).getByRole('button', { name: `Allow once: ${name}`, exact: true })
+    await expect(key.or(page.getByRole('region', { name: 'On your screen' }).getByRole('heading', { name, exact: true }))).toBeVisible()
+    const out = await page.locator('.kv-stage,.kv-appr,.kv-needs li').evaluateAll((boxes) => boxes.flatMap((box) => [...box.querySelectorAll('button,input')].filter((b) => b.getBoundingClientRect().right > box.getBoundingClientRect().right + 1).map((b) => b.getAttribute('aria-label') || b.textContent)))
     expect.soft(out, name).toEqual([])
+    if (await key.count()) { await page.getByRole('button', { name: /^Approval: /, expanded: true }).click(); await show(page) }
   }
 })

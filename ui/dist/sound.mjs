@@ -1,8 +1,8 @@
 // Is the microphone open, and can the owner hear the voice? Nothing leaves this page and no call minutes are used.
 import React, { useEffect, useRef, useState } from 'react'
-import { micError, openMic } from './call-audio.mjs?v=0.1.0+dev.20261229.14'
-import { chime } from './chimes.mjs?v=0.1.0+dev.20261229.14'
-import { Icon, LS_MIC, read } from './parts.mjs?v=0.1.0+dev.20261229.14'
+import { micError, openMic } from './call-audio.mjs?v=0.1.0+dev.20261229.15'
+import { chime } from './chimes.mjs?v=0.1.0+dev.20261229.15'
+import { Icon, LS_MIC, read } from './parts.mjs?v=0.1.0+dev.20261229.15'
 
 const h = React.createElement
 const HEARD = 0.12 // of full level: above the noise of a quiet room

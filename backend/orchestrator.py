@@ -27,7 +27,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import briefing, line, voices
-from .board import WAITS, Board, asks as is_question, choices, labels, question, state
+from .board import WAITS, Board, approval_view, asks as is_question, choices, labels, question, state
 from .crew import CrewError
 from .live import MAX_ANSWER, cut_short, only_start, same_reply
 from .privacy import outbound
@@ -86,6 +86,7 @@ class Task:
     news: int = 0                # counts what there was to tell, so an old "told" never covers newer news
     again: bool = False          # this news came after an answer that was told as the result
     dismissed: bool = False      # the owner put this question or approval away; the next status takes that back
+    dismissed_mark: str = ""     # which request it was: a session can ask for the next approval without another status in between
     followed: bool = True        # False once the owner went on with it themself, in the dashboard
 
     @property
@@ -469,6 +470,12 @@ class Orchestrator(QueueTools):
         await self.refresh_board()
         return self.view()
 
+    async def look_again(self) -> None:
+        """The owner just answered something on the page: show at once how things stand."""
+        self._board_at = -1e9
+        await self.refresh_board()
+        await self._push()
+
     async def refresh_board(self) -> bool:
         """Only while someone looks: a call, or the page asking. Says whether anything on it changed."""
         if self._clock() - self._board_at < BOARD_FRESH_SECONDS:
@@ -483,11 +490,18 @@ class Orchestrator(QueueTools):
         if still != self.ledger.dismissed:      # answered, or it says something newer
             self.ledger.dismissed = still
             self.ledger.save()
+        for task in self.ledger.tasks.values():
+            if task.dismissed and task.status == APPROVAL and self._mark_of(task.target) not in ("", task.dismissed_mark):
+                task.dismissed = False
+                self.ledger.save()
         return changed
+
+    def _mark_of(self, key: str) -> str:
+        return next(((r.get("approval") or {}).get("mark", "") for r in self.board.rows if r["key"] == key), "")
 
     @staticmethod
     def _asks_now(row: dict[str, Any]) -> list[Any]:
-        return [state(row), row.get("last_ts") or 0]
+        return [state(row), row.get("last_ts") or 0, *([row["approval"]["mark"]] if row.get("approval") else [])]
 
     def _put_away(self, row: dict[str, Any]) -> bool:
         return self.ledger.dismissed.get(row["key"]) == self._asks_now(row)
@@ -710,7 +724,7 @@ class Orchestrator(QueueTools):
                 self.ledger.dismissed.pop(key, None)
         elif not key and task is not None and task.status in WAITING and task.updated == stamp:
             target, title = task.target, task.title
-            task.dismissed, task.told = away, True
+            task.dismissed, task.told, task.dismissed_mark = away, True, self._mark_of(task.target)
         else:
             return {"error": "That one has changed. Look at it again.", "code": "stale"}
         self.updates.dismiss(target, away)
@@ -842,7 +856,8 @@ class Orchestrator(QueueTools):
         board = self.board.view(carded)
         away = {r["key"] for r in self.board.rows if self._put_away(r)}
         board["sessions"] = [{**s, "dismissed": s["key"] in away} for s in board["sessions"]]
-        return {"tasks": [self._task_view(t) for t in reversed(shown)],
+        rows = {r["key"]: r for r in self.board.rows}
+        return {"tasks": [{**self._task_view(t), "approval": approval_view(rows.get(t.target)) if t.status == APPROVAL else None} for t in reversed(shown)],
                 "bots": [{"id": b["id"], "name": b["name"], "busy": b["busy"], "thread": b["thread"], "agent": b["agent"]} for b in self.bots],
                 "direct": self._direct_name() if self.direct else "", "directKey": self._direct_key(), "cards": [asdict(c) for c in reversed(self.cards)],
                 "past": {"at": self.ledger.last_call_ended, "seconds": self.ledger.last_call_seconds, "lines": self.ledger.recent}, **board}

@@ -27,6 +27,7 @@ import aiohttp
 from aiohttp import web
 
 from . import aws, personal, support
+from .approvals import Approvals
 from .crew import Crew, CrewError
 from .gate import SUBPROTOCOL, Claim, Gate
 from .live import MAX_FRAME, LiveReplies
@@ -82,6 +83,7 @@ class Services:
         self.aws_account = aws_account or aws.account_of
         self.aws_profiles = aws_profiles or aws.list_profiles
         self.desk = desk or _make_desk(self.crew, self.settings)
+        self.approvals = Approvals(self.crew)
         self.finder = personal.Finder(self.crew)
         self.crew.on_sent = self._sent
         self.live = live
@@ -657,6 +659,17 @@ async def task_reply(request: web.Request) -> dict[str, Any]:
     else:
         result = await _done(desk.reply(_string(data, "task"), text, stamp))
     return _desk_answer(result, lambda code: 409 if code == "stale" else 400)
+
+
+@route("POST", "/api/approvals", Check.OWNER)
+async def approve(request: web.Request) -> dict[str, Any]:
+    """The owner pressed Allow or Reject on the card of one request. There is no other way to answer one here."""
+    services, data = request.app[SERVICES], _object(request)
+    if data.get("answer") not in ("allow", "reject"):
+        raise Refused(400, "invalid")
+    result = await services.approvals.answer(_string(data, "session"), _string(data, "mark"), data["answer"] == "allow", _string(data, "press"))
+    await _done(services.desk.look_again())
+    return _desk_answer(result, lambda code: {"invalid": 400, "not_allowed": 403, "offline": 502, "failed": 502}.get(code, 409))
 
 
 @route("POST", "/api/sessions/search", Check.OWNER)
