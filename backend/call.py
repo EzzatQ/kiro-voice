@@ -45,6 +45,7 @@ PAUSED_IDLE_MINUTES = 30
 REST_AFTER, REST_ANYWAY = 5.0, 60.0     # seconds of a pause until the connection closes: once all is quiet, and at the latest
 HELD_SOUND = 320_000                    # 10 s of the owner's words while a new connection opens
 END_WITHIN = 2.0
+LONG_WORDS = 5.0                        # speech over the voice that no service answers to for so much longer is noise
 ECHO_EVERY = 10
 CARD_WAIT = 1.0
 ANSWER_DUE = 10.0                       # seconds in which the voice begins to answer, if it answers at all
@@ -117,7 +118,8 @@ class Call:
         self._attached = False
         self._own_tools: TalkTools | None = None
         self._background_tools: set[str] = set()
-        self._half_duplex = self._ptt = self._away = False
+        self._away = False
+        self._hushed_at: float | None = None    # the page holds the voice: the owner talks over it
         self._began_at = 0.0
         self._last_error = ""
         self._failed_at = -math.inf
@@ -274,6 +276,8 @@ class Call:
             self._spawn(self._rest_later(self._pauses))
         self._floor.paused = paused
         self._floor.touch()
+        if paused:
+            await self._unhush()
         if self._resting and not paused:
             self._resting = False
             self._start_renewal("the pause is over")
@@ -281,14 +285,18 @@ class Call:
     async def _on_away(self, obj: dict) -> None:
         self._away = obj.get("on") is True
 
-    async def _on_ptt(self, obj: dict) -> None:
-        self._ptt = obj.get("down") is True
+    async def _on_ptt(self, _obj: dict) -> None:
         self._floor.touch()
+
+    async def _on_over(self, obj: dict) -> None:
+        """With speakers: the page took this for the owner's voice. If it was the echo, the log shows it."""
+        self._trace.add("over", **{name: obj[name] for name in ("level", "sound", "echo") if type(obj.get(name)) in (int, float)})
 
     async def _on_playback(self, obj: dict) -> None:
         if obj.get("idle") is not True or not self.active:
             return
         self._played += 1
+        self._hushed_at = None
         self._floor.audible = False     # not a sign of life: nobody may be listening
         self._news.played()
         if self._turn.over and self._planned_shown:     # its last caption never came
@@ -344,7 +352,6 @@ class Call:
             raise _Refused(f"No key is saved for {provider}. Add one in Settings.", "no_key")
         self.focus, self._provider, self._config = focus, provider, config
         self._phase = "connecting"
-        self._half_duplex = config["audioOutput"] == "speakers" and obj.get("halfDuplex") is True
         self._last_error, self._failed_at, self._broken = "", -math.inf, False
 
     async def _connect(self, obj: dict) -> None:
@@ -504,10 +511,10 @@ class Call:
     async def _audio(self, pcm: bytes) -> None:
         traffic, floor = self._traffic, self._floor
         traffic.frame()
-        if self._half_duplex and floor.audible and not (self._ptt or floor.paused):
-            traffic.dropped += 1    # the microphone hears the loudspeaker, not the owner
-            return
-        if is_speech(pcm):
+        speech = is_speech(pcm)
+        if floor.frame(speech) and not floor.paused:
+            await self._hush()
+        if speech:
             floor.owner_spoke(active=not self._away)     # street noise must not keep a locked phone's call open
             traffic.speech(pcm)
             if self._reminders is not None:
@@ -539,6 +546,31 @@ class Call:
             self._hearing_watch = True
             self._spawn(watch())
 
+    async def _hush(self) -> None:
+        """The voice is quiet at once. A service can take seconds to notice that somebody talks over it; if it never
+        does, that was a noise, and the voice goes on where it was."""
+        async def wait(link: links.Link | None) -> None:
+            patience = link.cut_within if link else 0
+            while self._hushed_at is not None and self._floor.quiet_for < patience:
+                if self._clock() - self._hushed_at >= patience + LONG_WORDS:
+                    self._floor.din = True      # a street, not the owner: it must not silence the voice for good
+                    break
+                await self._sleep(0.25)
+            await self._unhush()
+
+        if self._hushed_at is None:
+            self._hushed_at = self._clock()
+            self._trace.add("hush", on=True)
+            await self._send({"t": "hush", "on": True})
+            self._spawn(wait(self._link))
+
+    async def _unhush(self) -> None:
+        if self._hushed_at is not None:
+            self._hushed_at = None
+            self._trace.add("hush", on=False)
+            await self._send({"t": "hush", "on": False})
+            await self._refresh()
+
     # Events of the link
 
     async def _listen(self, link: links.Link) -> None:
@@ -559,6 +591,7 @@ class Call:
         self._traffic.event()
         match event:
             case links.Sound(pcm):
+                await self._make_way()
                 self._floor.voice_sounds()
                 self._voice_began()
                 self._trace.heard(pcm)
@@ -568,6 +601,7 @@ class Call:
             case links.Words():
                 await self._words(event)
             case links.Planned(text):
+                await self._make_way()
                 turn = self._new_turn()
                 turn.planned = f"{turn.planned} {text}"
                 await self._show_planned()
@@ -594,6 +628,15 @@ class Call:
                 await self._error(outbound(message), aws.trouble(message) if "connection ended" in message else "")
         await self._refresh()
 
+    async def _make_way(self) -> None:
+        """For an answer to what the owner said over the rest of the last one."""
+        if self._floor.talked_over:
+            await self._cut(by="app")
+
+    @property
+    def _played_to(self) -> float:
+        return self._clock() if self._hushed_at is None else self._hushed_at
+
     def _new_turn(self) -> Turn:
         """The one that goes on, or the next one if that is over."""
         if self._turn.over:
@@ -616,6 +659,8 @@ class Call:
                 self._turn = Turn()
                 self._floor.owner_words()
                 self._news.owner_words()
+                if self._floor.talked_over:     # the service has finished, and says nothing of what still plays
+                    await self._cut(by="app")
             if self._desk is None:
                 self._utterances.heard(words.text, whole=words.whole, done=words.final, item=words.item)
             else:
@@ -641,12 +686,14 @@ class Call:
             self._planned_shown = text
             await self._send({"t": "planned", "text": text})
 
-    async def _cut(self) -> None:
-        self._trace.add("cut")
+    async def _cut(self, by: str = "service") -> None:
+        self._trace.add("cut", by=by)
+        self._traffic.cuts += 1
         self._turn = Turn()
         self._floor.answering = self._floor.audible = False
         self._utterances.cut()
-        self._news.cut()
+        self._news.cut(self._hushed_at)
+        self._hushed_at = None      # the page drops what it held
         if self._reminders is not None:
             self._reminders.cut()
         self._planned_shown = ""
@@ -1097,13 +1144,13 @@ class Call:
     def _stands(self) -> Stood:
         line = self._lines.latest
         speaking = self._floor.answering or self._floor.audible
-        return Stood(self._news.topic or "", self._news.title, self._news.staying, unsaid=self._turn.unsaid(self._clock()) if speaking else "",
+        return Stood(self._news.topic or "", self._news.title, self._news.staying, unsaid=self._turn.unsaid(self._played_to) if speaking else "",
                      cut=speaking or (line is not None and line.who == "owner"))
 
     def _spoken(self) -> list[tuple[str, str]]:
         """The conversation, with what the owner has just heard of an answer that has no caption yet."""
         lines = self._lines.spoken()
-        if (self._floor.answering or self._floor.audible) and (more := self._turn.heard_since(self._clock())):
+        if (self._floor.answering or self._floor.audible) and (more := self._turn.heard_since(self._played_to)):
             before = lines.pop()[1] + " " if lines and lines[-1][0] == "voice" else ""
             lines.append(("voice", f"{before}{more} ..."))
         return lines
@@ -1175,7 +1222,7 @@ class Call:
             return "error" if self._clock() - self._failed_at < ERROR_SHOWN else "idle"
         if self.talk is not None and self.talk.pending is not None:
             return "confirm"
-        if self._floor.audible:
+        if self._floor.audible and self._hushed_at is None:
             return "speaking"
         if self._floor.hearing:
             return "hearing"
@@ -1192,6 +1239,6 @@ class Call:
 
     _PAGE: dict[str, Callable[[Call, dict], Coroutine[Any, Any, None]]] = {
         "start": _on_start, "stop": _on_stop, "confirm": _on_confirm, "reject": _on_reject, "pause": _on_pause,
-        "ptt": _on_ptt, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "next": _on_next, "stay": _on_stay, "attach": _on_attach,
+        "ptt": _on_ptt, "over": _on_over, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "next": _on_next, "stay": _on_stay, "attach": _on_attach,
         "wake": _on_wake, "away": _on_away, "diag": _on_diag, "tone": _on_tone,
     }

@@ -134,6 +134,7 @@ Event = Sound | Words | Planned | Cut | TurnDone | Call | Dropped | Leaving | Us
 
 class Link:
     name = ""
+    cut_within = 3.0        # seconds after the owner's last word in which the service says that it was interrupted
 
     async def open(self) -> None:
         """Connect and set up; raises with a readable reason."""

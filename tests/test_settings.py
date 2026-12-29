@@ -92,7 +92,7 @@ class Config(Case):
             "workAgent": ["", "a.b_c-1", "x" * 120], "geminiTier": ["paid", "free"],
             "language": ["pl", "ceb", "zh-Hans-CN", "es-419"],
             "transcriptionLanguages": [[], ["pl", "en-US", "de", "fr"]], "greeting": [False, True],
-            "audioOutput": ["speakers", "headset"], "voice": ["", "x" * 64],
+            "audioOutput": ["speakers", "speakers-only", "headset"], "voice": ["", "x" * 64],
             "outputDeviceId": ["", "aB9+/=_.-", "x" * 256], "idleMinutes": [1, 30], "dailyCapMinutes": [1, 600],
         }.items():
             for value in values:

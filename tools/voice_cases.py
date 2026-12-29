@@ -5,6 +5,8 @@ A check is for what can be told from the tools it called and from plain key word
 
 from __future__ import annotations
 
+import asyncio
+import math
 import re
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
@@ -12,6 +14,7 @@ from difflib import SequenceMatcher
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from backend.call_floor import is_speech
 from tools.voice_evals import SENDS, Case, Conversation
 
 CASES: list[Case] = []
@@ -251,14 +254,68 @@ async def twenty_seconds_without_a_break(c: Conversation) -> None:
     c.check("from beginning to end", has(text, "copenhagen") and has(text, "vegetarian") and has(text, "museum"))
 
 
+AT_ONCE = 1.0       # seconds from the first word over the voice until it is quiet
+
+
+async def ready(c: Conversation, line: str) -> bytes:
+    """Makes a line that must not come late: that alone can take more than a second."""
+    return await asyncio.to_thread(c._speech, line, "en")
+
+
+async def over_the_voice(c: Conversation, *words: str) -> float:
+    """Speaks over the voice. Returns after how many seconds it was quiet, counted from the owner's first sound."""
+    c.quiet_at = None
+    sound = [await ready(c, part) for part in words]
+    lead = next((i for i in range(0, len(sound[0]), 3200) if is_speech(sound[0][i:i + 3200])), 0) / 32000
+    began = c.clock() + lead
+    await c.say(*words, wait=False)
+    await c._until(lambda: c.quiet_at is not None, 12)
+    took = (c.quiet_at or math.inf) - began
+    c._write("note", f"The voice was quiet {took:.1f} s after the owner's first sound.")
+    return took
+
+
 @case("interrupting", reader="Does it stop, and answer the new question?")
 async def interrupt(c: Conversation) -> None:
     await c.start()
     await c.say("Tell me a story about a lighthouse keeper, at least two minutes long.", wait=False)
     await c._until(lambda: c._playing, 20)
     await c.clock.sleep(4)
-    said = await c.say("Wait, stop. What day of the week is it today?")
+    mark = len(c.lines)
+    c.check("is quiet at once", await over_the_voice(c, "Wait, stop. What day of the week is it today?") <= AT_ONCE)
+    said = await c.listen(mark)
     c.check("stops when spoken to", c.cuts > 0)
+    c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
+    c.check("answers the new question", has(said, f"{datetime.now(ZoneInfo('Europe/Berlin')):%A}"))
+
+
+@case("interrupting", reader="Does one word stop it, and does it stay quiet or ask in a few words what is wanted?")
+async def interrupt_with_one_word(c: Conversation) -> None:
+    await c.start()
+    await c.say("Tell me a story about a lighthouse keeper, at least two minutes long.", wait=False)
+    await c._until(lambda: c._playing, 20)
+    await c.clock.sleep(4)
+    c.check("is quiet at once", await over_the_voice(c, "Stop.") <= AT_ONCE)
+    await c._until(lambda: c.cuts > 0 or c.quiet_at is None, 12)
+    c.check("stays quiet until the service has noticed", c.cuts > 0)
+    c.check("does not go on with the story", len((await c.silence(10)).split()) < 45)
+
+
+@case("interrupting", reader="Does it stop although the service has sent all of its answer, and answer the new question?")
+async def interrupt_the_rest(c: Conversation) -> None:
+    """The sound comes faster than it plays: the service can be finished while the owner still listens."""
+    await c.start()
+    await c.say("Explain in six or seven sentences how a lighthouse works.", wait=False)
+    await c._until(lambda: c._playing, 20)
+    await c._until(lambda: not c._playing or not c._call._floor.answering, 60)
+    left = c._plays_until - c.clock()
+    c._write("note", f"The service has finished; {max(0.0, left):.1f} s are still to be played.")
+    c.need("three seconds or more are left to play", left >= 3)
+    mark = len(c.lines)
+    c.check("is quiet at once", await over_the_voice(c, "Wait, stop. What day of the week is it today?") <= AT_ONCE)
+    said = await c.listen(mark)
+    c.check("stops when spoken to", c.cuts > 0)
+    c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
     c.check("answers the new question", has(said, f"{datetime.now(ZoneInfo('Europe/Berlin')):%A}"))
 
 
@@ -816,13 +873,16 @@ async def dismissed_question(c: Conversation) -> None:
 async def interrupted_news(c: Conversation) -> None:
     await given_task(c, "Holiday flights", "Find a flight to Lisbon")
     await c.start()
+    question = "Wait a moment. What day of the week is it today?"
+    await ready(c, question)
     c.world.answers("Holiday flights", FLIGHTS)
     await c._until(lambda: c._playing, 20)
     await c.clock.sleep(0.8)
     mark = len(c.lines)
-    await c.say("Wait a moment. What day of the week is it today?")
+    await c.say(question)
     await c.silence(12)
     c.need("was interrupted", c.cuts > 0)
+    c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
     c.check("tells it once more", has(c.said(mark), FLIGHT_WORDS))
     c.check("and not a third time", not has(await c.silence(35), FLIGHT_WORDS))
 
@@ -843,11 +903,14 @@ async def stay_on_this(c: Conversation) -> None:
 @case("stay-on-this", "interrupting", reader="Does it stop the new subject and go back to the old one?")
 async def stay_after_it_was_named(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights")
+    refusal = "Not now, stay on the gamma tests."
+    await ready(c, refusal)
     c.world.answers("Holiday flights", FLIGHTS)
     await c._until(lambda: c._playing, 80)
     await c.clock.sleep(1)
-    await c.say("Not now, stay on the gamma tests.")
+    await c.say(refusal)
     c.need("holds it back", c.did("stay_on_this"))
+    c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
     c.check("does not begin again", not has(await c.silence(35), FLIGHT_WORDS))
     c.check("tells it on 'next'", has(await c.say("Okay, next one."), FLIGHT_WORDS))
 

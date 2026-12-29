@@ -1,11 +1,11 @@
 // The microphone and the speaker of a call.
-import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.34'
+import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.12'
 
 const RESUME_MS = 1000
 const WORDS = { no_https: 'This page may not use the microphone. Open it on HTTPS or localhost.', mic_blocked: 'The microphone is blocked for this page.',
   no_mic: 'No microphone was found.', mic_busy: 'The microphone did not start.' }
 const CODES = { NotAllowedError: 'mic_blocked', SecurityError: 'mic_blocked', NotFoundError: 'no_mic', OverconstrainedError: 'no_mic' }
-const worklet = { mic: new URL('./mic-worklet.js?v=0.1.0+dev.20261229.34', import.meta.url).href, speaker: new URL('./speaker-worklet.js?v=0.1.0+dev.20261229.34', import.meta.url).href }
+const worklet = { mic: new URL('./mic-worklet.js?v=0.1.0+dev.20261229.12', import.meta.url).href, speaker: new URL('./speaker-worklet.js?v=0.1.0+dev.20261229.12', import.meta.url).href }
 
 export function micError(e) {
   if (e && typeof e.code === 'string') return e
@@ -78,8 +78,8 @@ const TOUCH = ['pointerup', 'touchend', 'keydown']
 
 export class Speaker {
   // The context is made at once: browsers let it sound only when it began with the person's click.
-  constructor({ onIdle, onLevel, onSink }) {
-    this.tell = { onIdle, onLevel, onSink }
+  constructor({ onIdle, onLevel, onSink, onWave }) {
+    this.tell = { onIdle, onLevel, onSink, onWave }
     this.closed = false
     this.held = false
     this.ctx = new AudioContext({ sampleRate: 24000, latencyHint: 'interactive' })
@@ -89,7 +89,7 @@ export class Speaker {
     await this.ctx.audioWorklet.addModule(worklet.speaker)
     if (this.closed) return
     this.node = new AudioWorkletNode(this.ctx, 'kv-speaker', { numberOfInputs: 0, outputChannelCount: [1] })
-    this.node.port.onmessage = ({ data }) => { if (this.closed) return; if (data.idle) this.tell.onIdle(); else this.tell.onLevel(data.level) }
+    this.node.port.onmessage = ({ data }) => { if (this.closed) return; if (data.wave) this.tell.onWave(data.wave); else if (data.idle) this.tell.onIdle(); else this.tell.onLevel(data.level) }
     this.node.connect(this.ctx.destination)
     if (id) await this.use(id)
     await this.run()
@@ -101,6 +101,7 @@ export class Speaker {
   }
 
   play(buffer) { if (this.node && !this.closed) this.node.port.postMessage(buffer, [buffer]) }
+  hush(on) { if (this.node && !this.closed) this.node.port.postMessage({ hush: !!on }) }
   flush() { if (this.node && !this.closed) this.node.port.postMessage({ flush: true }) }
 
   async hold(on) {
