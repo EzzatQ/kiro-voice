@@ -1,9 +1,9 @@
 // What stands beside the conversation, and when it opens: a card from the voice or one item in full, then Needs you and what is worked on.
 // The page starts with the conversation alone. The owner opens the rest, or it opens by itself for something new.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.34'
-import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.34'
-import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.34'
+import { Icon } from './parts.mjs?v=0.1.0+dev.20261229.33'
+import { SEEN, SHUT, cardId, follow } from './follow.mjs?v=0.1.0+dev.20261229.33'
+import { Focus, heldOf } from './board.mjs?v=0.1.0+dev.20261229.33'
 
 const h = React.createElement
 
@@ -105,6 +105,7 @@ export const CSS = `
 .kv-stage.fit{flex:0 1 auto;min-height:0;max-height:62%}
 .low .kv-stage.fit{flex:1 1 0;max-height:none}
 .kv-stage>.kv-focus{flex:0 1 auto;min-height:0}
+.low .kv-focus{gap:8px;padding:12px 18px}
 .kv-stage-tabs,.kv-stage-name{flex:none;display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--border,#8886);overflow-x:auto;scrollbar-width:none}
 .kv-stage-name{gap:6px;padding:12px 18px;font-size:13px;font-weight:600;color:var(--text-strong,inherit);overflow-wrap:anywhere}
 .kv-stage-name .kv-ic,.kv-stage-tabs .kv-ic{width:16px;height:16px}

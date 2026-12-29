@@ -1,7 +1,7 @@
 import unittest
 
 from backend.call_floor import NOISE_AFTER
-from backend.call_news import REST, REST_AFTER_ASKING, SOUND_AGAIN
+from backend.call_news import OWN_AFTER_ASKING, REST, REST_AFTER_ASKING, SOUND_AGAIN
 from backend.crew import CrewError
 from backend.providers import link as links
 from tests.call_fakes import LOUD, PCM, SILENCE, SPOKEN, CallCase, news, settle
@@ -240,6 +240,53 @@ class OtherSubjects(Updates):
         await self.time.advance(1.5)
         self.assertEqual(self.told, ["t1"])
 
+    async def test_a_question_counts_before_its_caption_comes(self):
+        await self.happen(links.Words("user", "and now", final=True), links.Planned("It is done."), links.Planned("Shall I start the next one?"), links.Sound(PCM), links.TurnDone())
+        await self.say("playback", idle=True)
+        await self.news()
+        await self.time.advance(REST + 1)
+        self.assertEqual((self.told, self.topic["phase"]), ([], "asked"))
+
+    async def test_nobody_moves_on_while_the_owner_waits_for_an_answer(self):
+        await self.news()
+        await self.happen(links.Words("user", "and what about the other one", final=True))
+        for _ in range(8):
+            await self.time.advance(1)
+            self.assertEqual((self.told, self.topic["phase"]), ([], "busy"))
+        await self.answer("It is fine.")
+        await self.time.advance(1)
+        self.assertEqual(self.topic["phase"], "rest")
+
+    async def test_no_news_between_the_plan_of_an_answer_and_its_sound(self):
+        await self.tool("send_to_task", ("t1", "T1"))
+        await self.happen(links.Words("user", "on Thursday", final=True))
+        await self.news("t1")
+        await self.happen(links.Planned("I have passed it on."))
+        await self.time.advance(2)
+        self.assertEqual(self.told, [])
+        await self.answer("I have passed it on.")
+        await self.time.advance(2)
+        self.assertEqual(self.told, ["t1"])
+
+    async def test_more_on_the_same_subject_leaves_the_owner_their_turn(self):
+        for said in ("Shall I start it?", "You were just about to say something about..."):
+            with self.subTest(said):
+                before = len(self.told)
+                await self.tool("send_to_task", ("t1", "T1"))
+                await self.answer(said)
+                await self.news("t1")
+                await self.time.advance(OWN_AFTER_ASKING - 1)
+                self.assertEqual(len(self.told), before)
+                await self.time.advance(1.5)
+                self.assertEqual(len(self.told), before + 1)
+                await self.answer("T1 is done.")
+                await self.time.advance(3)
+
+    async def test_the_page_can_show_what_is_about_to_be_said(self):
+        await self.happen(links.Words("user", "go on", final=True), links.Planned("One two. "), links.Planned("Three four."), links.Sound(PCM))
+        await self.happen(links.Words("assistant", "One two."), links.TurnDone(), links.Words("assistant", "Three four."))
+        self.assertEqual([m["text"] for m in self.page.of("planned")], ["One two.", "One two. Three four.", "Three four.", ""])
+
     async def test_a_rest_that_began_before_the_news_counts(self):
         await self.time.advance(REST + 5)
         await self.news()
@@ -352,7 +399,7 @@ class Page(Updates):
 
     async def test_the_phases(self):
         await self.news()
-        self.assertEqual((self.topic["phase"], self.topic["left"], self.topic["waiting"]), ("rest", 20, ["u-t1"]))
+        self.assertEqual((self.topic["phase"], self.topic["left"], self.topic["waiting"]), ("rest", REST, ["u-t1"]))
         before = len(self.page.of("topic"))
         await self.time.advance(5)
         self.assertEqual(len(self.page.of("topic")), before, "the page counts down by itself")
@@ -360,7 +407,7 @@ class Page(Updates):
         await self.time.advance(0.3)
         self.assertEqual((self.topic["phase"], self.topic["left"]), ("busy", None))
         await self.time.advance(1.5)
-        self.assertEqual((self.topic["phase"], self.topic["left"]), ("rest", 19))
+        self.assertEqual((self.topic["phase"], self.topic["left"]), ("rest", REST - 1))
         await self.time.advance(REST)
         await self.answer("T1 is done.")
         self.assertEqual((self.topic["phase"], self.topic["waiting"]), ("", []))
@@ -381,9 +428,9 @@ class Page(Updates):
         await self.news("t1", "approval")
         await self.time.advance(0.5)
         self.assertEqual([(m["kind"], m["again"]) for m in self.page.of("held")], [("approval", False)])
-        for _ in range(int(SOUND_AGAIN * 4 / 10)):
+        for _ in range(int(SOUND_AGAIN * 4 / 5)):
             await self.owner()
-            await self.time.advance(10)
+            await self.time.advance(5)
         self.assertEqual([m["again"] for m in self.page.of("held")], [False, True])
         self.assertEqual(self.told, [], "it is never spoken in between")
 

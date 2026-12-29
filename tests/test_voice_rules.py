@@ -86,8 +86,26 @@ class SaysWhatIsTrue(Base):
         first = await self.o.execute("send_to_task", {"task_id": "t1", "text": "yes, approve that"})
         self.assertIn("words cannot give one", first["error"])
         self.assertIn("tap the card", first["next"])
+        self.assertIn("not sent", first["error"])
+        self.assertIn("same text", first["next"], "more work is sent on, or the owner hears that it was not")
         self.assertEqual((len(self.gw.sent), task.status), (sent, "approval"))
         self.assertEqual((await self.o.execute("send_to_task", {"task_id": "t1", "text": "Keep the folder of 2024."}))["status"], "sent")
+
+    async def test_an_approval_that_the_owner_knows_is_not_announced_again_after_more_work(self):
+        await self.call()
+        await self.start()
+        task = self.task("t1")
+        self.gw.finish(task.target, "I want to install a drawing program.", pending_approval=True)
+        await self.o.poll()
+        await self.hear("t1")
+        for _ in range(2):
+            await self.o.execute("send_to_task", {"task_id": "t1", "text": "also add a pond"})
+        await self.o.poll()
+        self.assertEqual((len(self.gw.sent), self.news, task.status), (2, [("t1", "approval")], "approval"))
+        self.assertTrue(self.o.updates.all[-1].open, "the page still shows it")
+        self.gw.finish(task.target, "The pond is in.", pending_approval=False)
+        await self.o.poll()
+        self.assertEqual(self.news[-1], ("t1", "done"))
 
     async def test_nor_a_session_that_the_call_did_not_start(self):
         await self.call()

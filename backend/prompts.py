@@ -134,6 +134,14 @@ def talk_instructions(language: str, *, attached: bool, locked: bool, follow: bo
     return "\n\n".join([*parts, _DATA_RULE, language_rule(language, follow, others)])
 
 
+def picking_up(unsaid: str = "") -> str:
+    return ("[SESSION EVENT] The connection of this call broke and is back. You were cut off, or the owner's last words were not answered: the end of "
+            "the conversation above shows where. Say in two or three words that you are back, then go on with the words that come after your last ones there, and finish it. What stands there was heard: tell none of it again. "
+            + (f"You were about to say this, and nobody heard it:\n{fence(unsaid, 1500)}\nSay it, and what is still missing after it. " if unsaid else "") +
+            "If the owner had asked for more of an answer, tell all that is left of it, not only one sentence. Do not start "
+            "again from the beginning, do not greet, and do not ask what they want. If you need facts for it that you do not have, call the tool again.")
+
+
 def greeting(language: str, going_on: bool = False) -> str:
     say = ("welcome the owner back and name the last subject you talked about" if going_on
            else "say that you are ready and ask what the owner would like to do")

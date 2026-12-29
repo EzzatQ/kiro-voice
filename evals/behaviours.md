@@ -58,6 +58,34 @@ A follow-up question is answered from what the session already said. Only when t
 - Real voice: `follow-up`
 - Real voice: `talk-updates`
 
+### says-it-once
+What the voice said before a tool answered is not said again after it, and no answer is begun twice.
+
+- `test_whole_call.WholeCallTests.test_what_the_voice_said_before_a_tool_answered_is_not_said_again`
+- `test_voice_evals.MoreTests.test_an_answer_that_begins_again_is_found`
+- Real voice: `show-me-the-command`
+
+### only-the-start
+An answer reaches the voice in full, also when it has a numbered list near its start. If only the short start of it can be read, the voice says so once and does not guess the rest.
+
+- `test_live.FeedTests.test_a_preview_matches_its_message_despite_markdown`
+- `test_orchestrator.BotChatTests.test_a_cut_off_answer_is_told_as_one_and_nobody_guesses_the_rest`
+- Real voice: `only-the-start`
+- Real voice: `a-list-in-a-bots-answer`
+
+### more-while-an-approval-waits
+More work for a task that waits for an approval is sent on, or the owner hears plainly that it was not sent.
+
+- `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
+- `test_voice_rules.SaysWhatIsTrue.test_an_approval_that_the_owner_knows_is_not_announced_again_after_more_work`
+- Real voice: `more-while-an-approval-waits`
+
+### the-right-one-on-the-line
+A session whose name ends with the name of a Bot is not mistaken for that Bot. If nothing fits, the voice asks.
+
+- `test_orchestrator.BotChatTests.test_a_session_whose_title_ends_with_a_bots_name_is_not_the_bot`
+- Real voice: `a-session-named-after-a-bot`
+
 ### tell-me-more
 "Tell me more" brings what was not said yet, never the same summary again, up to the end of a long answer. The owner can also ask about one point, or for the whole text word for word. The app remembers how far the voice has read. It says that something is not in an answer only after it has read all of it, and "that was all" only after it has told all of it. None of this goes to the session.
 
@@ -164,9 +192,11 @@ A finished session is noticed within 2.5 seconds. News on the subject you are on
 - Real voice: `same-subject-comes-at-once`
 
 ### one-subject-at-a-time
-Nothing barges in. News on another subject waits until you say "next", ask what is new, go to that subject, or rest for 20 seconds (60 after a question of the voice). Then the voice says how many updates wait and names the subject first. Questions come before results.
+Nothing barges in. News on another subject waits until you say "next", ask what is new, go to that subject, or rest for 8 seconds (20 after a question of the voice). Then the voice says how many updates wait and names the subject first. Questions come before results.
 
 - `test_call_news.OtherSubjects.test_waits_for_a_rest`
+- `test_whole_call.WholeCallTests.test_the_subject_ends_when_the_owner_goes_back_or_asks_about_all`
+- `test_orchestrator.BotWithAChatTests.test_what_the_owner_says_is_no_title`
 - `test_call_news.OtherSubjects.test_never_while_the_owner_goes_on_talking`
 - `test_call_news.OtherSubjects.test_a_long_speech_without_a_transcript_is_no_rest`
 - `test_call_news.OtherSubjects.test_a_noisy_street_does_not_hold_it_back_for_ever`
@@ -185,7 +215,22 @@ Nothing barges in. News on another subject waits until you say "next", ask what 
 - Real voice: `whats-new`
 - Real voice: `same-subject-comes-at-once`
 - Real voice: `time-to-think`
-- Live (call): let a second session finish while you talk about the first. Are 20 seconds of rest right for you?
+- Live (call): let a second session finish while you talk about the first. Are 8 seconds of rest right for you, and 20 after a question?
+
+### your-turn
+After a question, or when the voice asks the owner to go on, it is the owner's turn: more news on the same subject waits 10 seconds, other news 20. While an answer to the owner is due, nothing is told and the page does not offer to move on.
+
+- `test_call_news.OtherSubjects.test_a_question_counts_before_its_caption_comes`
+- `test_call_news.OtherSubjects.test_nobody_moves_on_while_the_owner_waits_for_an_answer`
+- `test_call_news.OtherSubjects.test_more_on_the_same_subject_leaves_the_owner_their_turn`
+- `test_call_news.OtherSubjects.test_no_news_between_the_plan_of_an_answer_and_its_sound`
+- `test_updates.Records.test_an_answer_to_a_question_is_not_for_the_news_after_it`
+- Real voice: `my-turn-first`
+
+### words-before-their-caption
+A service that knows its words before they are heard passes them to the page, which can show them while the voice speaks. They never join the conversation.
+
+- `test_call_news.OtherSubjects.test_the_page_can_show_what_is_about_to_be_said`
 
 ### stay-on-this
 "Stay on this" keeps other updates waiting until you say "next" or go elsewhere. It also works when the voice has just begun on the next subject: that update waits again.
@@ -391,6 +436,23 @@ After a call its words stay on the page, also after a restart. "Continue call" g
 - `ui/call.shot.mjs: continue`
 - Real voice: `next-call`
 
+### not-told-once-replied
+An update that the voice had begun to tell is not told again when the owner has written to that session or Bot since.
+
+- `test_orchestrator.BotChatTests.test_an_answer_the_owner_already_replied_to_is_not_told_again`
+- Real voice: `replied-before-it-was-told`
+
+### picks-up-after-a-drop
+When the connection between page and app breaks and comes back, the call is still on the same subject, and "stay on this" still holds. Was the voice cut off, or the owner not answered, then the voice goes on there by itself.
+
+- `test_whole_call.WholeCallTests.test_a_broken_call_goes_on_where_it_stood`
+- `test_whole_call.WholeCallTests.test_nothing_is_picked_up_when_nothing_was_left_unsaid`
+- `test_whole_call.WholeCallTests.test_the_owner_speaks_first_after_a_drop`
+- `test_whole_call.WholeCallTests.test_a_call_begun_by_hand_or_much_later_starts_fresh`
+- `test_orchestrator.SavedDuringTheCallTests.test_after_a_crash_the_subject_is_known`
+- `test_whole_call.WholeCallTests.test_after_a_drop_the_voice_knows_what_was_heard_without_a_caption`
+- Real voice: `the-line-drops`
+
 ### saved-during-the-call
 The conversation is saved while the call runs, so a crash loses only the last seconds.
 
@@ -558,6 +620,12 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - `ui/call.shot.mjs: cards`
 - Real voice: `show-me-the-command`
 
+### card-goes-away
+Asked to take something off the screen, the voice does it, also while the owner is put through to a session or Bot. It says that it is gone only when it is.
+
+- `test_board.OrchestratorBoardTests.test_a_card_is_taken_away`
+- Real voice: `take-it-off-the-screen`
+
 ### find-and-history
 One search over all sessions and Bots, and one list of what happened, behind the button "Sessions". They never cover the conversation. `@` in the message box offers tasks, Bots and sessions.
 
@@ -618,11 +686,13 @@ The log of a dropped connection says whether the incoming stream or the outgoing
 ### topic-line
 During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
 
+- `test_orchestrator.BotChatTests.test_a_bots_old_task_is_named_after_the_bot_and_not_after_what_was_said`
 - `ui/call.shot.mjs: topic computer`
 - `ui/call.shot.mjs: topic phone`
 - `ui/call.shot.mjs: topic low`
 - `reduce.test.mjs: the topic, what waits, and the moment to move on`
 - Live (Kiro Crew): let two sessions finish while you talk about a third. See the number go up, wait for the quiet, press "Stay on this", then say "next".
+- Real voice: `a-session-named-after-a-bot`
 
 ### held-sounds
 An update that waits makes one soft tick, an approval a clearer double sound. The tick has its own switch in Settings. A sound never cuts off what the person says.

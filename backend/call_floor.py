@@ -90,5 +90,9 @@ class Floor:
         return not self.answering and not self.audible and (self._noise or self.silent)
 
     @property
+    def since_words(self) -> float:
+        return self._clock() - self._words_at
+
+    @property
     def resting_since(self) -> float:
         return max(self._busy_at, self._words_at, -math.inf if self._noise else self._spoke_at)
