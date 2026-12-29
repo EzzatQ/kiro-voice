@@ -122,7 +122,7 @@ You need Kiro Crew 0.17.0 or newer on macOS or Linux, and a Chromium browser or 
 10. Optional: under **Tell the voice about your earlier work**, press **Open the chat**. The request is already written; press **Send** there, and the voice knows what you have been working on.
 11. Press **Start call**.
 
-**Updates** come the same way: when there is a new version, Kiro Crew shows it in the store and you press **Sync**.
+**Updates** come the same way: when there is a new version, Kiro Crew shows it in the store and you press **Sync** (or **Update**). It can take up to 24 hours to show there, unless you refresh the list.
 
 <img alt="Set-up done: the voice service, who pays and the sound check, with examples of what to say" src="assets/setup.png" width="720">
 
