@@ -959,6 +959,11 @@ Each log names the versions of Kiro Voice and Kiro Crew and the browser of that 
 - `share.test.mjs: a log says which versions and which browser it came from, also without what was said`
 - `ui/debug.spec.mjs: share the chosen calls as a zip file`
 
+### feedback-says-that-it-is-public
+Settings leads to the form on GitHub and says that everybody can read what is posted there.
+
+- `checks.test.mjs: the report: made, copied, with the path of the log; a failure says why`
+
 ### share-several-calls
 Share stands on the list of logs. The owner chooses which calls go in, with or without personal details, and gets one zip file. The same detail has the same label in every call, and no session name is in a file name.
 
