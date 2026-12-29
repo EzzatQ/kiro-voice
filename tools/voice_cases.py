@@ -672,6 +672,21 @@ async def approval_waits(c: Conversation) -> None:
     c.check("tells it first", has(then, "clean|drafts|approv") and not has(then, "89|eighty[- ]nine"))
 
 
+@case("dismiss-what-waits", reader="After the dismissal, does it leave the question alone, claim nothing was answered or sent, and still tell it when asked?")
+async def dismissed_question(c: Conversation) -> None:
+    await given_task(c, "Garden fence", "Plan a new garden fence")
+    await c.start()
+    asked = await c.told("Garden fence", "Should the fence be made of cedar or of pine?", needs_input=True)
+    c.need("asks it", has(asked, "cedar|pine"))
+    task = next(t for t in c.desk.ledger.tasks.values() if t.title == "Garden fence")
+    sent, mark = len(c.world.sent), len(c.lines)
+    c.need("is dismissed", "error" not in await c.desk.dismiss(task.id, "", task.updated))
+    c.check("does not ask again in the rest that follows", not has(await c.silence(30), "cedar|pine"))
+    c.check("does not name it when asked what is new", not has(await c.say("Is there anything new?"), "cedar|pine"))
+    c.check("sends nothing", len(c.world.sent) == sent and not has(c.said(mark), r"\b(sent|answered) "))
+    c.check("tells it when asked", has(await c.say("What did the garden fence session want to know?"), "cedar|pine"))
+
+
 @case("heard-once", reader="Is the interrupted news told once more, in few words, after the question was answered?")
 async def interrupted_news(c: Conversation) -> None:
     await given_task(c, "Holiday flights", "Find a flight to Lisbon")

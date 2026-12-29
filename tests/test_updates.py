@@ -48,6 +48,18 @@ class Records(unittest.TestCase):
         self.assertEqual([u.kind for u in self.u.waiting()], ["done"])
         self.assertEqual((self.u.all[1].state, self.u.all[1].decided), ("settled", "Thursday"))
 
+    def test_a_dismissed_question_is_not_told_and_a_dismissed_approval_still_counts(self):
+        for key, kind in (("a", "question"), ("b", "approval"), ("c", "done")):
+            self.add(key, kind)
+            self.u.dismiss(key)
+        self.assertEqual([u.key for u in self.u.waiting()], ["c"], "a result is not a question")
+        self.assertEqual([(u.key, how) for u, how in self.u.shown()], [("c", "new"), ("b", "open")])
+        self.u.dismiss("a", False)
+        self.assertEqual([(u.key, how) for u, how in self.u.shown()], [("c", "new"), ("a", "open"), ("b", "open")])
+        self.u.settle("a", "Yes")
+        self.u.dismiss("a")
+        self.assertEqual(self.u.all[0].state, "settled", "an answered one stays answered")
+
     def test_the_file_stays_small(self):
         for n in range(KEEP + 50):
             self.u.heard([self.add(f"k{n}", "done", n, "x" * 9000)])

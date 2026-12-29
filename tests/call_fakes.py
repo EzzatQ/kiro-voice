@@ -162,7 +162,7 @@ SPOKEN = b"\x01\x00" * 50_000      # 2.1 s of the voice: long enough to have tol
 
 
 def task(id_: str = "t1", status: str = "done", news: int = 1, told: bool = False) -> SimpleNamespace:
-    return SimpleNamespace(id=id_, status=status, news=news, told=told)
+    return SimpleNamespace(id=id_, status=status, news=news, told=told, dismissed=False)
 
 
 def news(key: str = "t1", kind: str = "done", id_: str = "") -> SimpleNamespace:
