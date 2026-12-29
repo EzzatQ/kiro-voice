@@ -1,11 +1,12 @@
 // Does everything answer? One plain line for each part, and a report the owner can read before giving it to anybody.
 import React, { useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.23'
-import { Icon, errCode, errText } from './parts.mjs?v=0.1.0+dev.20261229.23'
-import { signIn, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.23'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.24'
+import { Icon, errCode, errText } from './parts.mjs?v=0.1.0+dev.20261229.24'
+import { signIn, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.24'
 
 const h = React.createElement
 const FILE = 'kiro-voice-diagnostics.txt'
+const FORM = 'https://github.com/EzzatQ/kiro-voice/issues/new/choose'
 const VENDOR = { gemini: 'Google', grok: 'xAI', openai: 'OpenAI' }
 const raw = (e) => ({ status: e && e.status, error: errText(e), code: errCode(e) || undefined })
 
@@ -68,7 +69,8 @@ export function Report({ api }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return h('div', { className: 'kv-checks' },
-    h('div', null, h('strong', null, 'Report a problem'), h('p', { className: 'kv-help' }, 'The report leaves out your keys, conversations, session titles and your name. Read it before you share it.')),
+    h('div', null, h('strong', null, 'Send feedback or report a problem'), h('p', { className: 'kv-help' }, 'The report leaves out your keys, conversations, session titles and your name. Read it before you share it.'),
+      h('p', { className: 'kv-help' }, h('a', { href: FORM, target: '_blank', rel: 'noopener noreferrer' }, 'Open the form on GitHub'), '. Everybody can read what you post there.')),
     h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b', disabled: busy, onClick: make }, r ? 'Make a new report' : 'Make a report'),
       r && h('button', { type: 'button', className: 'kv-b', onClick: copy }, 'Copy'), r && h('button', { type: 'button', className: 'kv-b', onClick: download }, 'Download'), h('small', { role: 'status' }, busy ? 'Collecting' : note)),
     err && h('p', { role: 'alert', className: 'kv-err' }, err),
@@ -85,6 +87,7 @@ export const CSS = `
 .kv-checks .ok .kv-ic{color:var(--accent-ink,inherit)}
 .kv-checks .bad .kv-ic{color:var(--danger-text,color-mix(in srgb,var(--danger,#c33) 55%,var(--text,#000)))}
 .kv-checks strong{font-weight:500;color:var(--text-strong,inherit)}
+.kv-checks a{color:inherit;text-decoration:underline}
 .kv-checks summary{font-size:13px;color:var(--muted,inherit);cursor:pointer}
 .kv-checks code{padding:2px 6px;border-radius:6px;background:var(--bg-hover,rgba(128,128,128,.2));color:var(--text,inherit);font:12px/18px ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
 .kv-checks pre{max-height:260px;margin:8px 0 0;padding:10px 12px;overflow:auto;border:1px solid var(--border,#8886);border-radius:8px;background:var(--bg-elevated,transparent);font:12px/18px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}

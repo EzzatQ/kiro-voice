@@ -32,6 +32,7 @@ test('nova is asked only when it is ready, without a body', async () => {
 test('the report: made, copied, with the path of the log; a failure says why', async () => {
   let ui = render(h(Report, { api: makeApi({ 'GET /diagnostics': { text: 'all fine', logPath: '/tmp/kv.log' } }) }))
   assert.match(ui.text(), /leaves out your keys, conversations, session titles and your name/)
+  assert.match(ui.text(), /Open the form on GitHub ?\. Everybody can read what you post there/)
   ui.button('Make a report').props.onClick(); await settle()
   assert.match(ui.text(), /all fine/)
   assert.match(ui.text(), /\/tmp\/kv\.log/)

@@ -5,9 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        **This page is public.** Do not paste API keys, account numbers, or private things from your sessions and calls.
+        **This page is public, and so is every file you attach.** Do not paste API keys, account numbers, or private things from your sessions and calls.
 
-        In Kiro Voice, **Settings, "Copy diagnostics for a bug report"** gives you a report with private details taken out. Read it once, then paste it below.
+        In Kiro Voice, **Settings, Help and credits, Make a report** gives you a report with private details taken out. Read it once, then paste it below. [What to add for which problem](https://github.com/EzzatQ/kiro-voice#send-feedback)
   - type: input
     id: kiro-crew
     attributes:
@@ -20,7 +20,7 @@ body:
     attributes:
       label: Kiro Voice version and build
       description: The diagnostics contain both.
-      placeholder: 0.1.0, build 0.1.0-20261227.1
+      placeholder: 0.2.0, build 0.2.0-20261229.1
     validations:
       required: true
   - type: dropdown
@@ -71,6 +71,13 @@ body:
       label: Diagnostics
       description: Optional. Read it before you paste it.
       render: text
+  - type: textarea
+    id: debug-log
+    attributes:
+      label: Debug log
+      description: |
+        Optional, for a call that broke off, hung or was slow. Under **Debug logs**, press **Share**, then **Leave out what was said**. Read the file, then drop it here.
+        Do not attach a log made with "Share everything" or "Hide personal details": it can hold what you said, and everybody can read it here. Write below that you have one instead.
   - type: checkboxes
     id: private
     attributes:
