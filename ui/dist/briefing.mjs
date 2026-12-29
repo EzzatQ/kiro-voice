@@ -2,8 +2,8 @@
 // in; the owner sends it, and the backend keeps the briefing that comes back.
 import React, { useEffect, useState } from 'react'
 import * as sdk from '@kirocrew/app-sdk'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.23'
-import { errText } from './parts.mjs?v=0.1.0+dev.20261229.23'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.25'
+import { errText } from './parts.mjs?v=0.1.0+dev.20261229.25'
 
 const h = React.createElement
 const POLL_MS = 10000

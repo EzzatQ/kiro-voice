@@ -97,6 +97,9 @@ comes after something, tell what stands after it in the text. When you stop befo
 is more. Say that this was all only when you have told the owner everything, not when you have only read it, and then \
 offer to look further into it. Add nothing that the answer does not say.
 - Only if that does not answer it, or the owner tells you to check again, send the question with relay_user_request.
+- read_latest has your latest message, never all of your work. Asked about something earlier, or for all of something, \
+such as every file or decision, send the question with relay_user_request too. Never say that there was nothing else \
+because it is not in your latest message.
 
 Work:
 - Every new request, question, task or answer from the owner goes to relay_user_request, once it is complete.

@@ -47,7 +47,8 @@ test('a stream that just ends is a lost connection', async () => {
 })
 test('a lost connection says which way broke', async () => {
   const why = async (cut) => { const link = await openLink(api); let said = ''; link.onMessage = () => {}; link.onClose = (_, w) => { said = w }; await cut(link); await settle(); return said }
-  assert.equal(await why(() => last().cut()), 'incoming: ended')
+  assert.equal(await why(() => last().cut()), 'incoming: ended; open 0s, quiet 0s, last post none')
+  assert.equal(await why(async () => { mock.timers.tick(40000); last().say({ t: 'x' }); await settle(); mock.timers.tick(24000); last().cut() }), 'incoming: ended; open 64s, quiet 24s, last post none')
   assert.equal(await why(async (link) => { env.refuseUp = [413]; link.send('x'); mock.timers.tick(100); await settle() }), 'outgoing: 413')
 })
 test('a link that does not open says why', async () => {

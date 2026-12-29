@@ -40,6 +40,9 @@ class CallPageRules(unittest.TestCase):
     def test_every_session_is_in_reach(self):
         self.has("You can see all of the owner's sessions and Bots", "also when you did not start it", "Never say you cannot see them without trying")
 
+    def test_how_things_stand_is_looked_up_every_time(self):
+        self.has("whether anything needs the owner, call list_open before you say a word, every time")
+
     def test_what_is_better_read_goes_on_the_screen(self):
         self.has("For a command, code, a link, a list", "call show_card first", "only after show_card answered so in this turn")
 
@@ -54,6 +57,9 @@ class CallPageRules(unittest.TestCase):
 class TalkRules(unittest.TestCase):
     def setUp(self):
         self.text = talk_instructions("en-US", attached=True, locked=True)
+
+    def test_the_latest_message_is_not_all_of_the_work(self):
+        self.assertIn("read_latest has your latest message, never all of your work", self.text)
 
     def test_follow_ups_are_answered_from_what_is_known(self):
         first, then, last = (self.text.index(part) for part in (
