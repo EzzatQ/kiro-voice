@@ -130,6 +130,8 @@ class Reminders:
         if not answer:
             return ""
         asked = self._question
+        if asked is not None and self._desk.direct and ((of := self._desk.task(asked.task)) is None or of.target != self._desk.line_key()):
+            asked = None        # another one's question: it waits until the owner is back
         if (asked is not None and asked.checks < ANSWER_CHECKS and not is_asking(answer)
                 and 0 <= self._began - asked.at <= ANSWER_WINDOW):
             task = self._desk.task(asked.task)

@@ -65,8 +65,14 @@ function board(s, e) {
 // What the call is about, whether this is a moment to switch, and the updates that are held back. Null before the backend tells.
 function flow(e, now) {
   const waiting = (Array.isArray(e.waiting) ? e.waiting : []).filter((x) => x && x.title)
+  const line = e.line || '' // put through to somebody: what waits elsewhere is for Kiro Voice, and only counted
+  if (line) {
+    const keys = waiting.filter((x) => x.key === line && x.kind === 'approval')
+    return { line, title: (e.topic && e.topic.title) || '', phase: 'busy', until: 0, left: 0, waiting, fresh: waiting.filter((x) => x.state === 'new' && x.key !== line).length, next: null,
+      approval: keys.length ? { title: keys[0].title, count: keys.length } : null }
+  }
   const others = waiting.filter((x) => x.state === 'new' && !(e.topic && e.topic.key && x.key === e.topic.key)) // more on this subject comes by itself
-  return { title: (e.topic && e.topic.title) || '', phase: e.phase || '', until: Number.isFinite(e.left) ? now + e.left * 1000 : 0, left: Number.isFinite(e.left) ? e.left : 0, waiting,
+  return { line, title: (e.topic && e.topic.title) || '', phase: e.phase || '', until: Number.isFinite(e.left) ? now + e.left * 1000 : 0, left: Number.isFinite(e.left) ? e.left : 0, waiting,
     fresh: others.length, next: others[0] || null, approval: e.approval || null }
 }
 
