@@ -1,19 +1,20 @@
 // The page of Kiro Voice: the call, the first set-up, and Settings.
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
-import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261229.34'
-import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as PARTS, errText, inCall, read, showFocused, write } from './parts.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as BOARD } from './board.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as DEBUG, Debug, Live } from './debug.mjs?v=0.1.0+dev.20261229.34'
-import { setHome } from './float.mjs?v=0.1.0+dev.20261229.34'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.35'
+import { clientLog, setApi } from './report.mjs?v=0.1.0+dev.20261229.35'
+import { useClientOrError, useHost } from './host.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as PARTS, Icon, errText, inCall, read, showFocused, write } from './parts.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as CALL, Call } from './call.mjs?v=0.1.0+dev.20261229.35'
+import { closeSide, openSide, setDrawer, useSideState } from './side.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as PANEL, PAGE } from './session-panel.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as TROUBLE } from './trouble.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as PAY } from './pay.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as SOUND } from './sound.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as SETTINGS, Settings } from './settings.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as SETUP, Setup } from './setup.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as DEBUG, Debug, Live } from './debug.mjs?v=0.1.0+dev.20261229.35'
+import { setHome } from './float.mjs?v=0.1.0+dev.20261229.35'
 
 const h = React.createElement
 const LS_LIVE = 'kiro-voice.liveLog'
@@ -31,6 +32,16 @@ function useRoute(navigate) {
   useEffect(() => { window.addEventListener('popstate', look); return () => window.removeEventListener('popstate', look) }, [])
   const go = (tab, at = '') => { const url = addressOf(tab, at); setSearch(url.slice(PAGE.length)); navigate(url) }
   return [initialTab(search), sectionOf(search), go]
+}
+
+// Opens and shuts what stands beside the conversation. On a phone the page has its own bar for that.
+function SideKeys({ v, live, onLive }) {
+  const side = useSideState()
+  const items = waiting(v).filter((x) => !x.chose)
+  const open = side.open || live
+  return [h('button', { key: 's', type: 'button', className: 'kv-b kv-side-key', 'aria-expanded': open, onClick: () => { if (!open) return openSide(); closeSide(); if (live) onLive(false) } },
+    !open && items.some((x) => !x.isNew) && h('i', { className: 'dot' }), open ? 'Hide side' : items.length ? `Needs you ${items.length}` : 'Show side'),
+  h('button', { key: 'd', type: 'button', className: 'kv-b kv-drawer-key', 'aria-expanded': side.drawer, onClick: () => setDrawer(!side.drawer) }, h(Icon, { name: 'search' }), 'Sessions')]
 }
 
 export default function Page() {
@@ -89,7 +100,7 @@ export default function Page() {
   }
   return h('div', { className: 'kv kv-page', onFocus: showFocused }, h('style', null, STYLE),
     h('header', { className: 'kv-head' + (atHome && active ? ' live' : '') }, h('h1', null, TABS[tab] || 'Kiro Voice'),
-      h('div', { className: 'kv-acts' }, logged && liveKey(''), tab !== 'debug' && debugging && h('button', { type: 'button', className: 'kv-b', onClick: () => go('debug') }, h('span', { className: 'kv-rec' }, 'Debug logs')),
+      h('div', { className: 'kv-acts' }, tab === 'call' && settings && (!first || active) && h(SideKeys, { v, live: !!logged && liveOpen, onLive: showLive }), logged && liveKey(''), tab !== 'debug' && debugging && h('button', { type: 'button', className: 'kv-b', onClick: () => go('debug') }, h('span', { className: 'kv-rec' }, 'Debug logs')),
         h('button', { type: 'button', className: 'kv-b', onClick: () => go(tab === 'call' ? 'settings' : 'call') }, tab === 'call' ? 'Settings' : active ? 'Back to the call' : 'Back'))),
     atHome && active && (debugging || logged) && h('div', { className: 'kv-debugging' }, h('span', { className: 'kv-rec' }, logged ? 'This call is logged' : 'Debug mode starts with the next call'), logged ? h('span', { className: 'kv-acts' }, liveOpen && h('button', { type: 'button', className: 'kv-b text', onClick: fullLog }, 'Full page'), liveKey('text')) : h('button', { type: 'button', className: 'kv-b text', onClick: () => go('debug') }, 'Open logs')), // on a phone the head is away during a call
     settings && err && h('p', { className: 'kv-page-say kv-err', role: 'alert' }, `Kiro Voice does not answer. ${err}`, ' ', h('button', { type: 'button', className: 'kv-b', onClick: load }, 'Try again')),

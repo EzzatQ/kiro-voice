@@ -168,6 +168,7 @@ test('each Bot and session can get a voice of its own', async () => {
   assert.ok(!ui.has('Change who has which voice'))
 })
 test('with several languages, Settings says why the voices of Amazon repeat', async () => {
+  answers['GET /voices'] = { bots: [{ key: 'research', name: 'Research', voice: 'matthew' }], sessions: [] }
   for (const [others, says] of [[['de-DE'], true], [['en-GB'], false]]) {
     const { ui } = open({ provider: 'nova', language: 'en-US', transcriptionLanguages: others })
     ui.button('Change who has which voice').props.onClick(); await settle()

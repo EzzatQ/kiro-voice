@@ -5,6 +5,7 @@ const ATTACHED = 6
 
 export const NO_PAST = { at: 0, seconds: 0, lines: [] }
 export const EMPTY = {
+  planned: '', ending: false, // what the voice is about to say; its turn is over, but not its captions
   status: 'idle', provider: '', sessionKey: '', starting: false, stay: false, since: 0,
   lines: [], pending: null, pendingShownAt: 0, error: '', code: '', notice: '', stopReason: '', meter: null, echo: null,
   tool: '', toolAt: 0, waitAt: 0, mic: null, noMic: false, muted: false, paused: false, chip: '', ttfa: [], awake: '',
@@ -12,14 +13,15 @@ export const EMPTY = {
   direct: '', directKey: '', about: '', attached: [], answered: {}, debugLog: '', flow: null,
 }
 // What ends with a call, whatever ended it.
-export const OVER = { status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '', debugLog: '', flow: null }
+export const OVER = { planned: '', ending: false, status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '', debugLog: '', flow: null }
 
 export const isActive = (s) => !!s.starting || s.status === 'listening'
 const inCall = (s) => isActive(s) || s.status === 'reconnecting'
 const add = (lines, line) => [...lines, line].slice(-LINES)
 const swap = (lines, i, line) => lines.map((l, n) => (n === i ? line : l))
 // The line broke: what was said stays, and what comes next is a new line. Nothing can be moved on to until the call is back.
-export const broken = (s) => ({ lines: s.lines.map((l) => (l.done ? l : { ...l, done: true })), flow: s.flow && { ...s.flow, phase: '', until: 0, left: 0 } })
+const finish = (lines) => lines.map((l) => (l.done ? l : { ...l, done: true }))
+export const broken = (s) => ({ planned: '', ending: false, lines: finish(s.lines), flow: s.flow && { ...s.flow, phase: '', until: 0, left: 0 } })
 
 const contents = ({ t: _t, ...rest }) => rest
 
@@ -54,7 +56,7 @@ function transcript(s, { role, text = '', final = false, cumulative = false, ite
 function board(s, e) {
   const list = (x) => (Array.isArray(x) ? x : [])
   const sessionCount = e.sessionCount ?? 0
-  const next = { ...s, tasks: list(e.tasks), bots: list(e.bots), sessions: list(e.sessions), events: list(e.events), cards: list(e.cards),
+  const next = { ...s, loaded: true, tasks: list(e.tasks), bots: list(e.bots), sessions: list(e.sessions), events: list(e.events), cards: list(e.cards),
     sessionCount, sessionTotal: e.sessionTotal ?? sessionCount, past: e.past || s.past, direct: (e.direct || '').replace(/^the task \S+ \((.*)\)$/s, 'the task $1'), directKey: e.directKey || '' }
   if (next.direct !== s.direct && inCall(s)) next.lines = add(s.lines, { role: 'break', text: `${next.direct || 'Kiro Voice'} is on the line`, done: true })
   return next
@@ -72,8 +74,10 @@ const SINK = { fallback: 'Your chosen speaker is not connected. The system’s s
 
 export function reduce(s, e, now = Date.now()) {
   switch (e.t) {
-    case 'transcript': return transcript(s, e, now)
-    case 'turn_complete': return { ...s, waitAt: 0, lines: s.lines.map((l) => (l.done ? l : { ...l, done: true })) }
+    case 'transcript': return { ...transcript(s, e, now), ...(e.role === 'assistant' && s.planned.startsWith((e.text || '').trim()) ? { planned: s.planned.slice(e.text.trim().length).trim() } : {}) }
+    case 'turn_complete': return { ...s, waitAt: 0, ending: !!s.planned, lines: s.planned ? s.lines : finish(s.lines) }
+    case 'interrupted': return { ...s, planned: '', ending: false, lines: s.ending ? finish(s.lines) : s.lines }
+    case 'planned': return { ...s, planned: e.text || '', ...(!e.text && s.ending ? { ending: false, lines: finish(s.lines) } : {}) }
     case 'state': return { ...s, status: e.state, provider: e.provider || s.provider, starting: e.state === 'connecting' && s.starting, debugLog: e.debug || s.debugLog }
     case 'closed': return { ...s, ...OVER, stopReason: e.reason || '' }
     case 'socket_closed': return { ...s, ...OVER,

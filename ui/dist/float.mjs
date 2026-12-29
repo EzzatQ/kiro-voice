@@ -1,10 +1,10 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
-import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.34'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.34'
-import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.34'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.35'
+import { ahead, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.35'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.35'
+import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.35'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -165,7 +165,12 @@ const HOLD = 'A message waits for your OK. Open the call to send it.'
 
 function Panel({ v, resize }) {
   const [name, label] = useSays(v)
-  const lines = read(CAPTIONS_KEY, '1') === '1' ? v.lines.filter((l) => (l.role === 'user' || l.role === 'assistant') && l.text.trim()).slice(-2) : []
+  const captions = read(CAPTIONS_KEY, '1') === '1'
+  const lines = captions ? v.lines.filter((l) => (l.role === 'user' || l.role === 'assistant') && l.text.trim()).slice(-2) : []
+  const plan = captions && v.planned && h('span', { className: 'plan' }, ahead(v.planned, TAIL))
+  const latest = lines[lines.length - 1]
+  const goesOn = plan && latest && latest.role === 'assistant' && !latest.done
+  if (plan && !goesOn && lines.length > 1) lines.shift()
   const items = waiting(v).filter((x) => !x.chose)
   const about = asked(v, items)
   const waits = asks(v, items) || items.some((x) => x.kind === 'approval' && !closed.has(x.fold))
@@ -182,7 +187,8 @@ function Panel({ v, resize }) {
     h(TopicLine, { v, mini: true, onNeeds: () => onOpen() }),
     h('div', { ref: own, className: 'kvf-text' },
       v.error ? h('p', { className: 'kv-err', role: 'alert' }, v.error) : v.pending && h('p', { role: 'alert' }, HOLD),
-      lines.map((l, i) => h('p', { key: i, className: l.role === 'user' ? 'me' : 'it' }, h('b', null, l.role === 'user' ? 'You' : 'Kiro'), ' ', tail(l.text))),
+      lines.map((l, i) => h('p', { key: i, className: l.role === 'user' ? 'me' : 'it' }, h('b', null, l.role === 'user' ? 'You' : 'Kiro'), ' ', tail(l.text), goesOn && l === latest && [' ', h(React.Fragment, { key: 'p' }, plan)])),
+      plan && !goesOn && h('p', { className: 'it' }, h('b', null, 'Kiro'), ' ', plan),
       v.direct ? link('Back to Kiro Voice', () => store.connect('')) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
     about && api && h('div', { className: 'kvf-ask', role: 'group', 'aria-label': about.title }, h('strong', null, about.title), h(Answer, { key: about.fold, item: about, api, small: true })),
     h(MoveOn, { v, mini: true }),

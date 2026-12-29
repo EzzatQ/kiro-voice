@@ -1,10 +1,10 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.34'
-import { Chevron, Ghost, clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261229.34'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261229.34'
-import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261229.34'
-import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, speakers, stepsTitle, storyOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.34'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.35'
+import { Chevron, Ghost, clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261229.35'
+import { Tabs } from './board.mjs?v=0.1.0+dev.20261229.35'
+import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261229.35'
+import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, speakers, stepsTitle, storyOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.35'
 
 const h = React.createElement
 const LIVE_MS = 1000
@@ -260,9 +260,6 @@ export const CSS = SHARE + `
 .kv-live>.kv-dbg{padding:12px}
 .kv-live .kv-dbg-pick{align-items:center}
 .kv .kv-live-full{margin-left:auto}
-.kv-body.logging{grid-template-rows:minmax(110px,2fr) minmax(0,3fr);row-gap:16px}
-.kv-body.logging>.kv-pane{grid-column:1;grid-row:1 / -1}
-.kv-body.logging>.kv-live{grid-column:2 / -1;grid-row:2}
 .kv-in>.kv-live{flex:1 1 0;min-height:250px;margin:6px 12px 10px}
 @container kv (max-width:759.98px){
 .kv-dbg-list{padding:4px 12px 20px}

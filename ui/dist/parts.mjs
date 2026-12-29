@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.34'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.35'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.35'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -22,6 +22,7 @@ export function showFocused({ target }) {
 }
 
 const ICONS = {
+  page: 'M6 3.500h8l4 4v13H6zM9 12h6M9 16h6',
   mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   micOff: 'M9 9v2a3 3 0 0 0 4.6 2.5M15 10V6a3 3 0 0 0-5.7-1.3M5.5 11a6.5 6.5 0 0 0 10 5.5M18.5 11a6.5 6.5 0 0 1-.7 2.9M12 17.5V21M4 3l16 17',
   pause: 'M9 5.5v13M15 5.5v13', resume: 'M8 5.5v13l10.500-6.500z', more: 'M6 12h.01M12 12h.01M18 12h.01',
@@ -35,7 +36,7 @@ export const Icon = ({ name }) => h('svg', { className: 'kv-ic', viewBox: '0 0 2
 export const Chevron = () => h('svg', { className: 'kv-chev', viewBox: '0 0 12 12', 'aria-hidden': 'true' }, h('path', { d: 'M4 2l4 4-4 4' }))
 
 // -- what the call is doing ---------------------------------------------------------------------------------------
-const TOOL = { start_task: 'Starting the task', send_to_task: 'Sending it', search_memory: 'Looking in memory', show_card: 'Putting it on screen', put_through: 'Connecting you', stop_task: 'Stopping the task', list_queued: 'Looking at what waits', cancel_queued: 'Taking it back', merge_queued: 'Merging the messages' }
+const TOOL = { start_task: 'Starting the task', send_to_task: 'Sending it', search_memory: 'Looking in memory', show_card: 'Putting it on screen', put_through: 'Connecting you', stop_task: 'Stopping the task' }
 const NO_ANSWER_MS = 10000
 const GIVE_UP_MS = 45000 // then it is simply listening again: a sigh or a "thanks" needs no answer
 export const inCall = (v) => store.isActive(v) || v.status === 'reconnecting'
@@ -279,20 +280,21 @@ export const Choices = ({ list, about, busy, onPick }) => h('div', { className: 
 
 // Everything said. It follows the newest line unless the person scrolled up to read.
 const DID = { list_open: () => 'Checked your sessions', read_session: (x) => (x ? `Read ${x}` : 'Read a session'), read_result: (x) => (x ? `Read the result of ${x}` : 'Read a result'),
-  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task'), hide_card: () => 'Took it off your screen',
-  list_queued: () => 'Checked what waits', cancel_queued: (x) => (x ? `Cancelled a waiting message to ${x}` : 'Cancelled a waiting message'), merge_queued: (x) => (x ? `Merged the waiting messages to ${x}` : 'Merged the waiting messages') }
+  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task'), hide_card: () => 'Took it off your screen' }
 
 // What was sent along. A picture shows itself; if the browser cannot, its name stays.
 function Sent({ line, onSize }) {
   const [bad, setBad] = useState(false)
   return h('p', { className: 'me' }, h('b', { className: 'kv-sr' }, 'You sent: '), line.url && !bad ? h('img', { src: line.url, alt: line.text, onLoad: onSize, onError: () => setBad(true) }) : [h(Icon, { key: 'i', name: 'add' }), line.text])
 }
-export function Transcript({ lines, live }) {
+// The start of what comes next: more would push the words that are being said out of view.
+export const ahead = (text, most = 240) => (text.length > most ? text.slice(0, most).replace(/\s\S*$/, '') + ' …' : text)
+export function Transcript({ lines, live, planned = '' }) {
   const ref = useRef(null)
   const [reading, setReading] = useState(false)
   const last = lines[lines.length - 1]
   const newest = () => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight }
-  useBeforePaint(() => { if (!reading) newest() }, [lines.length, last && last.text])
+  useBeforePaint(() => { if (!reading) newest() }, [lines.length, last && last.text, planned])
   useEffect(() => { // the pane changes its size when a card appears or the window does
     if (!ref.current || typeof ResizeObserver === 'undefined') return undefined
     const seen = new ResizeObserver(() => { if (!reading) newest() })
@@ -300,7 +302,10 @@ export function Transcript({ lines, live }) {
     return () => seen.disconnect()
   }, [reading])
   const spoken = lines.filter((l) => l.role === 'user' || l.role === 'assistant')
-  const now = live && spoken[spoken.length - 1]
+  const open = planned && spoken[spoken.length - 1]
+  const goesOn = open && open.role === 'assistant' && !open.done
+  const now = live && (!planned || goesOn) && spoken[spoken.length - 1]
+  const plan = planned && h('span', { className: 'plan' }, ahead(planned))
   return h('div', { className: 'kv-log-box' },
     h('div', { ref, className: 'kv-log', role: 'log', 'aria-label': 'Conversation', 'aria-live': 'off', tabIndex: 0,
       onScroll: (e) => { const el = e.currentTarget; setReading(el.scrollHeight - el.scrollTop - el.clientHeight >= 40) } },
@@ -310,8 +315,8 @@ export function Transcript({ lines, live }) {
       if (l.role === 'sent') return h('div', { key: i, className: 'kv-did' }, h(Icon, { name: 'check' }), h('span', null, h('b', null, l.queued ? 'Sent, waits its turn: ' : 'Sent: '), l.text))
       if (l.role === 'file') return h(Sent, { key: i, line: l, onSize: () => { if (!reading) newest() } })
       const who = l.role === 'user' ? 'me' : 'it'
-      return h('p', { key: i, className: who + (l === now ? ' now' : '') }, h('b', { className: who === 'me' ? 'kv-sr' : '' }, who === 'me' ? 'You: ' : 'Kiro'), l.text.trim())
-    })),
+      return h('p', { key: i, className: who + (l === now ? ' now' : '') }, h('b', { className: who === 'me' ? 'kv-sr' : '' }, who === 'me' ? 'You: ' : 'Kiro'), l.text.trim(), goesOn && l === open && [' ', h(React.Fragment, { key: 'p' }, plan)])
+    }), planned && !goesOn && h('p', { key: 'planned', className: 'it now' }, h('b', null, 'Kiro'), plan)),
     reading && h('button', { type: 'button', className: 'kv-b kv-newest', onClick: () => { setReading(false); newest() } }, 'Newest line'))
 }
 
@@ -436,6 +441,7 @@ export const CSS = `
 .kv-log .me{align-self:flex-end;padding:7px 14px 9px;border-radius:16px 16px 4px 16px;background:var(--bg-hover,rgba(128,128,128,.2))}
 .kv-log p img{display:block;max-width:100%;max-height:160px;border-radius:8px}
 .kv-log p .kv-ic{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+.kv-log .plan,.kvf-text .plan{color:var(--muted,inherit)}
 .kv-log .now{font-size:18px;line-height:27px;color:var(--text-strong,inherit)}
 .kv-did{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:16px;color:var(--muted,inherit);overflow-wrap:anywhere}
 .kv-did b{font-weight:600}
