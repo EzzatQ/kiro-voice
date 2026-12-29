@@ -25,13 +25,17 @@ python tools/voice_evals.py name-of-a-case --repeat 3
 
 - It runs where Kiro Voice is set up, or anywhere with `--aws-profile NAME`. One run at a time.
 - Run your cases, and the older ones that your change can reach. Before a release, run all.
-- Without an account, say in the pull request that the cases did not run.
+- **Commit before you run.** The results name the commit, and results of changes that are not committed do not count.
+- Without an account, say in the pull request that the cases did not run. The check stays red until the maintainer adds the results.
 
 ## Judge them
 
 - **Read the conversations** in `evals/results`, not only the count. Many faults were found by reading: a wrong word, the same thing twice, a claim that is not true.
 - Do not loosen a check because the voice fails it. Loosen it only when it is wrong about a good answer.
-- Report: cases, passed of how many, voice service, commit, estimated cost. Not the account or the profile, and not the results folder.
+- **Paste the block that the tool prints at its end into the text of the pull request**, as it is. The check **Real voice results** reads it there. Never write or change a result by hand. A failed
+  run stays in: say what you make of it.
+- `python tools/voice_results.py` says which cases this branch needs. With `--text FILE` it checks the text of the pull request before you post it.
+- Leave out the account, the profile and the results folder. The conversations of a failed run may go into a comment, after you read them.
 
 ## What helped with Nova
 

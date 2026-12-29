@@ -58,9 +58,20 @@ origin/main`, commit again, and push with `--force-with-lease` to your own branc
 
 Automated tests can not show how a voice model behaves. If your change touches what the voice is told, may do or says, it needs cases with a real voice, see [the evaluation set](evals/README.md#with-a-real-voice).
 
-- **With your own account:** `python tools/voice_evals.py part-of-a-name --repeat 3`. It costs money, paid by you to the voice service. `--list` shows the cases and calls nobody. Write into the pull request which
-  cases ran, how many passed, the voice service and the commit.
-- **Without one:** write the cases, and say in the pull request that they did not run. The maintainer runs them before merging.
+- **With your own account:** `python tools/voice_evals.py part-of-a-name --repeat 3`. It costs money, paid by you to the voice service. `--list` shows the cases and calls nobody.
+- **Without one:** write the cases, and say in the pull request that they did not run. The maintainer runs them and adds the results before merging. Until then the check stays red, which is fine.
+
+**The results belong in the text of the pull request.** The check **Real voice results** fails without them.
+
+1. Commit first. Results of changes that are not committed do not count.
+2. Run every case that you added or changed, at least three times each. If you changed none, run those that your change can reach.
+3. Read the conversations in `evals/results`.
+4. Paste the block that the tool prints at its end, which starts with `Real voice:`, into the text of the pull request. A comment is not read by the check, but it is a good place for the conversations of a run
+   that failed. Read them before you paste.
+5. If you change the voice again after the run, run the cases again. Merging `main` needs no new run.
+
+If your change is in one of these files but can not change what the voice hears, does or says, write one line instead: `Real voice: not needed, because ...`. The maintainer checks the reason.
+`python tools/voice_results.py` tells you what your branch needs, without calling anybody.
 
 Checks on GitHub never have a key of a voice service. Never put one into a file, a commit, a pull request or a workflow.
 

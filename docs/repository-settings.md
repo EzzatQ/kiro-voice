@@ -14,6 +14,7 @@ For the maintainer. Files can not switch these on. Names of menus are from the G
   - `Evaluation set`
   - `Lint`
   - `Private details`
+  - `Real voice results`
   - `Analyze (python)`, `Analyze (javascript-typescript)`
 - **Require branches to be up to date before merging,** if you want the checks to run on exactly what will be in `main`. Every merge then makes the other open pull requests run again.
 
@@ -40,4 +41,7 @@ gh pr checkout NUMBER
 python tools/voice_evals.py part-of-a-name --repeat 3
 ```
 
-Write the result into the pull request: the cases, how many passed, the voice service and the commit. Leave out the account and the profile.
+Add the block that it prints at its end to the text of the pull request: press **Edit** there. The check **Real voice results** then runs again by itself. It has neither the account nor the profile in it.
+
+The check sees that results are there, for the right cases and for the newest code of the voice. It can not see whether somebody made them up. For a stranger's pull request, run the cases yourself. Look at
+its warnings too: a case that did not pass every time, or the reason why somebody says that no results are needed.
