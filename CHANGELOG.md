@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Bot that Kiro Voice has no access to.** Ask for one, and the voice now says that the Bot exists but access is missing, and where to tick it. It no longer says that it does not know the Bot, and it does not hand the work to somebody else. Tick the Bot during the call and ask again: it works at once. Kiro Crew shows the app such a Bot only if you have a chat with it. For any other name the voice says that it does not find it, and that access may be missing.
+
 ## [0.2.0] - 2026-12-29
 
 You can now interrupt the voice when it plays from speakers, approve from the call page, and talk to a session or Bot as if it were on the line itself; and with debug mode you can see why the voice did what it did.

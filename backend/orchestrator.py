@@ -279,6 +279,10 @@ NOT_BY_WORDS = {"error": "not sent: it waits for an approval, and words cannot g
                 "next": "If the owner said yes or no to the approval, call nothing: tell them that you cannot do that for them and that they must "
                         "tap the card. If they said anything else, such as more work or a change, call send_to_task again now with the same text: then it is sent. "
                         "If you do not, tell them plainly that it was not sent."}
+GIVE_ACCESS = ("in Kiro Crew, open Apps and there the details of Kiro Voice, go down to 'Bots this app can reach', tick {name}, and press 'Save bot access'. "
+               "They can do it now, during this call, and then ask again.")
+NOT_IN_REACH = ("If the owner meant one of these, use it. If they meant a Bot that is not here, say that you do not find it, that Kiro Crew can hide a Bot from you "
+                "while you have no access to it, and how they give access: " + GIVE_ACCESS.format(name="it"))
 STALE = "The question changed while you were answering. Nothing was sent. Read it again."
 
 
@@ -342,6 +346,7 @@ class Orchestrator(QueueTools):
         self.updates = self.ledger.updates
         self.briefing = briefing.Briefing(folder / "briefing.json", clock)
         self.bots: list[dict[str, Any]] = []
+        self._no_access: list[dict[str, Any]] = []      # the owner's chats with Bots that they did not tick for this app
         self._bots_at = -1e9
         self._crew_closed = False        # the gateway keeps the Crew API to the owner: do not ask again until the next call
         self.direct = ""                 # task id, "bot:<name>" or "session:<title>" the owner is connected to
@@ -475,12 +480,13 @@ class Orchestrator(QueueTools):
                 log.info("Crew API closed (%s); %d Bot chat(s) used instead", exc.brief(), len(threads))
         if bots is None:
             bots = [{"id": r["key"], "name": r["bot"], "description": "", "busy": r["running"]} for r in threads]
-        out = []
+        out, others = [], threads
         for b in bots:
-            chat = next((r for r in threads if r["key"] == b["id"] or {norm(r["bot"]), norm(r["bot_agent"])} & {norm(b["id"]), norm(b["name"])}), None)
+            chats = [r for r in threads if r["key"] == b["id"] or {norm(r["bot"]), norm(r["bot_agent"])} & {norm(b["id"]), norm(b["name"])}]
+            chat, others = chats[0] if chats else None, [r for r in others if r not in chats]
             out.append({**b, "name": safe_line(b["name"], 60), "description": safe_line(b["description"], 160),
                         "thread": chat["key"] if chat else "", "agent": chat["bot_agent"] if chat else ""})
-        self.bots = out
+        self.bots, self._no_access = out, others
         for row in (*self.ledger.tasks.values(), *self.updates.all):
             key = row.target if isinstance(row, Task) else row.key
             bot = next((b for b in out if key and key in (b["id"], b["thread"])), None)
@@ -577,6 +583,10 @@ class Orchestrator(QueueTools):
         if self.bots:
             parts.append("The owner's Bots. Each has its own role and memory:\n"
                          + fence("\n".join(b["name"] + (f": {b['description']}" if b["description"] else "") for b in self.bots), 2000))
+        if self._no_access:
+            parts.append("Bots of the owner that this app has no access to. They exist, and you see how they stand, but you can not send them anything or put the owner "
+                         "through. When the owner wants that, call the tool with the Bot's name as always: its answer says how they give access. Never pass the work to a "
+                         "session or another Bot instead.\n" + fence("\n".join(safe_line(r["bot"], 60) for r in self._no_access), 1000))
         rows = [t.line() for t in self._shown()]
         parts.append("Tasks right now:\n" + (fence("\n".join(rows), 3000) if rows else "none"))
         waiting = self.untold()
@@ -704,13 +714,15 @@ class Orchestrator(QueueTools):
                     return exc.brief()
                 if row is None:
                     return "That session is no longer open."
+                if self._is_closed(row):
+                    await self.refresh_bots()
                 task, peer = self._of_row(row)
                 if task is not None:
                     self._connect(task.id)
                 elif peer is not None:
                     self._connect(f"{'session' if peer.get('session') else 'bot'}:{peer['name']}", peer)
                 else:
-                    return "Open its chat once, then you can talk to it."
+                    return f"Kiro Voice has no access to {safe_line(row['bot'], 60)}. On its page under Apps, tick the Bot under 'Bots this app can reach' and press 'Save bot access'."
         await self._push()
         return ""
 
@@ -1164,6 +1176,8 @@ class Orchestrator(QueueTools):
         for b in self.bots:
             if want in (norm(b["id"]), norm(b["name"]), norm(b["agent"]) or None):
                 return b
+        if any(want in (norm(r["bot"]), norm(r["bot_agent"])) for r in self._no_access):
+            return None     # this one is meant, not one with a longer name
         near = [b for b in self.bots if want.removesuffix("bot") == norm(b["name"]).removesuffix("bot")
                 or (len(want) >= 3 and want in norm(b["name"]))]
         return near[0] if len(near) == 1 else None
@@ -1175,6 +1189,18 @@ class Orchestrator(QueueTools):
             await self.refresh_bots()
             bot = self._bot(ref)
         return bot
+
+    def _is_closed(self, row: dict[str, Any]) -> bool:
+        return any(r["key"] == row["key"] for r in self._no_access)
+
+    async def _without_access(self, ref: Any) -> dict[str, Any] | None:
+        """The answer for a name that led to nobody, if it is a Bot that exists and that the owner did not tick for this app."""
+        hits = (await self._find_sessions(ref))[0] if norm(ref) else []
+        if len(hits) != 1 or not self._is_closed(hits[0]):
+            return None
+        name = safe_line(hits[0]["bot"], 60)
+        return {"error": "this Bot exists, but this app has no access to it", "bot": name,
+                "say": f"Say that you know {name} but have no access to it yet, and how the owner gives it: {GIVE_ACCESS.format(name=name)} Offer nothing else instead."}
 
     async def _t_start_task(self, args: dict[str, Any]) -> dict[str, Any]:
         text, problem = self._with_attachments(str(args.get("task") or "").strip(), args.get("attach"))
@@ -1190,8 +1216,7 @@ class Orchestrator(QueueTools):
         if args.get("bot"):
             bot = await self._find_bot(args["bot"])
             if bot is None:
-                return {"error": "no such Bot is available", "bots": [b["name"] for b in self.bots],
-                        "hint": "The owner must have opened a chat with that Bot, or have picked it for this app on its page in Apps."}
+                return await self._without_access(args["bot"]) or {"error": "no such Bot is in reach", "bots": [b["name"] for b in self.bots], "hint": NOT_IN_REACH}
             busy = self._open_in(bot["thread"])
             if busy is not None:  # one chat, one open task: two could not tell their answers apart
                 return {"error": f"{bot['name']} already has the open task {busy.id} ({busy.title}); use send_to_task for it"}
@@ -1220,7 +1245,8 @@ class Orchestrator(QueueTools):
     def _bot_in_words(self) -> str:
         """The Bot that the owner's last words name. Asked about once for the same words: a Bot's name can also be a plain word."""
         said = f" {' '.join(re.findall(r'[^\W_]+', self.last_words.lower()))} "
-        name = next((b["name"] for b in self.bots if (words := re.findall(r"[^\W_]+", b["name"].lower())) and f" {' '.join(words)} " in said), "")
+        names = [*(b["name"] for b in self.bots), *(r["bot"] for r in self._no_access)]
+        name = next((n for n in names if (words := re.findall(r"[^\W_]+", n.lower())) and f" {' '.join(words)} " in said), "")
         if not name or self._asked_which == said:
             return ""
         self._asked_which = said
@@ -1326,6 +1352,8 @@ class Orchestrator(QueueTools):
                 return None, peer, []
         hits, _rows, exact = await self._find_sessions(text) if want else ([], [], False)
         if exact and len(hits) == 1:
+            if self._is_closed(hits[0]):
+                await self.refresh_bots()       # the owner may have given access a moment ago
             return (*self._of_row(hits[0]), [])
         if connected and self.direct:
             return self.ledger.tasks.get(self.direct), self._peer, []
@@ -1398,7 +1426,7 @@ class Orchestrator(QueueTools):
         if hits:
             return self._which(hits)
         if task is None:
-            return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
+            return await self._without_access(args.get("task_id")) or {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
         _ABOUT.set((task.target, self._subject(task)))
         if task.status == APPROVAL and self._hold_back(task.id, task.news):
             return NOT_BY_WORDS
@@ -1668,9 +1696,11 @@ class Orchestrator(QueueTools):
             self._connect(f"{'session' if peer.get('session') else 'bot'}:{peer['name']}", peer)
         elif same or is_kiro_voice(target):
             return dict(line.HERE)
+        elif (refused := await self._without_access(target)) is not None:
+            return refused
         else:
             rows = self._by_urgency(await self._crew.list_slots())
-            return {"error": "no such task, Bot or session; use a name from these lists if one fits", "bots": [b["name"] for b in self.bots],
+            return {"error": "no such task, Bot or session; use a name from these lists if one fits", "hint": NOT_IN_REACH, "bots": [b["name"] for b in self.bots],
                     "sessions": fence("\n".join(self._row_name(r) for r in rows if not r.get("bot"))[:1500], 1500)}
         _ABOUT.set(self.line_topic())
         return {"status": "connected", "on_the_line": self._direct_name()}

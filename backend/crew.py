@@ -260,7 +260,8 @@ class Crew:
         return [text for text in texts if text]
 
     async def list_bots(self) -> list[dict]:
-        answer = await self._crew_api("GET", "/v1/crew/bots")
+        """Only the Bots the owner ticked for this app: Kiro Crew does not say which others there are."""
+        answer = await self._crew_api("GET", "/v1/crew/bots?limit=100")     # the most it gives; without a limit it stops after 20
         return [{"id": bot["id"], "name": (_str(bot.get("name")) or bot["id"])[:60],
                  "description": _str(bot.get("description"))[:160], "busy": bot.get("status") == "busy"}
                 for bot in _dicts(answer.get("data")) if _str(bot.get("id"))]
