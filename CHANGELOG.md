@@ -29,7 +29,8 @@
 - A picture that you send along shows in the conversation. Before, only its file name was listed.
 - A widget of a session on a card shows its title, with the code folded away.
 - The words of the conversation no longer touch the line with the topic.
-- The small control goes back to the button after you answered what popped up out of it. In a call with a Bot or a session it shows the name in full.
+- The conversation no longer scrolls on into empty space.
+- The small control grows for a question and comes back down after the answer, also a spoken one. Opened from the button for what popped up, it goes back to the button. In a call with a Bot or a session it shows the name in full.
 - The voice is told to say what a task wants when it waits for your approval, not only that it waits.
 - The voice is told not to start work for a plain remark, not to call something saved that was not, and to put a card on your screen before it says so.
 - Asked for a story, the voice is told to tell one.

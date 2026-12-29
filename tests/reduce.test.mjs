@@ -100,6 +100,11 @@ test('the topic, what waits, and the moment to move on', () => {
   assert.deepEqual([quiet.flow.title, quiet.flow.until, quiet.flow.waiting, quiet.flow.next, quiet.flow.approval], ['', 0, [], null, null])
   assert.equal(run(s, { t: 'closed' }).flow, null)
 })
+test('two sentences keep a space, and a task is named without its number', () => {
+  const it = (text) => ({ t: 'transcript', role: 'assistant', text })
+  assert.equal(run(live, it('It is ready.'), it('It is on your screen, version 1.'), it('5 of it.')).lines[0].text, 'It is ready. It is on your screen, version 1.5 of it.')
+  assert.equal(run(live, { t: 'tasks', direct: 'the task t2ab (Shop (large) page)' }).direct, 'the task Shop (large) page')
+})
 test('a tool in the middle of a sentence does not break the line, and silence makes none', () => {
   const it = (text) => ({ t: 'transcript', role: 'assistant', text })
   const did = { t: 'tool', status: 'done', ok: true, name: 'show_card' }

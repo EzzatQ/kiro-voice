@@ -570,12 +570,14 @@ What the call does, its length, who hears you and the microphone stay apart, eac
 - `ui/call.shot.mjs: top of a typed call`
 
 ### readable-conversation
-The conversation of a call stays readable. A dropped connection does not empty it, one answer is one line, a picture that is sent along can be seen, code of a widget is folded away, and nothing runs under the line with the topic. The control goes back to the button after the answer to what popped up out of it; opened for another reason, it stays open.
+The conversation of a call stays readable. A dropped connection does not empty it, one answer is one line, a picture that is sent along can be seen, code of a widget is folded away, and nothing runs under the line with the topic. The control goes back to the button after the answer to what popped up out of it; opened for another reason, it stays open. Moved near an edge, it grows away from it for a question and goes back after the answer. The page scrolls no further than its content.
 
 - `ui/call.shot.mjs: a real call computer`
 - `ui/call.shot.mjs: a real call phone`
 - `store.test.mjs: after a broken line the conversation is still there, once, and the topic does not run on`
 - `store.test.mjs: a picture that is sent along shows in the conversation, each under its own`
+- `reduce.test.mjs: two sentences keep a space, and a task is named without its number`
+- `link.test.mjs: a lost connection says which way broke`
 - `reduce.test.mjs: a tool in the middle of a sentence does not break the line, and silence makes none`
 - Live (Kiro Crew): in a call, paste a picture, then cut the network for a few seconds and see that the conversation is still there.
 

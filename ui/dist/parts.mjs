@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.5'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.5'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.6'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.6'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -241,7 +241,7 @@ export function Keys({ v, captions, onCaptions }) {
 }
 
 // -- the topic ----------------------------------------------------------------------------------------------------
-const NOW = { busy: 'On this now', asked: 'Waits for your answer', stay: 'Staying here' }
+const NOW = { busy: 'Talking about', asked: 'Waits for your answer', stay: 'Staying here' }
 // Quiet, and something waits. After a question it is just as quiet, only for longer.
 export const canMove = (v) => !!v.flow && ['rest', 'asked'].includes(v.flow.phase) && !!v.flow.next && !v.paused
 // How long until the next update is told. It runs from what is left, also when it is drawn again.
@@ -425,7 +425,7 @@ export const CSS = `
 .kv button.kv-topic-n.key{min-height:30px;margin:0;padding:0 9px 0 6px;border-radius:999px;background:var(--warn,#a80)}
 
 .kv-log-box{position:relative;flex:1 1 0;min-height:90px;display:flex}
-.kv-log{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:28px 20px 12px;scrollbar-width:thin}
+.kv-log{position:relative;flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:28px 20px 12px;scrollbar-width:thin}
 .kv-log{-webkit-mask-image:linear-gradient(transparent,#000 20px);mask-image:linear-gradient(transparent,#000 20px)}
 .kv-log:focus-visible{-webkit-mask-image:none;mask-image:none;outline-offset:-3px!important}
 .kv-log>:first-child{margin-top:auto}

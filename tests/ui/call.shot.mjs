@@ -345,6 +345,8 @@ check(await page.getByText('Sent along').count() === 0, 'a picture is not named 
 for (let i = 0; i < 6; i++) await push(page, ...said('user', 'Make the buttons of the shop page a bit larger, please.'), ...said('assistant', 'The buttons are larger now, and the page still fits on a phone.'))
 const gap = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); return { gap: r('.kv-log').top - r('.kv-topic').bottom, mask: getComputedStyle(document.querySelector('.kv-log')).maskImage } })
 check(gap.gap >= 8 || size === 'phone', 'the words do not run under the topic: ' + JSON.stringify(gap))
+const past = await page.evaluate(() => { const o = []; for (let e = document.querySelector('.kv-log').parentElement; e; e = e.parentElement) if (!e.matches('#app,.kv-body') && e.scrollHeight > e.clientHeight + 1) o.push(e.className); return o })
+check(!past.length, 'nothing around the conversation scrolls on into empty space: ' + past)
 check(/gradient/.test(gap.mask), 'the words fade out at the top')
 await push(page, { t: 'transcript', role: 'assistant', text: 'The new page is ' }, { t: 'tool', status: 'done', ok: true, name: 'show_card' }, { t: 'transcript', role: 'assistant', text: 'on your screen.' }, { t: 'turn_complete' })
 check(await log.locator('p.now').innerText().then((t) => /The new page is on your screen\./.test(t)), 'one answer is one line')
@@ -363,7 +365,7 @@ await log.evaluate((e) => { e.scrollTop = 0 }); await page.waitForTimeout(150)
 await page.screenshot({ path: `${out}/real-${size}-picture.png` })
 await flow({ topic: { key: '', title: '' }, waiting: [{ id: 'u1', key: 'b', task: '', title: 'Weekly report', kind: 'done', state: 'new' }] })
 await page.locator('.kv-topic').getByText('Updates wait').waitFor()
-check(await page.getByText('On this now').count() === 0, 'without a topic nothing says "On this now"')
+check(await page.getByText('Talking about').count() === 0, 'without a topic nothing says "Talking about"')
 
 // The small control: the name of a Bot, and back to the button after an answer
 const ASK = { id: 'q', title: 'Shop deploy', kind: 'session', target: 'dashboard:m-q', status: 'question', detail: 'Which branch?', choices: ['Main', 'The release branch'], told: true, updated: 3 }
@@ -385,8 +387,27 @@ await button(float, 'Minimize').waitFor()
 await button(float, 'Main').click()
 await face.waitFor()
 check(await float.getByRole('group').count() === 0, 'answered, only the button is left')
+await tasks([]); await tasks([{ ...ASK, id: 'q2' }]); await push(page, { t: 'announce', kind: 'question', task: 'q2' })
+await button(float, 'Main').waitFor(); await face.click(); await button(float, 'Minimize').waitFor()
+await tasks([]) // answered by voice
+await face.waitFor()
 await face.click(); await button(float, 'Minimize').waitFor(); await page.waitForTimeout(1600)
 check(await button(float, 'Minimize').count() === 1, 'opened with nothing to answer, it stays open')
+// Moved to the lower edge, it grows upwards for a question and comes down again after a spoken answer.
+if (size === 'computer') {
+  const b = await float.boundingBox()
+  await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.mouse.move(600, 790, { steps: 5 }); await page.mouse.up()
+  const at = async () => { await page.waitForTimeout(200); return float.boundingBox() }
+  const low = await at()
+  await tasks([{ ...ASK, id: 'q3' }]); await push(page, { t: 'announce', kind: 'question', task: 'q3' })
+  await button(float, 'Main').waitFor()
+  const asked = await at()
+  await tasks([])
+  await button(float, 'Main').waitFor({ state: 'detached' })
+  const after = await at()
+  check(asked.height > low.height + 40 && asked.y < low.y && Math.abs(asked.y + asked.height - low.y - low.height) < 2, `it grows upwards: ${JSON.stringify([low, asked])}`)
+  check(Math.abs(after.y - low.y) < 2 && Math.abs(after.height - low.height) < 2, `and comes down again: ${JSON.stringify([low, after])}`)
+}
 })
 
 section('one on the line', async () => {

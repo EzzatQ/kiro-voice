@@ -1,10 +1,10 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.5'
-import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.5'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.5'
-import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.5'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.6'
+import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.6'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.6'
+import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.6'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -43,8 +43,13 @@ async function mount() {
   createRoot(root).render(h(Float))
 }
 
-const inside = (at, box) => ({ x: Math.max(EDGE, Math.min(at.x, window.innerWidth - box.width - EDGE)), y: Math.max(EDGE, Math.min(at.y, window.innerHeight - box.height - EDGE)) })
-const savedAt = () => { try { const a = JSON.parse(read(LS_AT, '')); return Number.isFinite(a.x) && Number.isFinite(a.y) ? a : null } catch (_) { return null } }
+const between = (n, room) => Math.max(EDGE, Math.min(n, room - EDGE))
+const inside = (at, box) => ({ x: between(at.x, window.innerWidth - box.width), y: between(at.y, window.innerHeight - box.height) })
+// A place is kept from the nearer edge, `y` from the top or `b` from the bottom. So the control grows away from that
+// edge when something is asked, and goes back when that is over.
+const placeOf = ({ x, y }, box) => (y + box.height / 2 > window.innerHeight / 2 ? { x, b: window.innerHeight - y - box.height } : { x, y })
+const shownAt = (at, box) => ({ x: between(at.x, window.innerWidth - box.width), ...('b' in at ? { b: between(at.b, window.innerHeight - box.height) } : { y: between(at.y, window.innerHeight - box.height) }) })
+const savedAt = () => { try { const a = JSON.parse(read(LS_AT, '')); return Number.isFinite(a.x) && (Number.isFinite(a.y) || Number.isFinite(a.b)) ? a : null } catch (_) { return null } }
 // The newest words matter: a long line loses its start.
 export const tail = (text) => { const t = text.trim(); return t.length > TAIL ? '… ' + t.slice(-TAIL).replace(/^\S*\s/, '') : t }
 
@@ -88,8 +93,9 @@ function Frame({ children, small = false }) {
   const box = useRef(null)
   const grab = useRef(null)
   const [at, setAt] = useState(savedAt) // null = the corner it starts in
+  const wish = useRef(at) // where it was put; it can be shown elsewhere while there is no room
   const dragged = useRef(false)
-  const place = (next) => { const a = inside(next, box.current.getBoundingClientRect()); setAt(a); return a }
+  const place = (next) => { const r = box.current.getBoundingClientRect(); wish.current = placeOf(inside(next, r), r); setAt(wish.current); return wish.current }
   const here = () => { const r = box.current.getBoundingClientRect(); return { x: r.left, y: r.top } }
   // A smaller window, or a line more of text, must not push it off the screen.
   useBeforePaint(() => {
@@ -99,7 +105,7 @@ function Frame({ children, small = false }) {
       if (to) { const r = box.current.getBoundingClientRect(); write(LS_AT, JSON.stringify(place('right' in to ? { x: to.right - r.width, y: to.bottom - r.height } : to))) }
       if (focus) box.current.querySelector('.kvf-turn').focus({ preventScroll: true })
     }
-    const fit = () => setAt((a) => { if (!a) return a; const b = inside(a, box.current.getBoundingClientRect()); return b.x === a.x && b.y === a.y ? a : b })
+    const fit = () => setAt((a) => { if (!wish.current) return a; const n = shownAt(wish.current, box.current.getBoundingClientRect()); return a && n.x === a.x && n.y === a.y && n.b === a.b ? a : n })
     fit()
     const resized = () => { fit(); popUp(box.current) }
     const size = new ResizeObserver(resized)
@@ -128,7 +134,7 @@ function Frame({ children, small = false }) {
     place({ x: e.clientX - g.x, y: e.clientY - g.y })
   }
   const up = () => {
-    if (grab.current && !grab.current.from) { before = null; write(LS_AT, JSON.stringify(here())) }
+    if (grab.current && !grab.current.from) { before = null; write(LS_AT, JSON.stringify(wish.current || here())) }
     grab.current = null
   }
   // The end of a drag is no press.
@@ -141,7 +147,7 @@ function Frame({ children, small = false }) {
     const p = here()
     write(LS_AT, JSON.stringify(place({ x: p.x + d[0], y: p.y + d[1] })))
   }
-  return h('section', { ref: box, className: 'kv kvf' + (small ? ' small' : ''), onFocus: showFocused, 'aria-label': 'Kiro Voice call', style: at ? { left: at.x, top: at.y, right: 'auto', bottom: 'auto' } : undefined,
+  return h('section', { ref: box, className: 'kv kvf' + (small ? ' small' : ''), onFocus: showFocused, 'aria-label': 'Kiro Voice call', style: at ? { left: at.x, right: 'auto', top: 'b' in at ? 'auto' : at.y, bottom: 'b' in at ? at.b : 'auto' } : undefined,
     onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onClickCapture: click }, h('style', null, PARTS + BOARD + CSS), children,
   h('button', { type: 'button', className: 'kvf-grip', 'aria-label': 'Move with the arrow keys', onKeyDown: arrows }, h(Icon, { name: 'move' })))
 }
@@ -150,7 +156,7 @@ function Frame({ children, small = false }) {
 function useSays(v) {
   const [name, says] = usePhase(v)
   // Little room: the name alone, without "the Bot" before it.
-  return [name, v.muted && !v.paused ? 'You are muted' : v.direct && name === 'listening' ? v.direct.replace(/^the (Bot|session) /, '') : says]
+  return [name, v.muted && !v.paused ? 'You are muted' : v.direct && name === 'listening' ? v.direct.replace(/^the (Bot|session|task) /, '') : says]
 }
 // Something waits for an answer right now, and shows here.
 const asks = (v, items) => !!(v.error || v.pending || asked(v, items) || canMove(v))

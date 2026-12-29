@@ -33,6 +33,9 @@ function openLine(lines, role) {
   return i === lines.length - 1 || !SENTENCE_END.test(l.text.trim()) ? i : -1
 }
 
+// Two sentences that come without a space between them.
+const join = (said, text) => said + (/[a-z)][.!?]$/.test(said) && /^[A-Z]/.test(text) ? ' ' : '') + text
+
 function transcript(s, { role, text = '', final = false, cumulative = false, itemId }, now) {
   const heard = text.trim() ? { waitAt: role === 'user' ? now : role === 'assistant' ? 0 : s.waitAt } : {}
   if (itemId) {
@@ -45,14 +48,14 @@ function transcript(s, { role, text = '', final = false, cumulative = false, ite
   const i = openLine(s.lines, role)
   if (i < 0) return text.trim() ? { ...s, ...heard, lines: add(s.lines, { role, text, done: !!final }) } : s
   const said = s.lines[i].text
-  return { ...s, ...heard, lines: swap(s.lines, i, { role, text: cumulative ? text || said : said + text, done: !!final }) }
+  return { ...s, ...heard, lines: swap(s.lines, i, { role, text: cumulative ? text || said : join(said, text), done: !!final }) }
 }
 
 function board(s, e) {
   const list = (x) => (Array.isArray(x) ? x : [])
   const sessionCount = e.sessionCount ?? 0
   const next = { ...s, tasks: list(e.tasks), bots: list(e.bots), sessions: list(e.sessions), events: list(e.events), cards: list(e.cards),
-    sessionCount, sessionTotal: e.sessionTotal ?? sessionCount, past: e.past || s.past, direct: e.direct || '', directKey: e.directKey || '' }
+    sessionCount, sessionTotal: e.sessionTotal ?? sessionCount, past: e.past || s.past, direct: (e.direct || '').replace(/^the task \S+ \((.*)\)$/s, 'the task $1'), directKey: e.directKey || '' }
   if (next.direct !== s.direct && inCall(s)) next.lines = add(s.lines, { role: 'break', text: `${next.direct || 'Kiro Voice'} is on the line`, done: true })
   return next
 }
