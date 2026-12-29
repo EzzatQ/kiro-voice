@@ -63,7 +63,7 @@ async function open({ theme, width, height, ready = true, panel = '', first = ''
     window.WebSocket = class {
       constructor() { this.readyState = 0; this.bufferedAmount = 0; window.__ws = this; setTimeout(() => { this.readyState = 1; this.onopen() }, 10) }
       send(d) {
-        if (typeof d !== 'string') { window.__frames = (window.__frames || 0) + 1; window.__lastFrame = new Int16Array(d).some((x) => x !== 0); return }
+        if (typeof d !== 'string') { window.__frames = (window.__frames || 0) + 1; window.__lastFrame = new Int16Array(d).some((x) => x !== 0); if (window.__lastFrame) window.__loud = (window.__loud || 0) + 1; return }
         const m = JSON.parse(d); window.__sent.push(m)
         if (m.t === 'start') { this.push({ t: 'tasks', tasks: TASKS, bots: BOTS, direct: '', ...BOARD }); this.push({ t: 'state', state: 'listening', provider: 'nova' }) }
         const who = m.t === 'connect' && ([...BOTS.map((b) => [b.id, b.name]), ...BOARD.sessions.map((x) => [x.key, x.title])].find((x) => x[0] === m.to) || ['', ''])
@@ -993,9 +993,8 @@ await start(page)
 const note = page.locator('.kv-filter')
 await note.getByText('Your voice filter did not start').waitFor()        // the stand-in has no voice to give
 check((await sent(page, 'start'))[0].filter === true, 'the backend is told that the filter runs')
-const frames = () => page.evaluate(() => window.__lastFrame)
-await page.waitForTimeout(400)
-check(await frames() === false, 'nobody is heard without it')
+await page.waitForFunction(() => window.__frames >= 30)      // the microphone of the test beeps once a second
+check(await page.evaluate(() => !window.__loud), 'nobody is heard without it')
 await page.screenshot({ path: `${out}/filter-${size}-failed.png` })
 await accessible(page, `voice filter ${size} failed`)
 check(await inView(button(note, 'Talk without it in this call')) && await inView(button(page, 'End call')), 'the way out is in view')
