@@ -1,10 +1,10 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
-import React, { useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.3'
-import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.3'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.3'
-import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.3'
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.5'
+import { Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.5'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.5'
+import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.5'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -12,10 +12,12 @@ const LS_SMALL = 'kiro-voice.floatSmall'
 const EDGE = 8
 const STEP = 24
 const TAIL = 110
+const BACK_MS = 1200 // after the answer, before the opened control is a button again
 const DRAG = 5 // a press that moves less is a click
 const GAP = 14 // between the minimized control and what pops up out of it
 
 let root = null
+let forAnswer = false // opened from the minimized button while something was asked: it goes back by itself
 let onOpen = () => {}
 let goTo = null
 let api = null
@@ -53,7 +55,7 @@ function Float() {
   const home = useSyncExternalStore(subscribe, () => atHome)
   const [, again] = useState(0)
   const [small, setSmall] = useState(() => read(LS_SMALL, '0') === '1')
-  const resize = (on, box) => { turned = turn(on, box.getBoundingClientRect()); write(LS_SMALL, on ? '1' : '0'); setSmall(on) }
+  const resize = (on, box, byItself = false) => { forAnswer = false; turned = { ...turn(on, box.getBoundingClientRect()), focus: !byItself || box.contains(document.activeElement) }; write(LS_SMALL, on ? '1' : '0'); setSmall(on) }
   const away = useRef(false) // a call ran while its page was closed: if it breaks off, say so here
   const live = v.stay && inCall(v)
   if (home) away.current = false
@@ -92,10 +94,10 @@ function Frame({ children, small = false }) {
   // A smaller window, or a line more of text, must not push it off the screen.
   useBeforePaint(() => {
     if (turned) {
-      const { at: to } = turned
+      const { at: to, focus } = turned
       turned = null
       if (to) { const r = box.current.getBoundingClientRect(); write(LS_AT, JSON.stringify(place('right' in to ? { x: to.right - r.width, y: to.bottom - r.height } : to))) }
-      box.current.querySelector('.kvf-turn').focus({ preventScroll: true })
+      if (focus) box.current.querySelector('.kvf-turn').focus({ preventScroll: true })
     }
     const fit = () => setAt((a) => { if (!a) return a; const b = inside(a, box.current.getBoundingClientRect()); return b.x === a.x && b.y === a.y ? a : b })
     fit()
@@ -147,8 +149,11 @@ function Frame({ children, small = false }) {
 // What is said about the call in a few words, for the open control and the minimized one.
 function useSays(v) {
   const [name, says] = usePhase(v)
-  return [name, v.muted && !v.paused ? 'You are muted' : v.direct && name === 'listening' ? `Talking to ${v.direct}` : says]
+  // Little room: the name alone, without "the Bot" before it.
+  return [name, v.muted && !v.paused ? 'You are muted' : v.direct && name === 'listening' ? v.direct.replace(/^the (Bot|session) /, '') : says]
 }
+// Something waits for an answer right now, and shows here.
+const asks = (v, items) => !!(v.error || v.pending || asked(v, items) || canMove(v))
 const asked = (v, items) => v.about && items.find((x) => x.task === v.about && x.choices.length > 0)
 const HOLD = 'A message waits for your OK. Open the call to send it.'
 
@@ -157,18 +162,25 @@ function Panel({ v, resize }) {
   const lines = read(CAPTIONS_KEY, '1') === '1' ? v.lines.filter((l) => (l.role === 'user' || l.role === 'assistant') && l.text.trim()).slice(-2) : []
   const items = waiting(v).filter((x) => !x.chose)
   const about = asked(v, items)
+  const waits = asks(v, items) || items.some((x) => x.kind === 'approval' && !closed.has(x.fold))
+  const own = useRef(null)
+  useEffect(() => {
+    if (waits || !forAnswer) return undefined
+    const t = setTimeout(() => { const box = own.current && own.current.closest('.kvf'); if (box && forAnswer) resize(true, box, true) }, BACK_MS)
+    return () => clearTimeout(t)
+  }, [waits])
   const link = (text, onClick) => h('button', { type: 'button', className: 'kvf-link', onClick }, text)
   return h(Frame, null,
     h(Band, { name, mini: true }, h('span', { className: 'kvf-state', role: 'status' }, label), v.since > 0 && h(Timer, { since: v.since }),
       h('button', { type: 'button', className: 'kvf-min kvf-turn', 'aria-label': 'Minimize', title: 'Minimize', onClick: (e) => resize(true, e.currentTarget.closest('.kvf')) }, h(Icon, { name: 'less' }))),
     h(TopicLine, { v, mini: true, onNeeds: () => onOpen() }),
-    h('div', { className: 'kvf-text' },
+    h('div', { ref: own, className: 'kvf-text' },
       v.error ? h('p', { className: 'kv-err', role: 'alert' }, v.error) : v.pending && h('p', { role: 'alert' }, HOLD),
       lines.map((l, i) => h('p', { key: i, className: l.role === 'user' ? 'me' : 'it' }, h('b', null, l.role === 'user' ? 'You' : 'Kiro'), ' ', tail(l.text))),
       v.direct ? link('Back to Kiro Voice', () => store.connect('')) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
     about && api && h('div', { className: 'kvf-ask', role: 'group', 'aria-label': about.title }, h('strong', null, about.title), h(Answer, { key: about.fold, item: about, api, small: true })),
     h(MoveOn, { v, mini: true }),
-    h('div', { className: 'kvf-acts' },
+    h('div', { className: 'kvf-acts', onClick: () => { forAnswer = false } }, // who uses it wants it open
       h(Act, { icon: v.muted ? 'micOff' : 'mic', label: v.muted ? 'Unmute' : 'Mute', tone: v.muted ? 'on' : '', disabled: v.noMic, onClick: () => store.setMuted(!v.muted) }),
       h(Act, { icon: v.paused ? 'resume' : 'pause', label: v.paused ? 'Resume' : 'Pause', tone: v.paused ? 'on' : '', disabled: v.starting, onClick: () => store.setPaused(!v.paused) }),
       h(Act, { icon: 'open', label: 'Open the call', onClick: () => onOpen() }),
@@ -224,7 +236,7 @@ function Mini({ v, resize }) {
   const says = [label, v.noMic && 'microphone off', keys.length > 0 && (keys.length === 1 ? 'an approval waits' : `${keys.length} approvals wait`),
     items.length > 0 && (items.length === 1 ? '1 thing needs you' : `${items.length} things need you`)].filter(Boolean).join(', ')
   return h(Frame, { small: true }, pop,
-    h(Face, { asleep: v.paused || v.starting || v.status === 'reconnecting', speaking: name === 'speaking', label: 'Open the call control', says, onClick: (e) => resize(false, e.currentTarget.closest('.kvf')) }),
+    h(Face, { asleep: v.paused || v.starting || v.status === 'reconnecting', speaking: name === 'speaking', label: 'Open the call control', says, onClick: (e) => { const back = asks(v, items) || fresh.length > 0; resize(false, e.currentTarget.closest('.kvf')); forAnswer = back } }),
     h('span', { className: 'kv-sr', role: 'status' }, label),
     off && h('span', { className: 'kvf-dot off', 'aria-hidden': 'true' }, h(Icon, { name: 'micOff' })),
     (n > 0 || keys.length > 0) && h('span', { className: 'kvf-dot' + (keys.length ? ' key' : ''), 'aria-hidden': 'true' }, keys.length ? h(Icon, { name: 'key' }) : n > 99 ? '99+' : n))

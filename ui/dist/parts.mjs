@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.3'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.3'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.5'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.5'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -252,13 +252,13 @@ export function RunsOut({ flow }) {
 // One line: what the call is about, what waits elsewhere, and whether this is a good moment to move on.
 export function TopicLine({ v, mini = false, onNeeds }) {
   const f = v.flow
-  if (!f || (!f.title && !f.waiting.length)) return null
+  if (!f || (!f.title && !f.next && !f.approval)) return null
   const quiet = canMove(v)
   const rest = quiet && f.phase === 'rest'
   const pill = f.approval ? { className: 'kv-topic-n key', says: f.approval.count > 1 ? `${f.approval.count} approvals` : 'Approval waits' } : f.fresh > 0 && !rest ? { className: 'kv-topic-n', says: `${f.fresh} new` } : null
   const inPill = pill && [f.approval && h(Icon, { key: 'i', name: 'key' }), pill.says]
   return h('div', { className: `kv-topic ${rest ? 'rest' : f.phase} ${mini ? 'mini' : ''}` },
-    h('div', { className: 'kv-topic-t', role: 'status' }, h('small', null, rest ? 'Good moment to move on' : NOW[f.phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'General talk')),
+    h('div', { className: 'kv-topic-t', role: 'status' }, (rest || f.title) && h('small', null, rest ? 'Good moment to move on' : NOW[f.phase] || NOW.busy), h('strong', null, rest ? `Next: ${f.next.title}` : f.title || 'Updates wait')),
     pill && (onNeeds ? h('button', { type: 'button', className: pill.className, 'aria-label': `${pill.says}. Show what needs you`, onClick: onNeeds }, inPill) : h('span', { className: pill.className }, inPill)),
     !quiet && f.next && h('button', { type: 'button', className: 'kv-b', title: `Next: ${f.next.title}`, onClick: store.next }, 'Next'),
     quiet && h(RunsOut, { key: f.until, flow: f }))
@@ -278,7 +278,13 @@ export const Choices = ({ list, about, busy, onPick }) => h('div', { className: 
 
 // Everything said. It follows the newest line unless the person scrolled up to read.
 const DID = { list_open: () => 'Checked your sessions', read_session: (x) => (x ? `Read ${x}` : 'Read a session'), read_result: (x) => (x ? `Read the result of ${x}` : 'Read a result'),
-  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task') }
+  start_task: (x) => (x ? `Asked ${x}` : 'Started a task'), send_to_task: (x) => (x ? `Sent to ${x}` : 'Sent'), search_memory: () => 'Looked in memory', stop_task: (x) => (x ? `Stopped ${x}` : 'Stopped a task'), hide_card: () => 'Took it off your screen' }
+
+// What was sent along. A picture shows itself; if the browser cannot, its name stays.
+function Sent({ line, onSize }) {
+  const [bad, setBad] = useState(false)
+  return h('p', { className: 'me' }, h('b', { className: 'kv-sr' }, 'You sent: '), line.url && !bad ? h('img', { src: line.url, alt: line.text, onLoad: onSize, onError: () => setBad(true) }) : [h(Icon, { key: 'i', name: 'add' }), line.text])
+}
 export function Transcript({ lines, live }) {
   const ref = useRef(null)
   const [reading, setReading] = useState(false)
@@ -300,6 +306,7 @@ export function Transcript({ lines, live }) {
       if (l.role === 'break') return h('div', { key: i, className: 'kv-cut' }, l.text)
       if (l.role === 'did') return DID[l.name] ? h('div', { key: i, className: 'kv-did' }, h(Icon, { name: 'check' }), DID[l.name](l.text)) : null
       if (l.role === 'sent') return h('div', { key: i, className: 'kv-did' }, h(Icon, { name: 'check' }), h('span', null, h('b', null, l.queued ? 'Sent, waits its turn: ' : 'Sent: '), l.text))
+      if (l.role === 'file') return h(Sent, { key: i, line: l, onSize: () => { if (!reading) newest() } })
       const who = l.role === 'user' ? 'me' : 'it'
       return h('p', { key: i, className: who + (l === now ? ' now' : '') }, h('b', { className: who === 'me' ? 'kv-sr' : '' }, who === 'me' ? 'You: ' : 'Kiro'), l.text.trim())
     })),
@@ -406,7 +413,7 @@ export const CSS = `
 .kv-topic-b{display:flex;gap:6px}
 .kv-topic-b:empty{display:none}
 .kv-topic+.kv-seg.wide{margin-top:10px}
-.kv-pane>.kv-topic+.kv-in .kv-log{padding-top:14px}
+.kv-pane>.kv-topic+.kv-in .kv-log{margin-top:8px;padding-top:14px}
 .kv-topic.mini{margin:22px 10px 0;padding:6px 6px 6px 12px;min-height:50px}
 .kv-topic.mini+.kvf-text{padding-top:10px}
 .kv-topic.mini strong{font-size:14px}
@@ -419,11 +426,14 @@ export const CSS = `
 
 .kv-log-box{position:relative;flex:1 1 0;min-height:90px;display:flex}
 .kv-log{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:28px 20px 12px;scrollbar-width:thin}
-.kv-log:focus-visible{outline-offset:-3px!important}
+.kv-log{-webkit-mask-image:linear-gradient(transparent,#000 20px);mask-image:linear-gradient(transparent,#000 20px)}
+.kv-log:focus-visible{-webkit-mask-image:none;mask-image:none;outline-offset:-3px!important}
 .kv-log>:first-child{margin-top:auto}
 .kv-log p{max-width:90%;font-size:15px;line-height:23px;overflow-wrap:anywhere}
 .kv-log p b{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--muted,inherit)}
 .kv-log .me{align-self:flex-end;padding:7px 14px 9px;border-radius:16px 16px 4px 16px;background:var(--bg-hover,rgba(128,128,128,.2))}
+.kv-log p img{display:block;max-width:100%;max-height:160px;border-radius:8px}
+.kv-log p .kv-ic{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
 .kv-log .now{font-size:18px;line-height:27px;color:var(--text-strong,inherit)}
 .kv-did{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:16px;color:var(--muted,inherit);overflow-wrap:anywhere}
 .kv-did b{font-weight:600}

@@ -100,6 +100,13 @@ test('the topic, what waits, and the moment to move on', () => {
   assert.deepEqual([quiet.flow.title, quiet.flow.until, quiet.flow.waiting, quiet.flow.next, quiet.flow.approval], ['', 0, [], null, null])
   assert.equal(run(s, { t: 'closed' }).flow, null)
 })
+test('a tool in the middle of a sentence does not break the line, and silence makes none', () => {
+  const it = (text) => ({ t: 'transcript', role: 'assistant', text })
+  const did = { t: 'tool', status: 'done', ok: true, name: 'show_card' }
+  assert.deepEqual(run(live, it('The list has '), did, { t: 'transcript', role: 'user', text: ' ' }, it('three rows. ')).lines.map((l) => [l.role, l.text]), [['assistant', 'The list has three rows. '], ['did', '']])
+  assert.equal(run(live, it('I will look. '), did, it('Three rows. ')).lines.length, 3, 'a new sentence comes after the tool')
+  assert.equal(run(live, it('The list '), { t: 'turn_complete' }, did, it('Three rows. ')).lines.length, 3, 'so does a new turn')
+})
 test('typed, attached and tools', () => {
   const s = run(live, { t: 'typed', text: 'x' })
   assert.deepEqual([s.lines[0], s.waitAt], [{ role: 'user', text: 'x', done: true, typed: true }, 5000])

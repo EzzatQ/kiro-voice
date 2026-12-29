@@ -569,6 +569,16 @@ What the call does, its length, who hears you and the microphone stay apart, eac
 - `ui/call.shot.mjs: top of a call`
 - `ui/call.shot.mjs: top of a typed call`
 
+### readable-conversation
+The conversation of a call stays readable. A dropped connection does not empty it, one answer is one line, a picture that is sent along can be seen, code of a widget is folded away, and nothing runs under the line with the topic. The control goes back to the button after the answer to what popped up out of it; opened for another reason, it stays open.
+
+- `ui/call.shot.mjs: a real call computer`
+- `ui/call.shot.mjs: a real call phone`
+- `store.test.mjs: after a broken line the conversation is still there, once, and the topic does not run on`
+- `store.test.mjs: a picture that is sent along shows in the conversation, each under its own`
+- `reduce.test.mjs: a tool in the middle of a sentence does not break the line, and silence makes none`
+- Live (Kiro Crew): in a call, paste a picture, then cut the network for a few seconds and see that the conversation is still there.
+
 ### topic-line
 During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
 
@@ -663,7 +673,7 @@ During a call the phone's screen stays on. A phone that does not allow it says s
 ### back-after-unlock
 After an unlock or a lost connection the call comes back by itself, with the same mute. Behind a locked screen no microphone is opened.
 
-- `store.test.mjs: a lost call comes back by itself: same who, same mute, new lines`
+- `store.test.mjs: a lost call comes back by itself: same who, same mute, same lines`
 - `store.test.mjs: behind a locked screen no microphone opens; too long away ends the call`
 - `comeback.test.mjs: tries after 0, 1.5, 4 and 8 s, then gives up`
 - `ui/call.shot.mjs: phone lock`
