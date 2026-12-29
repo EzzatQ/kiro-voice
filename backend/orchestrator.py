@@ -45,6 +45,7 @@ ENDED = (DONE, FAILED, STOPPED)
 POLL_SECONDS = 2.5
 START_SECONDS = 60.0             # a session that shows no sign of work for this long did not start
 MAX_FAILS = 4
+PUT_AWAY = " | dismissed by the owner: name it only when they ask about it"
 NEVER_ANSWERED = "The session never answered."
 APP_REFUSED = "started by an app"  # in Kiro Crew's refusal of a Bot turn that an app began
 FOLLOW_SECONDS = 3 * 3600.0      # "a worker is on it" ends a turn, not the work: how long a later answer is still told
@@ -81,6 +82,7 @@ class Task:
     updated: float = 0.0
     news: int = 0                # counts what there was to tell, so an old "told" never covers newer news
     again: bool = False          # this news came after an answer that was told as the result
+    dismissed: bool = False      # the owner put this question or approval away; the next status takes that back
     followed: bool = True        # False once the owner went on with it themself, in the dashboard
 
     @property
@@ -90,7 +92,7 @@ class Task:
 
     def line(self) -> str:
         who = f"Bot {bot_slug(self.target) or self.target}" if self.kind == "bot" else "the owner's session" if self.kind == "chat" else "session"
-        return f"{self.id} | {self.title} | {who} | {self.status}" + ("" if self.told else " | NOT TOLD YET")
+        return f"{self.id} | {self.title} | {who} | {self.status}" + (PUT_AWAY if self.dismissed else "" if self.told else " | NOT TOLD YET")
 
 
 @dataclass
@@ -135,6 +137,7 @@ class Ledger:
         self.recent: list[list[str]] = []   # the conversation so far, over several calls: [role, text]; "break" starts a call
         self.live: dict[str, Any] = {}      # the call that is running: at, seconds, lines, stood. Kept apart until it ends
         self.stood: Stood | None = None     # where the last call stood, in case it only broke off
+        self.dismissed: dict[str, list[Any]] = {}   # other sessions whose question was put away: key -> [state, time of its last message]
         self._load()
 
     def _load(self) -> None:
@@ -153,6 +156,7 @@ class Ledger:
             self.last_call_ended = float(raw.get("lastCallEnded") or 0)
             self.last_call_seconds = float(raw.get("lastCallSeconds") or 0)
             self.recent = [[str(r), str(t)] for r, t in raw.get("recent") or []]
+            self.dismissed = {str(k): list(v) for k, v in (raw.get("dismissed") or {}).items()}
             if live := raw.get("live"):     # the app stopped in the middle of a call
                 self.live = {"at": float(live["at"]), "seconds": float(live["seconds"]), "lines": [[str(r), str(t)] for r, t in live["lines"]]}
                 self.call_over()
@@ -180,7 +184,7 @@ class Ledger:
                            "lastCallSeconds": self.last_call_seconds, "recent": self.recent,
                            "live": {**{k: v for k, v in self.live.items() if k != "stood"},
                                     **({"topic": [stood.key, stood.title]} if (stood := self.live.get("stood")) else {})},
-                           "updates": self.updates.rows(), "updateCounter": self.updates.counter,
+                           "updates": self.updates.rows(), "updateCounter": self.updates.counter, "dismissed": self.dismissed,
                            "tasks": [asdict(t) for t in self.tasks.values()]})
         write_private(self._path, body)
 
@@ -457,7 +461,18 @@ class Orchestrator:
         except CrewError as exc:
             log.info("the session list could not be read: %s", exc.brief())
             return False
+        still = {r["key"]: self.ledger.dismissed[r["key"]] for r in self.board.rows if self._put_away(r)}
+        if still != self.ledger.dismissed:      # answered, or it says something newer
+            self.ledger.dismissed = still
+            self.ledger.save()
         return changed
+
+    @staticmethod
+    def _asks_now(row: dict[str, Any]) -> list[Any]:
+        return [state(row), row.get("last_ts") or 0]
+
+    def _put_away(self, row: dict[str, Any]) -> bool:
+        return self.ledger.dismissed.get(row["key"]) == self._asks_now(row)
 
     def _followed(self, key: str) -> bool:
         """Is a task watching this session? Then its news comes from there."""
@@ -593,6 +608,31 @@ class Orchestrator:
         await self._push()
         return {"status": "ok"}
 
+    async def dismiss(self, task_id: str, key: str, stamp: float, away: bool = True) -> dict[str, Any]:
+        """The owner puts a question or an approval away, or takes that back. Only here: Kiro Crew has nothing for it, so its session
+        goes on waiting. It counts for what they saw; whatever the session asks next shows again."""
+        task = self.ledger.tasks.get(task_id)
+        row = next((r for r in self.board.rows if r["key"] == key and not r.get("bot")), None) if key else None
+        if key and row is not None and state(row) in WAITS and self._asks_now(row)[1] == stamp:
+            target, title = key, self._row_name(row)
+            if away:
+                self.ledger.dismissed[key] = self._asks_now(row)
+            else:
+                self.ledger.dismissed.pop(key, None)
+        elif not key and task is not None and task.status in WAITING and task.updated == stamp:
+            target, title = task.target, task.title
+            task.dismissed, task.told = away, True
+        else:
+            return {"error": "That one has changed. Look at it again.", "code": "stale"}
+        self.updates.dismiss(target, away)
+        self.ledger.save()
+        await self._push()
+        if away and self.tell_voice is not None:
+            await self.tell_voice(f"[SESSION EVENT] The owner dismissed the question of '{safe_line(title, 60)}' on the screen. It was not answered, and nothing "
+                                  "was sent to the session. Do not ask about it again and do not bring it up by yourself. If you were just asking about it, "
+                                  "say 'okay' and go on; otherwise say nothing.")
+        return {"status": "ok"}
+
     def tool_target(self, name: str, args: Any, result: dict[str, Any]) -> str:
         """Who a tool call was about, for the page's own line: a title or a name, never what was said."""
         if not isinstance(args, dict):
@@ -634,7 +674,7 @@ class Orchestrator:
         return list(dict.fromkeys(u.title for u in self.updates.waiting()))
 
     def still_open(self) -> dict[str, Any]:
-        rows = [f"{u.title}: " + ("waits for an approval" if u.kind == APPROVAL else safe_line(question(u.text), 200)) for u in self.updates.all if u.open]
+        rows = [f"{u.title}: " + ("waits for an approval" if u.kind == APPROVAL else safe_line(question(u.text), 200)) for u in self.updates.all if u.open and not u.dismissed]
         return {"still_open": fence("\n".join(rows), 1500), "say": "Say that nothing new came, then name in one sentence who still waits for an answer."} if rows else {
             "say": "Say that nothing new came."}
 
@@ -710,10 +750,13 @@ class Orchestrator:
         """For the page: cards, Bots to mention, who the owner is connected to, and how every session stands."""
         shown = self._shown()
         carded = {t.target for t in shown if t.status not in ENDED} | {t.target for t in self.ledger.tasks.values() if t.kind == "session"}
+        board = self.board.view(carded)
+        away = {r["key"] for r in self.board.rows if self._put_away(r)}
+        board["sessions"] = [{**s, "dismissed": s["key"] in away} for s in board["sessions"]]
         return {"tasks": [self._task_view(t) for t in reversed(shown)],
                 "bots": [{"id": b["id"], "name": b["name"], "busy": b["busy"], "thread": b["thread"], "agent": b["agent"]} for b in self.bots],
                 "direct": self._direct_name() if self.direct else "", "directKey": self._direct_key(), "cards": [asdict(c) for c in reversed(self.cards)],
-                "past": {"at": self.ledger.last_call_ended, "seconds": self.ledger.last_call_seconds, "lines": self.ledger.recent}, **self.board.view(carded)}
+                "past": {"at": self.ledger.last_call_ended, "seconds": self.ledger.last_call_seconds, "lines": self.ledger.recent}, **board}
 
     @staticmethod
     def _task_view(t: Task) -> dict[str, Any]:
@@ -721,7 +764,7 @@ class Orchestrator:
         # An answer is there to be read: its question, or its text with the line breaks. Work in progress is one line.
         detail = outbound(question(t.detail)) if asking else outbound(t.detail[:2 * PAGE_CLIP])[:PAGE_CLIP] if t.status in ENDED else safe_line(t.detail, 240)
         return {"id": t.id, "title": t.title, "kind": t.kind, "target": t.target, "status": t.status, "detail": detail,
-                "choices": choices(t.detail) if asking else [], "told": t.told, "updated": t.updated}
+                "choices": choices(t.detail) if asking else [], "told": t.told, "dismissed": t.dismissed, "updated": t.updated}
 
     def event_text(self, news: Update, before: str = "") -> str:
         task = self.ledger.tasks.get(news.task)
@@ -757,6 +800,7 @@ class Orchestrator:
 
     def _set(self, task: Task, status: str, detail: str, *, told: bool = False) -> None:
         task.status, task.detail, task.told, task.updated = status, detail[:MAX_ANSWER], told, self._clock()
+        task.dismissed = False
         if told:
             self.updates.settle(task.target)
         self.ledger.save()
@@ -1310,7 +1354,7 @@ class Orchestrator:
             out["other_sessions"] = fence("\n".join(self._row_line(r) for r in self._by_urgency(others)[:MAX_OTHERS]) or "none", 5000)
             if len(others) > MAX_OTHERS:
                 out["not_listed"] = len(others) - MAX_OTHERS
-            if any(self._waits(r) for r in others) or any(t.status in WAITING for t in self._shown()):
+            if any(self._waits(r) and not self._put_away(r) for r in others) or any(t.status in WAITING and not t.dismissed for t in self._shown()):
                 out["say"] = "Begin with what waits for the owner, and say what it waits for. Only after that name what is working, then the rest."
         except CrewError as exc:
             out["other_sessions"] = f"not available: {exc.brief()}"
@@ -1320,10 +1364,9 @@ class Orchestrator:
     def _waits(row: dict[str, Any]) -> bool:
         return bool(row.get("pending_approval") or row.get("needs_input") or (row.get("options") and not row.get("running")))
 
-    @classmethod
-    def _by_urgency(cls, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def _by_urgency(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         def rank(r: dict[str, Any]) -> tuple[int, float]:
-            return (0 if cls._waits(r) else 1 if r.get("running") or r.get("queue_len") else 2, -(r.get("last_ts") or 0))
+            return (2 if self._put_away(r) else 0 if self._waits(r) else 1 if r.get("running") or r.get("queue_len") else 2, -(r.get("last_ts") or 0))
         return sorted(rows, key=rank)
 
     @staticmethod
@@ -1337,7 +1380,7 @@ class Orchestrator:
         said = safe_line(row.get("last_message") or "", 90)
         who = "the owner said" if row.get("last_role") == "user" else "last words"
         return " | ".join(x for x in (self._row_name(row), state_of(row), self._age(row), f"{who}: {said}" if said else "",
-                                      "choices: " + safe_line(" / ".join(row["options"]), 200) if row.get("options") else "") if x)
+                                      "choices: " + safe_line(" / ".join(row["options"]), 200) if row.get("options") else "") if x) + (PUT_AWAY if self._put_away(row) else "")
 
     async def _t_read_session(self, args: dict[str, Any]) -> dict[str, Any]:
         want = norm(args.get("name"))

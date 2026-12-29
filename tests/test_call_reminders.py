@@ -144,6 +144,12 @@ class Questions(Reminding):
         await self.exchange("Light or dark blue?", "blue")
         self.assertEqual(self.notes, [])
 
+    async def test_the_question_was_dismissed(self):
+        await self.ask()
+        self.desk.tasks["t1"].dismissed = True
+        await self.exchange("Great, blue it is.", "blue")
+        self.assertEqual(self.notes, [])
+
     async def test_the_question_is_closed_or_another(self):
         await self.ask()
         self.desk.tasks["t1"] = task("t1", "working", 2)

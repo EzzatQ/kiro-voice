@@ -103,6 +103,10 @@ class FakeDesk:
         self.asked.append(("seen", *args))
         return self.answer
 
+    async def dismiss(self, *args):
+        self.asked.append(("dismiss", *args))
+        return self.answer
+
     async def reply(self, *args):
         self.asked.append(("reply", *args))
         return self.answer
@@ -275,7 +279,7 @@ class Admission(WebCase):
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.SIGNED}, SIGNED_ONLY)
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.OPEN}, {("GET", "/health")})
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.TICKET}, {("GET", "/ws")})
-        self.assertEqual(len(self.api), 30)
+        self.assertEqual(len(self.api), 31)
         self.assertTrue(all(path.startswith("/api/") for _, path in self.api))
 
     async def test_no_signature(self):
@@ -360,7 +364,7 @@ class Admission(WebCase):
 
     async def test_bodies_must_be_objects(self):
         for method, path in (("PUT", "/api/settings"), ("PUT", "/api/settings/keys"), ("POST", "/api/aws/account"),
-                             ("POST", "/api/aws/confirm"), ("POST", "/api/tasks/seen"), ("POST", "/api/tasks/reply"),
+                             ("POST", "/api/aws/confirm"), ("POST", "/api/tasks/seen"), ("POST", "/api/tasks/reply"), ("POST", "/api/tasks/dismiss"),
                              ("POST", "/api/sessions/search"), ("POST", "/api/clientlog")):
             for raw in (b"", b"{", b"[]", b"1", b"null", b"\xff", b"[" * 60000 if path != "/api/clientlog" else b"["):
                 with self.subTest(path=path, raw=raw[:9]):
@@ -510,6 +514,14 @@ class DeskRoutes(WebCase):
         await self.assert_code(409, "stale", "POST", "/api/tasks/seen", {"task": "t1"})
         self.desk.answer = {"error": "no such task"}
         await self.assert_code(409, "refused", "POST", "/api/tasks/seen", {"task": "t1"})
+
+    async def test_dismiss(self):
+        await self.ask("POST", "/api/tasks/dismiss", {"task": "t1", "updated": 3})
+        self.assertEqual(self.desk.asked[-1], ("dismiss", "t1", "", 3, True))
+        await self.ask("POST", "/api/tasks/dismiss", {"session": "s1", "updated": 3, "back": True})
+        self.assertEqual(self.desk.asked[-1], ("dismiss", "", "s1", 3, False))
+        self.desk.answer = {"error": "changed", "code": "stale"}
+        await self.assert_code(409, "stale", "POST", "/api/tasks/dismiss", {"task": "t1", "updated": 3})
 
     async def test_reply(self):
         for text in ("", "  \n", None, 5):

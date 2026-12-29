@@ -43,6 +43,7 @@ class Update:
     sure: bool = True           # False: told, but nothing shows that the owner heard it
     given: int = 0              # how often the voice was asked to tell it
     decided: str = ""           # what the owner answered, if that is known
+    dismissed: bool = False     # the owner put its question away without an answer
 
     @property
     def open(self) -> bool:
@@ -80,8 +81,11 @@ class Updates:
         return sorted(found, key=lambda u: first[u.key])
 
     def shown(self) -> list[tuple[Update, str]]:
-        """For the page: new ones in the order they will be told, then what is still open or not confirmed."""
-        rest = [(u, "open" if u.sure else "unsure") for u in self.all if u.state == HEARD and (u.open or not u.sure)]
+        """For the page: new ones in the order they will be told, then what is still open or not confirmed.
+
+        A dismissed approval stays: its session is held up until the owner decides."""
+        rest = [(u, "open" if u.sure else "unsure") for u in self.all
+                if u.state == HEARD and (u.open or not u.sure) and (u.kind == APPROVAL or not u.dismissed)]
         return [(u, "new") for u in self.waiting()] + rest
 
     def _of(self, ids: Iterable[str]) -> list[Update]:
@@ -132,6 +136,12 @@ class Updates:
         for u in self.waiting(key):
             if u.given:
                 self._hear(u)
+
+    def dismiss(self, key: str, away: bool = True) -> None:
+        """The owner put its question or approval away, or took that back. It was not answered, and is not told by itself."""
+        for u in self.all:
+            if u.key == key and u.kind in ASKS and self._hear(u):
+                u.dismissed = away
 
     def settle(self, key: str, decided: str = "") -> None:
         """Its questions and approvals are answered or out of date. Results that were not told stay."""
