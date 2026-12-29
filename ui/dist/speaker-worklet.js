@@ -11,10 +11,12 @@ class Speaker extends AudioWorkletProcessor {
     this.sounding = false
     this.peak = 0
     this.counted = 0
+    this.hushed = false // it keeps what it has, and is silent
     this.wave = []
     this.power = this.powered = 0
     this.port.onmessage = ({ data }) => {
-      if (data && data.flush) { this.queue = []; this.at = 0; this.dry(); return }
+      if (data && data.hush !== undefined) { this.hushed = data.hush; if (this.sounding) this.port.postMessage({ level: 0 }); return }
+      if (data && data.flush) { this.hushed = false; this.queue = []; this.at = 0; this.dry(); return }
       const piece = new Int16Array(data, 0, data.byteLength >> 1)
       if (piece.length) { this.queue.push(piece); this.sounding = true }
     }
@@ -41,7 +43,7 @@ class Speaker extends AudioWorkletProcessor {
   process(_inputs, outputs) {
     const [first, ...others] = outputs[0]
     let n = 0
-    for (; n < first.length && this.queue.length; n++) {
+    for (; n < first.length && this.queue.length && !this.hushed; n++) {
       const s = this.queue[0][this.at++] / 32768
       first[n] = s
       this.peak = Math.max(this.peak, Math.abs(s))

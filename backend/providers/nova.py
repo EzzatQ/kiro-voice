@@ -202,6 +202,7 @@ class _Conn:
 
 class NovaLink(Link):
     name = "nova"
+    cut_within = 8.0        # up to 7 s were seen while it still sends an answer
 
     def __init__(self, setup: Setup, *, opener: StreamOpener | None = None,
                  clock: Callable[[], float] = time.monotonic, tick: float = 0.1) -> None:

@@ -44,6 +44,7 @@ PAUSED_IDLE_MINUTES = 30
 REST_AFTER, REST_ANYWAY = 5.0, 60.0     # seconds of a pause until the connection closes: once all is quiet, and at the latest
 HELD_SOUND = 320_000                    # 10 s of the owner's words while a new connection opens
 END_WITHIN = 2.0
+LONG_WORDS = 5.0                        # speech over the voice that no service answers to for so much longer is noise
 ECHO_EVERY = 10
 EVENT = "[SESSION EVENT]"
 
@@ -110,6 +111,7 @@ class Call:
         self._own_tools: TalkTools | None = None
         self._background_tools: set[str] = set()
         self._away = False
+        self._hushed_at: float | None = None    # the page holds the voice: the owner talks over it
         self._began_at = 0.0
         self._last_error = ""
         self._failed_at = -math.inf
@@ -259,6 +261,8 @@ class Call:
             self._spawn(self._rest_later(self._pauses))
         self._floor.paused = paused
         self._floor.touch()
+        if paused:
+            await self._unhush()
         if self._resting and not paused:
             self._resting = False
             self._start_renewal("the pause is over")
@@ -277,6 +281,7 @@ class Call:
         if obj.get("idle") is not True or not self.active:
             return
         self._played += 1
+        self._hushed_at = None
         self._floor.audible = False     # not a sign of life: nobody may be listening
         self._news.played()
         await self._refresh()
@@ -481,7 +486,10 @@ class Call:
     async def _audio(self, pcm: bytes) -> None:
         traffic, floor = self._traffic, self._floor
         traffic.frame()
-        if is_speech(pcm):
+        speech = is_speech(pcm)
+        if floor.frame(speech) and not floor.paused:
+            await self._hush()
+        if speech:
             floor.owner_spoke(active=not self._away)     # street noise must not keep a locked phone's call open
             traffic.speech(pcm)
             if self._reminders is not None:
@@ -513,6 +521,31 @@ class Call:
             self._hearing_watch = True
             self._spawn(watch())
 
+    async def _hush(self) -> None:
+        """The voice is quiet at once. A service can take seconds to notice that somebody talks over it; if it never
+        does, that was a noise, and the voice goes on where it was."""
+        async def wait(link: links.Link | None) -> None:
+            patience = link.cut_within if link else 0
+            while self._hushed_at is not None and self._floor.quiet_for < patience:
+                if self._clock() - self._hushed_at >= patience + LONG_WORDS:
+                    self._floor.din = True      # a street, not the owner: it must not silence the voice for good
+                    break
+                await self._sleep(0.25)
+            await self._unhush()
+
+        if self._hushed_at is None:
+            self._hushed_at = self._clock()
+            self._trace.add("hush", on=True)
+            await self._send({"t": "hush", "on": True})
+            self._spawn(wait(self._link))
+
+    async def _unhush(self) -> None:
+        if self._hushed_at is not None:
+            self._hushed_at = None
+            self._trace.add("hush", on=False)
+            await self._send({"t": "hush", "on": False})
+            await self._refresh()
+
     # Events of the link
 
     async def _listen(self, link: links.Link) -> None:
@@ -533,6 +566,8 @@ class Call:
         self._traffic.event()
         match event:
             case links.Sound(pcm):
+                if self._floor.talked_over:     # it answers what the owner said over the rest of the last answer
+                    await self._cut(by="app")
                 self._floor.voice_sounds()
                 self._voice_began()
                 self._trace.heard(pcm)
@@ -599,7 +634,8 @@ class Call:
         self._traffic.cuts += 1
         self._floor.answering = self._floor.audible = False
         self._utterances.cut()
-        self._news.cut()
+        self._news.cut(self._hushed_at)
+        self._hushed_at = None      # the page drops what it held
         if self._reminders is not None:
             self._reminders.cut()
         await self._send({"t": "interrupted"})
@@ -1101,7 +1137,7 @@ class Call:
             return "error" if self._clock() - self._failed_at < ERROR_SHOWN else "idle"
         if self.talk is not None and self.talk.pending is not None:
             return "confirm"
-        if self._floor.audible:
+        if self._floor.audible and self._hushed_at is None:
             return "speaking"
         if self._floor.hearing:
             return "hearing"

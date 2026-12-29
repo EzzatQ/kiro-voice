@@ -1,7 +1,7 @@
 // One call, from the page's side: the connection, the microphone and the speaker, and what passes between them.
-import { openLink } from './link.mjs?v=0.1.0+dev.20261229.5'
-import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.5'
-import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.5'
+import { openLink } from './link.mjs?v=0.1.0+dev.20261229.6'
+import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.6'
+import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.6'
 
 const SPEECH = 600   // RMS of a frame somebody speaks in
 const FULL = 6000    // RMS that fills the level
@@ -71,6 +71,7 @@ export class Line {
     let event = null
     try { event = JSON.parse(text) } catch (_) { return }
     if (event.t === 'interrupted') this.#speaker.flush()
+    if (event.t === 'hush') { this.#speaker.hush(event.on); return }
     if (event.t === 'closed') { this.#closeMic(); this.#speaker.flush() }
     if (event.t === 'awake') clearTimeout(this.#awake)
     this.#emit(event)

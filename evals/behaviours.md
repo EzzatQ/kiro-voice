@@ -310,7 +310,8 @@ Speech that arrives much faster than it plays is played whole and in order. It n
 - Live (call): ask for an answer of about a minute and listen for jumps.
 
 ### interrupting
-Talking over the voice stops it, with a headset and with speakers, and also when the service has sent its whole answer and the page only plays the rest. With
+Talking over the voice makes it quiet within a second, before the voice service has noticed. If the service hears nobody, it was a noise, and the voice goes on
+where it was. This holds with a headset and with speakers, and also when the service has sent its whole answer and the page only plays the rest. With
 speakers the voice must not stop at its own echo: the page sends silence in its place until somebody speaks over it. With "Stop when I talk" off,
 the microphone is off while the voice talks. The debug log says what stopped the voice.
 
@@ -318,6 +319,12 @@ the microphone is off while the voice talks. The debug log says what stopped the
 - `line.test.mjs: interrupted flushes; closed lets go of the microphone too`
 - `test_nova.NovaTests.test_both_interruption_signals`
 - `test_call_sound.SoundUp.test_the_microphone_stays_on_while_the_voice_plays`
+- `test_call_sound.Events.test_the_voice_is_quiet_at_once_when_the_owner_talks`
+- `test_call_sound.Events.test_after_a_noise_the_voice_goes_on_where_it_was`
+- `test_call_sound.Events.test_steady_noise_does_not_silence_the_voice_for_good`
+- `test_call_sound.Events.test_an_answer_to_words_over_the_rest_does_not_wait_behind_it`
+- `test_call_news.Telling.test_what_was_held_back_was_not_heard`
+- `worklets.test.mjs: held back, it is silent and keeps its place; flushing ends that`
 - `test_call_sound.Events.test_talking_over_the_rest_of_a_complete_answer_stops_it`
 - `test_call_sound.Events.test_a_late_transcript_of_the_question_stops_nothing`
 - `line.test.mjs: with speakers, echo goes on as silence and the owner is let through while the voice plays`

@@ -4,6 +4,7 @@ from unittest import mock
 
 from backend.providers import link as links
 from backend.providers.link import Trace
+from backend.providers.nova import NovaLink
 from tests.call_fakes import LOUD, PCM, SILENCE, CallCase, settle
 
 
@@ -86,6 +87,74 @@ class Events(CallCase):
         self.assertEqual(self.call.chip()["voice"], "hearing")
         await self.happen(links.Words("user", " please"))
         self.assertEqual(len(self.page.of("interrupted")), 1)
+
+    async def over(self, frames=3):
+        for _ in range(frames):
+            await self.time.advance(0.1)
+            await self.call.audio(LOUD)
+
+    def hushes(self):
+        return [m["on"] for m in self.page.of("hush")]
+
+    async def test_the_voice_is_quiet_at_once_when_the_owner_talks(self):
+        """A service can take seconds to say that it was interrupted."""
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(3)
+        await self.over(2)
+        self.assertEqual(self.hushes(), [])
+        await self.over(1)
+        self.assertEqual(self.hushes(), [True])
+        self.assertEqual(self.call.chip()["voice"], "hearing")
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(2)
+        await self.happen(links.Cut())
+        self.assertEqual(len(self.page.of("interrupted")), 1)
+        await self.time.advance(20)
+        self.assertEqual(self.hushes(), [True])
+
+    async def test_after_a_noise_the_voice_goes_on_where_it_was(self):
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(3)
+        await self.over()
+        await self.time.advance(2)
+        self.assertEqual(self.hushes(), [True])
+        await self.time.advance(2)
+        self.assertEqual(self.hushes(), [True, False])
+        self.assertEqual(self.call.chip()["voice"], "speaking")
+        self.assertEqual(self.page.of("interrupted"), [])
+
+    async def test_steady_noise_does_not_silence_the_voice_for_good(self):
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(3)
+        await self.over(200)
+        self.assertEqual(self.hushes(), [True, False])
+        await self.time.advance(1.5)
+        await self.call.audio(SILENCE)
+        await self.over()
+        self.assertEqual(self.hushes(), [True, False, True])
+
+    async def test_nova_gets_more_time_to_notice(self):
+        self.assertGreater(NovaLink.cut_within, 7)
+
+    async def test_the_end_of_the_question_does_not_hush_the_answer(self):
+        await self.begin()
+        await self.over(5)
+        await self.happen(links.Sound(PCM))
+        await self.over(4)
+        self.assertEqual(self.hushes(), [])
+
+    async def test_an_answer_to_words_over_the_rest_does_not_wait_behind_it(self):
+        """The new answer can come before the transcript of the question."""
+        await self.begin()
+        await self.happen(links.Sound(PCM), links.TurnDone())
+        await self.time.advance(3)
+        await self.over()
+        await self.happen(links.Sound(PCM))
+        self.assertEqual([m["t"] for m in self.page.sent if m["t"] in ("hush", "interrupted")], ["hush", "interrupted"])
+        self.assertEqual(self.call.chip()["voice"], "speaking")
 
     async def test_the_log_tells_what_stopped_the_voice(self):
         with mock.patch.object(Trace, "add", autospec=True) as add:

@@ -86,6 +86,18 @@ class Telling(Updates):
         await self.happen(links.Cut())
         self.assertEqual(self.desk.told, [])
 
+    async def test_what_was_held_back_was_not_heard(self):
+        await self.news()
+        await self.happen(links.Sound(SPOKEN * 3), links.TurnDone())
+        await self.time.advance(2)
+        for _ in range(3):
+            await self.call.audio(LOUD)
+        await self.time.advance(2.5)
+        self.assertTrue(self.page.of("hush"))
+        await self.time.advance(0)
+        await self.happen(links.Cut())
+        self.assertEqual(self.desk.told, [])
+
     async def test_a_turn_that_answers_the_owner_does_not_count(self):
         await self.news()
         await self.happen(links.Words("user", "what time is it", final=True))

@@ -1,11 +1,11 @@
 // The microphone and the speaker of a call.
-import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.5'
+import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.6'
 
 const RESUME_MS = 1000
 const WORDS = { no_https: 'This page may not use the microphone. Open it on HTTPS or localhost.', mic_blocked: 'The microphone is blocked for this page.',
   no_mic: 'No microphone was found.', mic_busy: 'The microphone did not start.' }
 const CODES = { NotAllowedError: 'mic_blocked', SecurityError: 'mic_blocked', NotFoundError: 'no_mic', OverconstrainedError: 'no_mic' }
-const worklet = { mic: new URL('./mic-worklet.js?v=0.1.0+dev.20261229.5', import.meta.url).href, speaker: new URL('./speaker-worklet.js?v=0.1.0+dev.20261229.5', import.meta.url).href }
+const worklet = { mic: new URL('./mic-worklet.js?v=0.1.0+dev.20261229.6', import.meta.url).href, speaker: new URL('./speaker-worklet.js?v=0.1.0+dev.20261229.6', import.meta.url).href }
 
 export function micError(e) {
   if (e && typeof e.code === 'string') return e
@@ -101,6 +101,7 @@ export class Speaker {
   }
 
   play(buffer) { if (this.node && !this.closed) this.node.port.postMessage(buffer, [buffer]) }
+  hush(on) { if (this.node && !this.closed) this.node.port.postMessage({ hush: !!on }) }
   flush() { if (this.node && !this.closed) this.node.port.postMessage({ flush: true }) }
 
   async hold(on) {

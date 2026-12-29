@@ -207,11 +207,12 @@ class NewsQueue:
         if self._telling is not None and self._telling.over_at is not None:
             self._judge(self._telling)
 
-    def cut(self) -> None:
+    def cut(self, at: float | None = None) -> None:
+        """*at*: when the sound stopped, if that was before now."""
         now = self._telling
         if now is None or not now.taken:
             return
-        if now.over_at is not None and now.began is not None and self._clock() - now.began >= now.seconds - PLAYED_TO:
+        if now.over_at is not None and now.began is not None and (self._clock() if at is None else at) - now.began >= now.seconds - PLAYED_TO:
             self._judge(now)
             return
         self._doubt(now, cut=True)
