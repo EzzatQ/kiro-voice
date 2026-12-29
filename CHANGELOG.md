@@ -12,6 +12,8 @@ You can now interrupt the voice when it plays from speakers, approve from the ca
 
 **Coming from 0.1.0?** Press **Update** in the store. The app asks for no new permissions, and your settings and conversation stay. Hang up first. If you installed 0.1.0 from a registry, please update: that install could replace a package of Kiro Crew itself (aiohttp). This version no longer does. It does not put back what 0.1.0 replaced.
 
+**Known limit.** In Talk, a pause of about three seconds in the middle of a request sends it as two messages. Nothing is lost, and the order is right.
+
 **Not tested yet**
 
 - Calls on a real phone. The pages are tested at phone size in a browser on a computer only. When a phone locks, its browser may cut the microphone.
