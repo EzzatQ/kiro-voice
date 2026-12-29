@@ -1,6 +1,6 @@
 # A Bot without access
 
-**State:** in review. **Issue:** none. **Pull request:** not open yet.
+**State:** in review. **Issue:** none. **Pull request:** #45.
 
 ## Goal
 
