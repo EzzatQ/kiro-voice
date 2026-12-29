@@ -99,9 +99,10 @@ class NovaTests(unittest.IsolatedAsyncioTestCase):
                         {"audioOutput": {"contentId": "a", "content": base64.b64encode(b"\1\2").decode()}},
                         {"toolUse": {"toolUseId": "x", "toolName": "start_task", "content": '{"title": "Flight"}'}},
                         *text("f", "ASSISTANT", "On it."), {"contentEnd": {"contentId": "a", "type": "AUDIO", "stopReason": "END_TURN"}})
-        got = [await self.next() for _ in range(5)]
-        self.assertEqual([type(e) for e in got], [link.Words, link.Sound, link.Call, link.Words, link.TurnDone])
+        got = [await self.next() for _ in range(6)]
+        self.assertEqual([type(e) for e in got], [link.Words, link.Planned, link.Sound, link.Call, link.Words, link.TurnDone])
         self.assertEqual((got[0].role, got[0].text.strip()), ("user", "find a flight"))
+        self.assertEqual(got.pop(1).text, "On it, I will")
         self.assertEqual(got[2].args, {"title": "Flight"})
         self.assertEqual(got[3].text.strip(), "On it.")
 
@@ -110,7 +111,7 @@ class NovaTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_rest_of_an_interrupted_answer_is_not_played(self):
         cut = {"contentEnd": {"contentId": "a", "type": "AUDIO", "stopReason": "INTERRUPTED"}}
-        await self.feed(self.sound(), cut, self.sound(), self.sound("b"), *text("u", "USER", "stop"), self.sound("c", b"\3\4"))
+        await self.feed(self.sound(), cut, self.sound(), *text("s", "ASSISTANT", "And then", "SPECULATIVE"), self.sound("b"), *text("u", "USER", "stop"), self.sound("c", b"\3\4"))
         got = [await self.next() for _ in range(4)]
         self.assertEqual([type(e) for e in got], [link.Sound, link.Cut, link.Words, link.Sound])
         self.assertEqual(got[3].pcm, b"\3\4")

@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.7'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261229.7'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
-import { Chevron, Choices, Ghost, Icon, errText, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261229.7'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.9'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261229.9'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.9'
+import { Chevron, Choices, Ghost, Icon, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261229.9'
 
 const h = React.createElement
 const LS_NEEDS = 'kiro-voice.needsYou'
@@ -24,21 +24,28 @@ const RESULT = { done: ['check', 'Done'], failed: ['cross', 'Did not work'], sto
 // One list for tasks and sessions. An item keeps its place while it waits; a new one goes to the end.
 const places = new Map() // id -> [order, open at first]
 const OPEN_FIRST = 3
-export function waiting(v) {
+function asking(v, away) {
   const bot = (t) => (t.kind === 'bot' ? (v.bots.find((b) => b.id === t.target) || {}).name || t.target : '')
   const items = []
   for (const t of v.tasks) {
     const asks = t.status === 'question' || t.status === 'approval'
     if (!asks && (t.told || !RESULT[t.status])) continue
+    if (!!t.dismissed !== away) continue
     items.push({ id: 't:' + t.id, task: t.id, to: { task: t.id }, stamp: t.updated, fold: `${t.id}@${t.updated}`, kind: t.status, title: t.title, by: bot(t),
       text: plain(t.detail), choices: t.status === 'question' ? t.choices || [] : [], at: t.updated, open: placeOfTask(t), canType: t.status === 'question' })
   }
   for (const s of v.sessions) {
-    if (!['approval', 'question', 'choice'].includes(s.state)) continue
+    if (!['approval', 'question', 'choice'].includes(s.state) || !!s.dismissed !== away) continue
     // A question the session asks through its own form can only be answered there.
     items.push({ id: 's:' + s.key, to: { session: s.key }, stamp: s.at, fold: `${s.key}@${s.at}`, kind: s.state === 'approval' ? 'approval' : 'question', title: s.title, by: '',
       text: plain(s.said), choices: s.state === 'choice' ? s.choices : [], at: s.at, open: chatOf(s.key), canType: s.state === 'choice' && s.choices.length > 0 })
   }
+  return items
+}
+// What the owner put away without an answer. Its session goes on waiting.
+export const dismissed = (v) => asking(v, true)
+export function waiting(v) {
+  const items = asking(v, false)
   // An answer given a moment ago stays in its place, so the list does not jump under the pointer.
   for (const { text, item } of Object.values(v.answered)) {
     const i = items.findIndex((x) => x.id === item.id)
@@ -97,18 +104,14 @@ export function Answer({ item, api, onSent, navigate, small = false }) {
 }
 
 const LONG = 200
-function Result({ item, api, navigate, onSent }) {
+function Result({ item, navigate }) {
   const [all, setAll] = useState(false)
-  const [err, setErr] = useState('')
-  const seen = () => api.post(`${apiBase}/tasks/seen`, { task: item.task, updated: item.stamp }).then(onSent, (e) => setErr(errText(e)))
   const long = item.text.length > LONG || item.text.split('\n').length > 3
   return h('div', { className: 'kv-it-b' },
     item.text && h('p', { className: 'kv-text' + (long && !all ? ' clip' : '') }, item.text),
     h('div', { className: 'kv-acts' },
       long && h('button', { type: 'button', className: 'kv-b', 'aria-expanded': all, onClick: () => setAll(!all) }, all ? 'Show less' : 'Read it'),
-      item.open && navigate && h('button', { type: 'button', className: 'kv-b' + (long ? ' text' : ''), 'aria-label': `Open: ${item.title}`, onClick: () => navigate(item.open) }, 'Open'),
-      h('button', { type: 'button', className: 'kv-b text', 'aria-label': `Dismiss ${item.title}`, onClick: seen }, 'Dismiss')),
-    err && h('div', { role: 'alert', className: 'kv-err' }, err))
+      item.open && navigate && h('button', { type: 'button', className: 'kv-b' + (long ? ' text' : ''), 'aria-label': `Open: ${item.title}`, onClick: () => navigate(item.open) }, 'Open')))
 }
 
 // What the call has told of an update: '' when nothing is known.
@@ -121,11 +124,11 @@ function heldOf(v, item) {
   return { says: HELD[state] || '', fresh: state === 'new', next: mine.includes(v.flow.next) }
 }
 
-function Item({ item, held = {}, open, onFold, about, api, navigate, onSent }) {
+function Item({ item, held = {}, open, onFold, about, api, navigate, onSent, onDismiss, err }) {
   const asks = item.kind === 'question' || item.kind === 'approval'
   const live = about && !item.chose
   const body = item.chose ? h('p', { className: 'kv-text' }, `You chose: ${item.chose}`)
-    : !asks ? h(Result, { item, api, navigate, onSent })
+    : !asks ? h(Result, { item, navigate })
       : h('div', { className: 'kv-it-b' + (item.choices.length || item.canType ? ' two' : '') },
         h('div', null, live && h('div', { className: 'kv-asks-now' }, h(Ghost), 'The voice is asking about this'),
           item.text ? h('p', { className: 'kv-text' }, item.text) : item.kind === 'approval' && h('p', null, 'Wants to run a tool.')),
@@ -133,11 +136,30 @@ function Item({ item, held = {}, open, onFold, about, api, navigate, onSent }) {
           'aria-label': `${item.kind === 'approval' ? 'Open to approve' : 'Open to answer'}: ${item.title}`, onClick: () => navigate(item.open) }, item.kind === 'approval' ? 'Open to approve' : 'Open to answer'))
           : h(Answer, { item, api, navigate, onSent }))
   return h('li', { className: 'kv-it' + (live ? ' live' : '') }, h(Mark, { kind: item.chose ? 'working' : item.kind }),
-    h('div', null,
+    h('div', { className: 'kv-it-in' },
       h('button', { type: 'button', className: 'kv-it-t', 'aria-expanded': open, onClick: onFold },
         h('strong', null, item.title), held.next && h('span', { className: 'kv-tag' }, 'Next'), held.says && h('small', { className: held.fresh ? 'new' : '' }, held.says),
         h('small', null, item.chose ? 'Working' : RESULT[item.kind] ? RESULT[item.kind][1] : [item.by, ago(item.at)].filter(Boolean).join(', ')), h(Chevron)),
+      !item.chose && h('button', { type: 'button', className: 'kv-it-x', 'aria-label': `Dismiss ${item.title}`, title: 'Dismiss', onClick: onDismiss }, h(Icon, { name: 'cross' })),
+      err && h('div', { role: 'alert', className: 'kv-err' }, err),
       open && body))
+}
+
+const UNDO_MS = 8000
+// Just dismissed: the row says so where it stood, so the list does not jump under the pointer.
+function Gone({ item, onBack, err }) {
+  const undo = useRef(null)
+  useEffect(() => { undo.current.focus({ preventScroll: true }) }, [])
+  return h('li', { className: 'kv-it gone' }, h('span'), h('div', { className: 'kv-gone' },
+    h('span', { role: 'status' }, h('b', null, item.title), ' dismissed. The session still waits.'), h('button', { ref: undo, type: 'button', className: 'kv-b', 'aria-label': `Undo: ${item.title}`, onClick: onBack }, 'Undo'),
+    err && h('div', { role: 'alert', className: 'kv-err' }, err)))
+}
+// The way back to what was dismissed.
+function Away({ list, onBack }) {
+  const [open, setOpen] = useState(false)
+  if (!list.length) return null
+  return h('div', { className: 'kv-away' }, h('button', { type: 'button', className: 'kv-fold', 'aria-expanded': open, onClick: () => setOpen(!open) }, h(Chevron), `${list.length} dismissed`),
+    open && h('ul', { 'aria-label': 'Dismissed' }, list.map((x) => h('li', { key: x.id }, h('span', null, x.title), h('button', { type: 'button', className: 'kv-b text', 'aria-label': `Bring back: ${x.title}`, onClick: () => onBack(x) }, 'Bring back')))))
 }
 
 // The list takes the height that is free beside the call; a line under it says how much is out of sight.
@@ -170,19 +192,37 @@ function Scroll({ children, count, onRows }) {
 const LEAST = 470
 const MORE_LINE = 33
 const HEADING = 42 // with its gap and the border of the list
+const AWAY = 30 // the line that leads to what was dismissed
 export function Needs({ v, items, api, navigate, onSent }) {
   const [shown, setShown] = useState(() => read(LS_NEEDS, '1') !== '0')
   const [rows, setRows] = useState(0)
   const folds = useFolds()
+  const [gone, setGone] = useState([])
+  const [errs, setErrs] = useState({})
+  const timers = useRef([])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  const drop = (x) => setGone((all) => all.filter((y) => y.fold !== x.fold))
+  const put = async (x, back) => {
+    const wrong = await store.dismiss(api, x, back)
+    setErrs((all) => ({ ...all, [x.fold]: wrong }))
+    if (wrong) return
+    if (back) drop(x)
+    else if (!x.isNew) { setGone((all) => [...all, x]); timers.current.push(setTimeout(() => drop(x), UNDO_MS)) }
+    onSent()
+  }
+  const just = new Set(gone.map((x) => x.fold))
+  const list = [...items.filter((x) => !just.has(x.fold)), ...gone].sort((a, b) => places.get(a.id).n - places.get(b.id).n)
+  const away = dismissed(v).filter((x) => !just.has(x.fold))
+  const foot = h(Away, { list: away, onBack: (x) => put(x, true) })
   const none = !items.some(folds.isOpen)
-  const left = items.filter((x) => !x.chose).length
-  if (!items.length) return h('section', { 'aria-label': 'Needs you' }, h('div', { className: 'kv-sec' }, h('h2', { className: 'big' }, 'Needs you')), h('div', { className: 'kv-list kv-none' }, 'Nothing needs you.'))
-  return h('section', { className: 'kv-needs', style: { minHeight: shown ? HEADING + (rows > LEAST ? Math.min(rows, LEAST + MORE_LINE) : rows) : undefined }, 'aria-label': 'Needs you' },
+  const left = items.filter((x) => !x.chose && !just.has(x.fold)).length
+  if (!list.length) return h('section', { 'aria-label': 'Needs you' }, h('div', { className: 'kv-sec' }, h('h2', { className: 'big' }, 'Needs you')), h('div', { className: 'kv-list kv-none' }, 'Nothing needs you.'), foot)
+  return h('section', { className: 'kv-needs', style: { minHeight: shown ? HEADING + (away.length ? AWAY : 0) + (rows > LEAST ? Math.min(rows, LEAST + MORE_LINE) : rows) : undefined }, 'aria-label': 'Needs you' },
     h('div', { className: 'kv-sec' },
       h('h2', { className: 'big' }, h('button', { type: 'button', className: 'kv-fold', 'aria-expanded': shown, onClick: () => { write(LS_NEEDS, shown ? '0' : '1'); setShown(!shown) } },
         h(Chevron), h('span', null, 'Needs you', h('i', null, ' ', left)))),
       shown && items.length > 1 && h('button', { type: 'button', className: 'kv-b text', onClick: () => folds.all(items, none) }, none ? 'Expand all' : 'Collapse all')),
-    shown && h(Scroll, { count: items.length, onRows: setRows }, items.map((x) => h(Item, { key: x.id, item: x, held: heldOf(v, x), open: folds.isOpen(x), onFold: () => folds.toggle(x), about: !!v.about && v.about === x.task, api, navigate, onSent }))))
+    shown && h(Scroll, { count: list.length, onRows: setRows }, list.map((x) => just.has(x.fold) ? h(Gone, { key: x.id, item: x, err: errs[x.fold], onBack: () => put(x, true) }) : h(Item, { key: x.id, onDismiss: () => put(x), err: errs[x.fold], item: x, held: heldOf(v, x), open: folds.isOpen(x), onFold: () => folds.toggle(x), about: !!v.about && v.about === x.task, api, navigate, onSent }))), shown && foot)
 }
 
 // -- rows ---------------------------------------------------------------------------------------------------------
@@ -308,6 +348,17 @@ export const CSS = `
 .kv-it-t small{flex:none;max-width:45%}
 .kv-it-t .new{color:var(--text-strong,inherit);font-weight:600}
 .kv-it-t .kv-chev{align-self:center;color:var(--muted,inherit)}
+.kv-it-in{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.kv-it-in>:not(.kv-it-t,.kv-it-x){grid-column:1/-1}
+.kv .kv-it-x{display:grid;place-items:center;width:32px;height:32px;margin:-6px -10px -6px 4px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted,inherit)}
+.kv .kv-it-x:hover{background:var(--bg-hover,rgba(128,128,128,.2));color:var(--text-strong,inherit)}
+.kv-it-x .kv-ic{width:16px;height:16px}
+.kv-gone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.kv-gone span{flex:1;min-width:0;overflow-wrap:anywhere}
+.kv-away{flex:none;padding-top:8px;font-size:13px}
+.kv .kv-away .kv-fold{font-weight:400;color:var(--muted,inherit)}
+.kv-away li{display:flex;align-items:center;gap:12px;padding-left:20px}
+.kv-away li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kv-it-b{display:grid;gap:10px;margin-top:4px}
 .kv-it-b>div{min-width:0}
 .kv-text{max-width:72ch;white-space:pre-line;overflow-wrap:anywhere}
@@ -343,5 +394,5 @@ export const CSS = `
 .kv .kv-ev-n{padding:0;border:0;background:none;text-align:left;overflow-wrap:anywhere}
 .kv .kv-ev-n:hover{text-decoration:underline}
 .kv .kv-lab{padding:10px 16px 4px;font-size:12px;line-height:16px;font-weight:400;color:var(--muted,inherit)}
-@container kv (max-width:520px){.kv-row{min-height:56px}.kv .kv-talk{width:44px;height:44px}}
+@container kv (max-width:520px){.kv .kv-it-x{width:44px;height:44px;margin:-12px -14px -12px 0}.kv-row{min-height:56px}.kv .kv-talk{width:44px;height:44px}}
 `

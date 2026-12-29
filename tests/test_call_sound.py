@@ -113,6 +113,21 @@ class Events(CallCase):
         await self.time.advance(20)
         self.assertEqual(self.hushes(), [True])
 
+    async def test_the_rest_of_the_sentence_does_not_hold_the_new_answer_back(self):
+        for frames in (1, 2, 4, 20):
+            with self.subTest(frames):
+                await self.begin()
+                self.page.sent.clear()
+                await self.happen(links.Sound(PCM))
+                await self.time.advance(3)
+                await self.over()
+                await self.happen(links.Cut())
+                await self.over(frames)
+                await self.happen(links.Sound(PCM))
+                await self.over(2)
+                self.assertEqual(self.hushes(), [True])
+                await self.call.close()
+
     async def test_after_a_noise_the_voice_goes_on_where_it_was(self):
         await self.begin()
         await self.happen(links.Sound(PCM))

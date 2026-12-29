@@ -76,6 +76,8 @@ class Floor:
     def frame(self, speech: bool) -> bool:
         """Does the owner talk over the voice, as far as the sound tells? A cough or a click is shorter."""
         self.din = self.din and self.quiet_for < 1
+        if not self.audible:
+            self._over.clear()      # it was cut off: what the owner still says is over nothing
         self._over.append(speech and not self.din and self.audible and self._clock() - self._audible_since >= OVER_AFTER)
         return not self.din and sum(self._over) >= OVER_FRAMES
 
@@ -112,6 +114,10 @@ class Floor:
     def free(self) -> bool:
         """As `silent`, but noise around the owner does not count as speech."""
         return not self.answering and not self.audible and (self._noise or self.silent)
+
+    @property
+    def since_words(self) -> float:
+        return self._clock() - self._words_at
 
     @property
     def resting_since(self) -> float:

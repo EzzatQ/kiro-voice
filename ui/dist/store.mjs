@@ -1,22 +1,22 @@
 // The one call of the page. It lives here and not in a view, because it goes on while the person looks elsewhere.
-import { Line } from './line.mjs?v=0.1.0+dev.20261229.7'
-import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.7'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
-import { declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.7'
-import { chime } from './chimes.mjs?v=0.1.0+dev.20261229.7'
-import { keepAwake, onPhone } from './awake.mjs?v=0.1.0+dev.20261229.7'
-import { clientLog } from './report.mjs?v=0.1.0+dev.20261229.7'
-import { BUILD } from './build.mjs?v=0.1.0+dev.20261229.7'
-import { Comeback } from './comeback.mjs?v=0.1.0+dev.20261229.7'
-import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.1.0+dev.20261229.7'
-import { config, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.7'
-import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.1.0+dev.20261229.7'
-import { watchPage } from './place.mjs?v=0.1.0+dev.20261229.7'
+import { Line } from './line.mjs?v=0.1.0+dev.20261229.9'
+import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.9'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.9'
+import { declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.9'
+import { chime } from './chimes.mjs?v=0.1.0+dev.20261229.9'
+import { keepAwake, onPhone } from './awake.mjs?v=0.1.0+dev.20261229.9'
+import { clientLog } from './report.mjs?v=0.1.0+dev.20261229.9'
+import { BUILD } from './build.mjs?v=0.1.0+dev.20261229.9'
+import { Comeback } from './comeback.mjs?v=0.1.0+dev.20261229.9'
+import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.1.0+dev.20261229.9'
+import { config, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.9'
+import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.1.0+dev.20261229.9'
+import { watchPage } from './place.mjs?v=0.1.0+dev.20261229.9'
 
 export { BUILD }
-export { SHORTCUTS, placeOf } from './place.mjs?v=0.1.0+dev.20261229.7'
-export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.7'
-export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.1.0+dev.20261229.7'
+export { SHORTCUTS, placeOf } from './place.mjs?v=0.1.0+dev.20261229.9'
+export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.1.0+dev.20261229.9'
+export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.1.0+dev.20261229.9'
 
 const PAGE = '/apps/kiro-voice'
 const ANSWER_MS = 45000 // from a started line to the backend's `listening`
@@ -331,6 +331,16 @@ export async function answer(api, item, text) {
     const { [item.fold]: _old, ...answered } = state.answered
     set({ answered })
   }, CHOSE_MS)
+  return ''
+}
+
+// Puts an item of Needs you away, or takes that back. A result is read; a question stays open in its session.
+export async function dismiss(api, item, back = false) {
+  try {
+    if (item.isNew) await api.post(`${apiBase}/tasks/seen`, { task: item.task, updated: item.stamp })
+    else await api.post(`${apiBase}/tasks/dismiss`, { ...item.to, updated: item.stamp, back })
+  } catch (e) { return reasonOf(e) || 'It could not be dismissed.' }
+  if (item.task && state.about === item.task) set({ about: '' })
   return ''
 }
 

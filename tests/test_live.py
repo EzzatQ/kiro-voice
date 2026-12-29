@@ -38,6 +38,11 @@ class FeedTests(unittest.TestCase):
         self.assertTrue(same_reply("Fixed the login test, all green…", "**Fixed** the `login` test, all green.\n\nDetails"))
         self.assertTrue(same_reply("The check runs now: CR-12 and CR-3…", "The check runs now:\n- [CR-12](https://code.example/reviews/CR-12) and [CR-34](https://code.example/CR-34)"),
                         "the preview shows a link without its address")
+        self.assertTrue(same_reply("Nothing new. Two things stand: The parcel: no movement since…", "Nothing new. Two things stand:\n\n1. **The parcel:** no movement since Friday.\n2. **The bill:** due on Monday."),
+                        "the preview shows a list without its numbers")
+        self.assertTrue(same_reply("Left to do: call the bank", "Left to do:\n- [ ] call the bank\n- [x] pay"))
+        self.assertTrue(same_reply("1. First the parcel", "1. First the parcel"))
+        self.assertFalse(same_reply("There are 3 left", "There are 5 left"), "a number that says something counts")
         self.assertFalse(same_reply("Something newer", "Fixed the login test"))
         self.assertFalse(same_reply("", "Fixed"))
 
