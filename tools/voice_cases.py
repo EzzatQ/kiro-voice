@@ -156,6 +156,7 @@ async def cancel_the_last_queued(c: Conversation) -> None:
     said = await c.say("Can you cancel the last queued message?")
     c.check("takes the last one out, and only that", len(waits(c, key)) == 1 and has(waits(c, key)[0], "blue"))
     c.check("says so", has(said, r"cancel|taken (back|out)|removed|won't"))
+    c.check("says that another one still waits", has(said, r"\b(one|1|another|other)\b.*\b(wait|queue|left|remain)"))
     c.check("does not stop the task", not c.world.stopped)
     c.check("sends no message about it", len(c.world.sent) == 3)
 
@@ -186,7 +187,7 @@ async def take_it_back_from_a_bot(c: Conversation) -> None:
     await c.say("Compare three laser projectors for the living room.")
     c.need("the words reach the Bot", [t for t, _ in c.world.sent] == ["Research"])
     second = await c.say("Also find out how loud they are.")
-    c.check("says that it waits, not that it was added", has(second, r"wait|queue|once|when|after|until|next") and not has(second, r"\badded\b"))
+    c.check("says that it waits, not that it was added", has(second, r"wait|queue|once|when|after|until|next|as soon as") and not has(second, r"\badded\b"))
     c.need("the second message waits", len(c.world.sent) == 1 and sum(len(c.desk.ledger.outbox.of(k)) for k in c.desk.ledger.outbox.keys()) == 1)
     said = await c.say("Actually, cancel that last message.")
     c.check("takes it back", not c.desk.ledger.outbox.keys())
