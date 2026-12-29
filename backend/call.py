@@ -47,6 +47,7 @@ HELD_SOUND = 320_000                    # 10 s of the owner's words while a new 
 END_WITHIN = 2.0
 ECHO_EVERY = 10
 CARD_WAIT = 0.5
+ANSWER_DUE = 10.0                       # seconds in which the voice begins to answer, if it answers at all
 SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
 EVENT = "[SESSION EVENT]"
 
@@ -142,7 +143,7 @@ class Call:
         self._traffic = Traffic(clock)
         self._utterances = Utterances(clock)
         self._lines = Lines(2)
-        self._turn = Turn()
+        self._turn, self._planned_shown = Turn(), ""
         self._usage = Usage(settings, "", "", clock)
         self._watch = SessionWatch(crew, tell=self._session_news, sleep=sleep, clock=clock)
         self._news = self._new_queue()
@@ -150,13 +151,19 @@ class Call:
 
     def _new_queue(self) -> NewsQueue:
         return NewsQueue(self._floor, give=self._give, blocked=lambda: self._between, spawn=self._spawn,
-                         clock=self._clock, sleep=self._sleep, busy=lambda: bool(self._tool_jobs), asked=self._voice_asked,
+                         clock=self._clock, sleep=self._sleep, busy=lambda: bool(self._tool_jobs) or self._owes_answer(), asked=self._voice_asked,
                          cue=self._held_back, changed=self._show_topic)
 
     def _voice_asked(self) -> bool:
-        """Did the last thing said come from the voice, and was it a question?"""
+        """Did the last thing said come from the voice, and is it the owner's turn now?"""
+        line = self._lines.latest       # its caption can come later than the sound, so what the voice planned to say counts first
+        said = self._turn.text or (line.said.text if line is not None and line.who == "voice" else "")
+        return is_asking(said) or said.rstrip(" \"'").endswith(("...", "…"))
+
+    def _owes_answer(self) -> bool:
+        """The owner has just said something, and the voice has not begun to answer."""
         line = self._lines.latest
-        return line is not None and line.who == "voice" and is_asking(line.said.text)
+        return line is not None and line.who == "owner" and not (self._turn.begun or self._turn.over) and self._floor.since_words < ANSWER_DUE
 
     @property
     def active(self) -> bool:
@@ -284,6 +291,9 @@ class Call:
         self._played += 1
         self._floor.audible = False     # not a sign of life: nobody may be listening
         self._news.played()
+        if self._turn.over and self._planned_shown:     # its last caption never came
+            self._planned_shown = ""
+            await self._send({"t": "planned", "text": ""})
         await self._refresh()
         await self._quiet()
 
@@ -560,6 +570,7 @@ class Call:
             case links.Planned(text):
                 turn = self._new_turn()
                 turn.planned = f"{turn.planned} {text}"
+                await self._show_planned()
             case links.Cut():
                 await self._cut()
             case links.TurnDone():
@@ -621,6 +632,14 @@ class Call:
                 self._reminders.voice_words(words.text, whole=words.whole, final=words.final, item=words.item)
         await self._send({"t": "transcript", "role": words.role, "text": words.text, "final": words.final,
                           "cumulative": words.whole, "itemId": words.item})
+        await self._show_planned()
+
+    async def _show_planned(self) -> None:
+        """What the voice is about to say in this answer and has not been confirmed as spoken, for services that tell it before."""
+        text = self._turn.left
+        if text != self._planned_shown:
+            self._planned_shown = text
+            await self._send({"t": "planned", "text": text})
 
     async def _cut(self) -> None:
         self._trace.add("cut")
@@ -630,6 +649,7 @@ class Call:
         self._news.cut()
         if self._reminders is not None:
             self._reminders.cut()
+        self._planned_shown = ""
         await self._send({"t": "interrupted"})
 
     async def _turn_done(self) -> None:

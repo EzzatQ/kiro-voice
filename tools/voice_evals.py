@@ -220,6 +220,7 @@ class Conversation:
         self.calls: list[tuple[str, dict[str, Any], Any]] = []     # tool, arguments, result
         self.sounds: list[str] = []     # what the app rang for
         self.topic = ""                 # the subject that the page shows
+        self.phases: list[str] = []     # and where it stands
         self.cuts = self.reconnects = 0
         self._zero = clock()
         self._call: Call | None = None
@@ -247,6 +248,7 @@ class Conversation:
             print(f"  {m['message']}", file=sys.stderr)
         elif kind == "topic":
             self.topic = m["topic"]["title"]
+            self.phases.append(m["phase"])
         elif kind == "held":
             self.sounds.append(m["kind"])
             self._write("note", f"A sound: an update waits ({m['kind']}).")

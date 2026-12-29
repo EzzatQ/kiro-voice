@@ -55,6 +55,10 @@ class Turn:
         self._seconds += seconds
 
     @property
+    def begun(self) -> bool:
+        return self._began is not None or bool(self.text)
+
+    @property
     def text(self) -> str:
         return max(self.said.text, " ".join(self.planned.split()), key=len)
 
@@ -62,6 +66,11 @@ class Turn:
         """The words that were played by now and have no caption yet, as well as the length of the sound tells it."""
         words, reached = self._reached(now)
         return words[len(self.said.text):reached].strip()
+
+    @property
+    def left(self) -> str:
+        """What is planned and has no caption yet."""
+        return " ".join(self.planned.split())[len(self.said.text):].strip()
 
     def unsaid(self, now: float) -> str:
         words, reached = self._reached(now)

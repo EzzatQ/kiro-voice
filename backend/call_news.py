@@ -20,6 +20,7 @@ WAIT_AT_MOST = 20.0
 TAKEN_WITHIN = 6.0
 REST = 8.0                  # nobody speaks and no tool runs for this long: the subject is over
 REST_AFTER_ASKING = 20.0    # the voice has just asked something: the owner may be thinking
+OWN_AFTER_ASKING = 6.0      # the same, before more news on the subject the question was about
 HEARD_AFTER = 2.0           # seconds of speech; a shorter turn was no news
 NAMES_ENOUGH = 3            # words of the news that the voice said: then it was the news
 PLAYED_TO = 1.0             # an interruption this close to the end took nothing away
@@ -305,6 +306,10 @@ class NewsQueue:
                 continue
             if item.due_at is None:
                 item.due_at = now
+            if item.topic is not None and self._own(item) and not self._next and (self._busy() or (
+                    self._asked() and now - self._floor.resting_since < OWN_AFTER_ASKING)):
+                item.due_at = None      # it is the owner's turn, or their answer comes first
+                continue
             if item.after_turn and now - item.due_at < TAKEN_WITHIN:
                 continue
             if self._floor.free or now - item.due_at >= WAIT_AT_MOST:
