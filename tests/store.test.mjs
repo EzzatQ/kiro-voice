@@ -272,7 +272,7 @@ test('a listener that throws disturbs nobody, and each change is a new object', 
   offs.forEach((off) => off())
 })
 
-test('a lost call comes back by itself: same who, same mute, new lines', async () => {
+test('a lost call comes back by itself: same who, same mute, same lines', async () => {
   await talk({ to: '' })
   await say({ t: 'tasks', direct: 'Ada', directKey: 'k' }, { t: 'transcript', role: 'user', text: 'hi' })
   store.setMuted(true)
@@ -283,7 +283,7 @@ test('a lost call comes back by itself: same who, same mute, new lines', async (
   assert.deepEqual([env.streams.length, s().direct, s().muted], [2, 'Ada', true])
   await say({ t: 'tasks' }, { t: 'state', state: 'listening' })
   await pass(100)
-  assert.deepEqual([s().status, s().since, s().lines.length, s().direct], ['listening', since, 0, 'Ada'])
+  assert.deepEqual([s().status, s().since, s().lines.at(-1).text, s().direct], ['listening', since, 'hi', 'Ada'])
   assert.equal(last().told('start')[0].again, true)
   assert.equal(last().told('connect')[0].to, 'k')
   assert.equal(chimes(), `${START} ${START}`)
@@ -550,4 +550,25 @@ test('a call that ends behind a locked screen, or while it is coming back, makes
   await lose()
   store.stop()
   assert.equal(chimes(), START)
+})
+
+test('after a broken line the conversation is still there, once, and the topic does not run on', async () => {
+  await talk()
+  await say({ t: 'topic', topic: { key: 'a', title: 'Shop' }, phase: 'rest', left: 20, waiting: [{ id: 'u', key: 'b', title: 'Report', kind: 'done', state: 'new' }], approval: null },
+    { t: 'tasks', tasks: [], past: { at: 1, seconds: 1, lines: [['owner', 'before']] } }, { t: 'transcript', role: 'user', text: 'Hello' })
+  await lose()
+  assert.deepEqual([s().flow.title, s().flow.phase, s().flow.until], ['Shop', '', 0])
+  await pass(10)
+  await say({ t: 'state', state: 'listening', provider: 'nova' })
+  assert.deepEqual(s().lines.map((l) => l.text), ['Hello'], 'also before the board has come')
+  await say({ t: 'tasks', tasks: [], past: { at: 2, seconds: 1, lines: [['owner', 'before'], ['break', ''], ['owner', 'Hello']] } }, { t: 'transcript', role: 'user', text: 'Again' })
+  assert.deepEqual([s().lines.map((l) => l.text), s().past.at], [['Hello', 'Again'], 1])
+  store.stop('ended'); await pass(2000)
+})
+test('a picture that is sent along shows in the conversation, each under its own', async () => {
+  await talk()
+  store.attach('file', 'image.png', '/one', 'blob:one'); store.attach('file', 'image.png', '/two', 'blob:two')
+  await say({ t: 'attached', kind: 'file', id: 'p1', name: 'image.png' }, { t: 'attached', kind: 'file', id: 'p2', name: 'image.png' }, { t: 'attached', kind: 'text', id: 'p3', name: 'Notes' })
+  assert.deepEqual(s().lines.map((l) => [l.role, l.text, l.url]), [['file', 'image.png', 'blob:one'], ['file', 'image.png', 'blob:two'], ['file', 'Notes', '']])
+  store.stop('ended'); await pass(2000)
 })

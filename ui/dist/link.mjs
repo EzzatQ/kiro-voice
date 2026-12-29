@@ -24,21 +24,23 @@ class Link {
   #heard = null
   #gone = null
   #code = 0
+  #why = '' // what broke, for the log
 
   set onMessage(fn) { this.#heard = fn; if (fn) for (const m of this.#early.splice(0)) fn(m) }
   set onClose(fn) { this.#gone = fn; if (fn && this.over) this.#tellGone() }
 
   hear(message) { if (this.over) return; if (this.#heard) this.#heard(message); else this.#early.push(message) }
-  end(code) {
+  end(code, why = '') {
     if (this.over) return
     this.over = true
     this.open = false
     this.#code = code
+    this.#why = why.slice(0, 60)
     this.release()
     this.#tellGone()
   }
-  drop() { this.end(LOST) }
-  #tellGone() { const fn = this.#gone; if (fn) { this.#gone = null; fn(this.#code) } }
+  drop(why) { this.end(LOST, why) }
+  #tellGone() { const fn = this.#gone; if (fn) { this.#gone = null; fn(this.#code, this.#why) } }
 }
 
 class Socket extends Link {
@@ -90,6 +92,7 @@ class Stream extends Link {
   #goodbye = 0
   #cause = null
   #opened = null
+  #answer = 0 // the status of the last post
 
   constructor(api) { super(); this.#api = api }
 
@@ -123,7 +126,7 @@ class Stream extends Link {
         for (const line of lines) if (line.startsWith('data:')) this.#take(line.slice(5).trim())
       }
     } catch (e) { this.#cause ||= e }
-    this.end(this.#goodbye ? 1000 : LOST)
+    this.end(this.#goodbye ? 1000 : LOST, this.#cause ? `incoming: ${reason(this.#cause)}` : 'incoming: ended')
   }
 
   #take(data) {
@@ -138,7 +141,7 @@ class Stream extends Link {
       this.#id = new TextEncoder().encode(message.id)
       this.open = true
       this.#opened(true)
-    } else if (message.t === '_close') this.end(this.#goodbye ? 1000 : Number(message.code) || LOST)
+    } else if (message.t === '_close') this.end(this.#goodbye ? 1000 : Number(message.code) || LOST, 'closed by the app')
     else this.hear(text)
   }
 
@@ -189,7 +192,7 @@ class Stream extends Link {
     const arrived = await this.#deliver(body)
     this.#posting = false
     if (this.over) return
-    if (!arrived) { this.end(LOST); return }
+    if (!arrived) { this.end(LOST, `outgoing: ${this.#answer || 'no answer'}`); return }
     this.waiting -= sent
     this.#kick()
   }
@@ -200,7 +203,7 @@ class Stream extends Link {
       if (n) await new Promise((go) => { this.#timer = setTimeout(go, PAUSE_MS * 2 ** (n - 1)) })
       if (this.over) return false
       this.#last = Date.now()
-      const status = await this.#attempt(body)
+      const status = this.#answer = await this.#attempt(body)
       if (status >= 200 && status < 300) return true
       if (status && status < 500 && status !== 429) return false
     }

@@ -45,6 +45,11 @@ test('a stream that just ends is a lost connection', async () => {
   await settle()
   assert.deepEqual(got.codes, [1006])
 })
+test('a lost connection says which way broke', async () => {
+  const why = async (cut) => { const link = await openLink(api); let said = ''; link.onMessage = () => {}; link.onClose = (_, w) => { said = w }; await cut(link); await settle(); return said }
+  assert.equal(await why(() => last().cut()), 'incoming: ended')
+  assert.equal(await why(async (link) => { env.refuseUp = [413]; link.send('x'); mock.timers.tick(100); await settle() }), 'outgoing: 413')
+})
 test('a link that does not open says why', async () => {
   env.refuseStream = Object.assign(new Error('503'), { status: 503, body: '{"error":"Too many calls","code":"busy"}' })
   await assert.rejects(openLink(api), (e) => /could not be reached: Too many calls/.test(e.message) && e.code === 'busy')
