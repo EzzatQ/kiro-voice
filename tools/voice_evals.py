@@ -223,6 +223,7 @@ class Conversation:
         self._mic: deque[bytes] = deque()
         self._playing, self._plays_until, self._active_at = False, 0.0, 0.0
         self._left: float | None = None     # seconds of the voice that are held back
+        self.goes_on = 0                    # times the voice went on after it was held back
         self.quiet_at: float | None = None  # since when the voice is silent because the owner talked
         self._error = self._closed = ""
 
@@ -241,6 +242,7 @@ class Conversation:
                 self._left, self._plays_until, self.quiet_at = max(0.0, self._plays_until - self.clock()), math.inf, self.clock()
             elif self._left is not None:
                 self._plays_until, self._left, self.quiet_at = self.clock() + self._left, None, None
+                self.goes_on += 1
             self._write("note", "The voice is quiet at once." if m["on"] else "The voice goes on where it was.")
         elif kind == "state" and m["state"] == "reconnecting":
             self.reconnects += 1

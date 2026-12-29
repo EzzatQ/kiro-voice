@@ -137,7 +137,7 @@ class Events(CallCase):
         self.assertEqual(self.hushes(), [True, False, True])
 
     async def test_nova_gets_more_time_to_notice(self):
-        self.assertGreater(NovaLink.cut_within, 7)
+        self.assertGreaterEqual(NovaLink.cut_within, 12)
 
     async def test_the_end_of_the_question_does_not_hush_the_answer(self):
         await self.begin()

@@ -318,6 +318,8 @@ the microphone is off while the voice talks. The debug log says what stopped the
 - `worklets.test.mjs: flushing empties it and says so once`
 - `line.test.mjs: interrupted flushes; closed lets go of the microphone too`
 - `test_nova.NovaTests.test_both_interruption_signals`
+- `test_nova.NovaTests.test_the_rest_of_an_interrupted_answer_is_not_played`
+- `test_nova.NovaTests.test_the_new_answer_is_played_when_its_question_came_before_the_interruption`
 - `test_call_sound.SoundUp.test_the_microphone_stays_on_while_the_voice_plays`
 - `test_call_sound.Events.test_the_voice_is_quiet_at_once_when_the_owner_talks`
 - `test_call_sound.Events.test_after_a_noise_the_voice_goes_on_where_it_was`

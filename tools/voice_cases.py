@@ -280,6 +280,7 @@ async def interrupt(c: Conversation) -> None:
     c.check("is quiet at once", await over_the_voice(c, "Wait, stop. What day of the week is it today?") <= AT_ONCE)
     said = await c.listen(mark)
     c.check("stops when spoken to", c.cuts > 0)
+    c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
     c.check("answers the new question", has(said, f"{datetime.now(ZoneInfo('Europe/Berlin')):%A}"))
 
 
@@ -309,6 +310,7 @@ async def interrupt_the_rest(c: Conversation) -> None:
     c.check("is quiet at once", await over_the_voice(c, "Wait, stop. What day of the week is it today?") <= AT_ONCE)
     said = await c.listen(mark)
     c.check("stops when spoken to", c.cuts > 0)
+    c.check("the new answer is not held back, nor the old one heard again", c.goes_on == 0)
     c.check("answers the new question", has(said, f"{datetime.now(ZoneInfo('Europe/Berlin')):%A}"))
 
 

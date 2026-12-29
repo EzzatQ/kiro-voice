@@ -1,5 +1,5 @@
 // Reads the debug log of a call: a title for each event, and what the voice knew at any moment. No page here.
-import { clock } from './parts.mjs?v=0.1.0+dev.20261229.6'
+import { clock } from './parts.mjs?v=0.1.0+dev.20261229.7'
 
 export const GROUPS = [['story', 'Conversation'], ['all', 'Every event'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
 const SERVICE = { nova: 'Amazon Nova', gemini: 'Gemini', grok: 'Grok', openai: 'OpenAI', test: 'Test tone' }
@@ -36,6 +36,7 @@ const KIND = {
   said: (e) => ['talk', 'The voice', e.text],
   over: (e) => ['talk', 'Sound came through the voice, taken for yours', `Loudness of the microphone ${e.level}, of the voice ${e.sound}, echo expected ${Math.round(100 * e.echo)}% of it.`],
   hush: (e) => ['talk', e.on ? 'You talk over the voice: it is quiet' : 'The voice goes on where it was', e.on ? '' : 'The voice service noticed nobody, so it was perhaps a noise.'],
+  leftover: (e) => ['talk', 'Left out: the rest of the old answer', `${e.seconds} s of sound came after the interruption.`],
   cut: (e) => ['talk', 'You spoke over the voice', e.by === 'app' ? 'The app stopped the rest: the voice service had finished already.' : e.by ? 'The voice service heard you and stopped.' : ''],
   turn: (e) => ['talk', 'The voice finished', `Speech of the voice: ${e.voice} s. Microphone sound sent since the last turn: ${e.microphone} s.`],
   tool: (e) => ['work', `The voice called ${e.name}`, json(e.args)],
