@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
+import os
 import platform
 import re
+import shutil
 import time
 import unicodedata
 from collections import deque
 from collections.abc import Callable
+from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +41,12 @@ SHARED_SETTINGS = (
     "soundCues",
     "heldTick",
     "greeting",
+    "awsRegion",
+    "patience",
+    "improvePrompts",
+    "ownVoices",
+    "debugMode",
+    "debugDays",
 )
 
 _BUILD = re.compile(r"""export const BUILD\s*=\s*(['"])(.*?)\1""")
@@ -44,10 +55,10 @@ _NOTABLE = re.compile(r"lifecycle|client|ERROR|WARNING|Traceback|(?i:failed|refu
 
 _HEADER = """\
 Kiro Voice bug report
-In it: versions, the system, which providers have a key saved (yes or no), some settings, \
+In it: versions, the system and the computer (kind, memory, free disk), which providers have a key saved (yes or no), some settings, \
 and lines from the app's log.
 Not in it: keys or parts of them, tokens, cookies, anything that was said, titles or messages, \
-e-mail addresses, device or user names, outside network addresses.
+e-mail addresses, the name of the computer or of a user, outside network addresses.
 Please read it through before you post it."""
 
 
@@ -87,6 +98,78 @@ def host_version() -> str:
         return found[2]
     except Exception:
         return "unknown"
+
+
+@lru_cache(maxsize=1)
+def started_as() -> dict[str, str]:
+    """The versions this process runs. After an update without a restart, the files already say something else."""
+    return {"app": identity(), "crew": host_version()}
+
+
+PACKAGES = ("aiohttp", "boto3", "botocore", "aws-sdk-bedrock-runtime", "awscrt", "websockets")
+_STARTED = time.time()
+
+
+def _package(name: str) -> str:
+    try:
+        return importlib.metadata.version(name)
+    except Exception:
+        return "not found"
+
+
+def _system() -> str:
+    if mac := platform.mac_ver()[0]:
+        return f"macOS {mac}"
+    try:
+        return platform.freedesktop_os_release().get("PRETTY_NAME", "")
+    except OSError:
+        return ""
+
+
+def _gb(size: float) -> str:
+    return f"{size / 1e9:.1f} GB"
+
+
+def _memory() -> str:
+    total = _gb(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))
+    try:
+        free = re.search(r"^MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text("utf-8"), re.MULTILINE)
+    except OSError:         # not Linux
+        free = None
+    return total + (f", {_gb(int(free[1]) * 1024)} free" if free else "")
+
+
+def _disk(root: Path) -> str:
+    usage = shutil.disk_usage(root)
+    return f"{_gb(usage.free)} free of {_gb(usage.total)}"
+
+
+def _debug_logs(root: Path) -> str:
+    sizes = [path.stat().st_size for path in (root / "debug").glob("*.jsonl")]
+    return f"{len(sizes)}, {sum(sizes) / 1e6:.1f} MB"
+
+
+def computer(root: Path) -> list[str]:
+    """The machine that runs Kiro Crew. Its name and its time zone stay out: they say whose it is, and where."""
+    facts: tuple[tuple[str, Callable[[], Any]], ...] = (
+        ("system", _system),
+        ("processors", os.cpu_count),
+        ("load", lambda: " ".join(f"{x:.2f}" for x in os.getloadavg())),
+        ("memory", _memory),
+        ("disk of the app's data", lambda: _disk(root)),
+        ("in a container", lambda: "yes" if Path("/.dockerenv").exists() else "no"),
+        ("clock", lambda: datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S UTC%z")),
+        ("app running for", lambda: f"{(time.time() - _STARTED) / 3600:.1f} hours"),
+        ("debug logs", lambda: _debug_logs(root)),
+    )
+    lines = []
+    for name, ask in facts:
+        try:
+            value = ask()
+        except Exception:       # one that this system does not tell must not cost the report
+            value = None
+        lines.append(f"  {name}: {value if value not in (None, '') else 'unknown'}")
+    return lines
 
 
 def page_line(data: Any) -> str:
@@ -164,10 +247,17 @@ def report(settings: Any, scrubber: Scrubber, *, tail: int = 300) -> dict[str, s
         *_HEADER.split("\n"),
         "",
         f"App: {identity()}",
+        *([f"App in memory, not restarted since the update: {running}"] if (running := started_as()["app"]) != identity() else []),
         f"Kiro Crew: {host_version()}",
         f"System: {platform.system()} {platform.release()} {platform.machine()}",
         f"Python: {platform.python_version()}",
         f"Provider: {config.get('provider', '?')}",
+        "",
+        "Computer:",
+        *computer(Path(settings.root)),
+        "",
+        "Packages:",
+        *(f"  {name}: {_package(name)}" for name in PACKAGES),
         "",
         "Key saved:",
         *(f"  {name}: {'yes' if view.get('set') else 'no'}" for name, view in settings.public_view().items()),

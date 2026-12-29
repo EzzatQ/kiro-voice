@@ -1,10 +1,10 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval is answered in its own card, see approval.mjs.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.17'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261229.17'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.17'
-import { Chevron, Choices, Ghost, Icon } from './parts.mjs?v=0.1.0+dev.20261229.17'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.20'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261229.20'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.20'
+import { Chevron, Choices, Ghost, Icon } from './parts.mjs?v=0.1.0+dev.20261229.20'
 
 const h = React.createElement
 
@@ -15,7 +15,12 @@ export const ago = (at, now = Date.now()) => {
 }
 export const since = (at) => { const t = ago(at); return !t ? '' : t === 'now' ? 'just now' : t === 'Yesterday' ? 'yesterday' : t + ' ago' }
 export const chatOf = (key) => '/chat?sid=' + encodeURIComponent(key)
-const placeOfTask = (t) => (t.kind === 'session' || t.kind === 'chat' ? chatOf(t.target) : '')
+// A Bot is known by its id or by the key of the owner's chat with it, which has its short name inside.
+const botOf = (v, t) => v.bots.find((b) => t.target && (b.id === t.target || b.thread === t.target))
+const slugOf = (key) => (/^(?:dashboard:)?member-(.+?)\.memory-/.exec(key) || [])[1] || ''
+const botName = (v, t) => (botOf(v, t) || {}).name || slugOf(t.target) || 'Bot'
+export const placeOfBot = (agent) => (agent ? '/members?member=' + encodeURIComponent(agent) : '/members')
+const placeOfTask = (v, t) => (t.kind === 'session' || t.kind === 'chat' ? chatOf(t.target) : placeOfBot((botOf(v, t) || {}).agent || slugOf(t.target)))
 const RESULT = { done: ['check', 'Done'], failed: ['cross', 'Did not work'], stopped: ['cross', 'Stopped'] }
 
 // -- what needs the owner -----------------------------------------------------------------------------------------
@@ -24,14 +29,13 @@ const places = new Map() // id -> its order
 const inPlace = (a, b) => places.get(a.id) - places.get(b.id)
 const foldOf = (id, at, asks) => `${id}@${at}${asks ? '@' + asks.mark : ''}` // another request of the same session is another item
 function asking(v, away) {
-  const bot = (t) => (t.kind === 'bot' ? (v.bots.find((b) => b.id === t.target) || {}).name || t.target : '')
   const items = []
   for (const t of v.tasks) {
     const asks = t.status === 'question' || t.status === 'approval'
     if (!asks && (t.told || !RESULT[t.status])) continue
     if (!!t.dismissed !== away) continue
-    items.push({ id: 't:' + t.id, task: t.id, session: t.target, to: { task: t.id }, stamp: t.updated, fold: foldOf(t.id, t.updated, t.approval), asks: t.approval || null, kind: t.status, title: t.title, by: bot(t),
-      text: plain(t.detail), choices: t.status === 'question' ? t.choices || [] : [], at: t.updated, open: placeOfTask(t), canType: t.status === 'question' })
+    items.push({ id: 't:' + t.id, task: t.id, session: t.target, to: { task: t.id }, stamp: t.updated, fold: foldOf(t.id, t.updated, t.approval), asks: t.approval || null, kind: t.status, title: t.title, by: t.kind === 'bot' ? botName(v, t) : '',
+      text: plain(t.detail), choices: t.status === 'question' ? t.choices || [] : [], at: t.updated, open: placeOfTask(v, t), canType: t.status === 'question' })
   }
   for (const s of v.sessions) {
     if (!['approval', 'question', 'choice'].includes(s.state) || !!s.dismissed !== away) continue
@@ -97,8 +101,8 @@ export function heldOf(v, item) {
 // One item in full, on the screen beside the call.
 export function Focus({ item, held = {}, live, next, api, navigate, onSent, onDismiss, err }) {
   const asks = item.kind === 'question'
-  const about = [next || held.next ? 'Next' : '', MARK[item.kind][2], item.by, asks ? ago(item.at) : held.says].filter(Boolean).join(' · ')
-  const open = asks && !item.canType ? 'Open to answer' : 'Open'
+  const about = [next || held.next ? 'Next' : '', MARK[item.kind][2], item.by && item.by === item.title ? 'Bot' : item.by, asks ? ago(item.at) : held.says].filter(Boolean).join(' · ')
+  const open = asks && !item.canType ? 'Open to answer' : item.by ? 'Open chat' : 'Open session'
   return h('div', { className: 'kv-focus', tabIndex: 0, role: 'group', 'aria-label': item.title },
     h('div', { className: 'kv-focus-k' }, h(Mark, { kind: item.chose ? 'working' : item.kind }), h('small', null, item.chose ? 'Working' : about)), h('h3', null, item.title),
     live && !item.chose && h('div', { className: 'kv-asks-now' }, h(Ghost), 'The voice is asking about this'),
@@ -181,12 +185,11 @@ export function Working({ v, navigate, talk }) {
   const tasks = v.tasks.filter((t) => t.status === 'working')
   const sessions = v.sessions.filter((s) => s.state === 'working')
   if (!tasks.length && !sessions.length) return null
-  const bot = (t) => (v.bots.find((b) => b.id === t.target) || {}).name || t.target
   const open = (to) => (to && navigate ? () => navigate(to) : null)
   return h('section', { 'aria-label': 'Working' }, h('div', { className: 'kv-sec' }, h('h2', null, 'Working', h('i', null, ' ', tasks.length + sessions.length))),
     h('ul', { className: 'kv-list' },
-      tasks.map((t) => h(Row, { key: t.id, kind: 'working', name: t.title, onOpen: open(placeOfTask(t)),
-        line: [t.kind === 'bot' ? `${bot(t)} is working` : '', plain(t.detail)].filter(Boolean).join(': ') || 'Working', talk: t.kind === 'bot' ? null : talk(t.target) })),
+      tasks.map((t) => h(Row, { key: t.id, kind: 'working', name: t.title, onOpen: open(placeOfTask(v, t)),
+        line: [t.kind === 'bot' ? `${botName(v, t)} is working` : '', plain(t.detail)].filter(Boolean).join(': ') || 'Working', talk: t.kind === 'bot' ? null : talk(t.target) })),
       sessions.map((s) => h(Row, { key: s.key, kind: 'working', name: s.title, line: stepOf(s), onOpen: open(chatOf(s.key)), talk: talk(s.key) }))))
 }
 
@@ -213,7 +216,7 @@ function Find({ v, api, navigate, talk }) {
   // While the answer is on its way, what is already here is searched.
   const known = v.sessions.filter((s) => (s.title + ' ' + s.said).toLowerCase().includes(q))
   const sessions = q ? found || known : v.sessions.slice(0, ROWS - bots.length)
-  const doing = (b) => { const t = v.tasks.find((x) => x.kind === 'bot' && x.target === b.id && x.status === 'working'); return t ? `Working on ${t.title}` : b.busy ? 'Working' : 'Free' }
+  const doing = (b) => { const t = v.tasks.find((x) => x.kind === 'bot' && botOf(v, x) === b && x.status === 'working'); return t ? `Working on ${t.title}` : b.busy ? 'Working' : 'Free' }
   const total = Math.max(v.sessionTotal, v.sessions.length)
   return h(React.Fragment || 'div', null,
     h('div', { className: 'kv-field' }, h(Icon, { name: 'search' }), h('input', { ref: input, type: 'text', value: text, 'aria-label': 'Find a session or Bot', placeholder: 'Find a session or Bot', onChange: (e) => setText(e.target.value) }),
@@ -221,7 +224,7 @@ function Find({ v, api, navigate, talk }) {
     h('div', { className: 'kv-list grow', role: 'region', 'aria-label': 'Sessions and Bots found' },
       bots.length + sessions.length > 0 ? h('ul', null,
         bots.map((b) => h(Row, { key: 'b' + b.id, kind: b.busy ? 'working' : '', name: b.name, bot: true, line: b.thread ? doing(b) : 'Open its chat once, then you can talk to it',
-          onOpen: navigate ? () => navigate(b.agent ? '/members?member=' + encodeURIComponent(b.agent) : '/members') : null, talk: b.thread ? talk(b.id) : null })),
+          onOpen: navigate ? () => navigate(placeOfBot(b.agent)) : null, talk: b.thread ? talk(b.id) : null })),
         sessions.map((s) => h(Row, { key: s.key, kind: s.state === 'working' ? 'working' : '', name: s.title, line: lineOf(s), onOpen: navigate ? () => navigate(chatOf(s.key)) : null, talk: talk(s.key) })))
         : h('p', { className: 'kv-none' }, !q ? 'No sessions yet. Ask for something on a call and it appears here.' : found ? `Nothing matches "${text.trim()}". Try one word of its name.` : 'Looking'),
       !q && total > sessions.length && h('button', { type: 'button', className: 'kv-more', onClick: () => input.current.focus() }, `${total} sessions. Type to search them all.`)))
@@ -240,9 +243,9 @@ export function WorkLine(props) {
 const day = (d) => d.toDateString()
 const hour = (at) => { const d = new Date(at * 1000); return day(d) === day(new Date()) ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) }
 export function happened(v) {
-  const events = v.events.map((e) => ({ id: 'e' + e.id, at: e.at, name: e.name, line: e.what + (e.text ? ': ' + plain(e.text) : ''), open: chatOf(e.key), key: e.key }))
+  const events = v.events.map((e) => ({ id: 'e' + e.id, at: e.at, name: e.name, line: e.what + (e.text ? ': ' + plain(e.text) : ''), open: slugOf(e.key) ? placeOfBot(slugOf(e.key)) : chatOf(e.key), key: e.key }))
   const told = v.tasks.filter((t) => t.told && RESULT[t.status] && !events.some((e) => e.key === t.target))
-    .map((t) => ({ id: t.id, at: t.updated, name: t.title, line: RESULT[t.status][1] + (t.detail ? ': ' + plain(t.detail).replace(/\s+/g, ' ').slice(0, 160) : ''), open: placeOfTask(t) }))
+    .map((t) => ({ id: t.id, at: t.updated, name: t.title, line: RESULT[t.status][1] + (t.detail ? ': ' + plain(t.detail).replace(/\s+/g, ' ').slice(0, 160) : ''), open: placeOfTask(v, t) }))
   return [...events, ...told].sort((a, b) => b.at - a.at)
 }
 // The newest of it, where there is nothing else to show.

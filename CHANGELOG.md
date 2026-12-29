@@ -5,7 +5,7 @@
 ### Added
 
 - **Take back or merge what waits.** Messages to a session or Bot that is still busy wait for their turn. Say "cancel the last queued message", "merge the queued messages" or "what is still waiting?". This works in a call from the Kiro Voice page, also while you are put through.
-- Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. It reads as a conversation with the name of who spoke, and the technical steps are folded in between. For any moment, it shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
+- Debug mode, under **Settings, Help**. It keeps a log of each call: the exact text the voice was sent, what it did, what was said, and why each thing happened. It reads as a conversation with the name of who spoke, and the technical steps are folded in between. For any moment, it shows everything the voice knew. During a call you can open the log on the call page and watch it grow, on a phone too. Logs stay on your Kiro Crew machine until you delete them, or are deleted after a number of days that you choose under **Settings, Saved data**, and you can share one as a text file, or choose several calls and get a zip file with the versions, the kind of computer and browser, and the app's log, with personal details replaced by labels or with everything that was said left out. It is off until you turn it on.
 - **What the call is about, and when to move on.** One line on the call page and on the small control names the topic, counts what is new elsewhere and shows when an approval waits. When it is quiet, "Stay on this" and "Next" pop up. The cards under Needs you say what is new, next, heard but still open, or not confirmed.
 - **A voice for each Bot and session.** Put through to one, you hear its own voice. The app picks them, and under **Settings, Sound** you can choose others for each voice service, or turn it off.
 - A soft tick when an update waits for its turn, with a switch in Settings, and a clearer sound when an approval waits.
@@ -28,6 +28,9 @@
 
 ### Fixed
 
+- The waves at the top of the call are smooth again in a wide window.
+- A card of a Bot under "Needs you" leads to its chat and shows its name, not an internal id.
+- What sessions say shows without `**` and backticks on the cards.
 - **You can interrupt the voice with speakers too.** The microphone was off while the voice talked. Now it stays on, and the app tells you from the echo of the voice. The voice is quiet as soon as you talk, also when the voice service needs seconds to notice; after a mere noise it goes on where it was. Speaking over an answer also stops it when the voice service has already sent all of it. If the voice stops by itself in your room, turn off **Stop when I talk** in Settings, under **Sound**. The debug log shows what stopped the voice.
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
 - In a low window, a long card on your screen no longer pushes "Start call" out of reach.

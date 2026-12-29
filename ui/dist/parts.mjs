@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.17'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.17'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.20'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.20'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -105,22 +105,26 @@ const TONE = { connecting: 'grey', reconnecting: 'grey', paused: 'grey', noanswe
 const loud = (name) => (name === 'speaking' ? store.levels.out : name === 'hearing' || name === 'listening' ? store.levels.in : 0)
 const REST = { thinking: 0.12, checking: 0.12, connecting: 0.1, reconnecting: 0.1, listening: 0.05, noanswer: 0.05, speaking: 0.15, hearing: 0.1 }
 
-// One wavy edge across the band, as heights from left to right. `long`: how wide a wave is, in pixels.
-const STEPS = 90
-function edge(W, y0, amp, long, t) {
+// One wavy edge across the band, as points from left to right. `long`: how wide a wave is, in pixels. `gap`: pixels from
+// point to point, the same in every window, so a wide one has more points and not longer pieces.
+function edge(W, y0, amp, long, t, gap) {
   const waves = Math.max(2, Math.round(W / long))
-  return Array.from({ length: STEPS + 1 }, (_, i) => {
-    const u = i / STEPS
-    return y0 + amp * Math.sin(u * Math.PI * 2 * waves - t) * (0.65 + 0.35 * Math.sin(u * 5 - t * 0.4))
+  const steps = Math.max(4, Math.ceil(W / gap))
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const u = i / steps
+    return [W * u, y0 + amp * Math.sin(u * Math.PI * 2 * waves - t) * (0.65 + 0.35 * Math.sin(u * 5 - t * 0.4))]
   })
 }
-const across = (W, ys) => ys.map((y, i) => `${(W * i / STEPS).toFixed(1)} ${y.toFixed(1)}`)
+const at = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(2)}`
+// A curve along the points, without corners. It is the same from either end, and a line of lower points never crosses it.
+const curve = (list) => at(list[0]) + list.slice(1, -1).map((p, i) => { const q = list[i + 2]; return `Q${at(p)} ${at(i + 3 === list.length ? q : [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])}` }).join('')
 // The body, and the two darker waves in it. All end at the same lowest edge.
 export function bandPaths(W, H, level, t, mini) {
   const amp = (mini ? 2.5 : 4) + (mini ? 5 : 11) * level
-  const hem = edge(W, H - (mini ? -1 : 2), amp, mini ? 44 : 64, t)
-  const under = across(W, hem).reverse().join('L')
-  const wave = (up, long, at) => `M${across(W, edge(W, H - up, amp * 0.8 + (mini ? 0.5 : 2), long, at).map((y, i) => Math.min(y, hem[i]))).join('L')}L${under}Z`
+  const gap = mini ? 4 : 6
+  const hem = edge(W, H - (mini ? -1 : 2), amp, mini ? 44 : 64, t, gap)
+  const under = curve([...hem].reverse())
+  const wave = (up, long, turn) => `M${curve(edge(W, H - up, amp * 0.8 + (mini ? 0.5 : 2), long, turn, gap).map(([x, y], i) => [x, Math.min(y, hem[i][1])]))}L${under}Z`
   return [`M0 0H${W}L${under}Z`, wave(mini ? 9 : 25, mini ? 90 : 150, t * 0.7 + 2), wave(mini ? 4 : 12, mini ? 70 : 115, t * 0.85)]
 }
 

@@ -626,8 +626,9 @@ A call can be typed. The microphone stays closed until it is turned on.
 ## The call page
 
 ### logo-on-the-call-page
-The top of the call and the small character are the logo: its eyes, its waves and its own purple, whatever the accent of the dashboard is. The band is bright while the voice speaks and darker while it listens.
+The top of the call and the small character are the logo: its eyes, its waves and its own purple, whatever the accent of the dashboard is. The band is bright while the voice speaks and darker while it listens. Its waves are smooth curves in every window, however wide.
 
+- `band.test.mjs: the waves have no corners, however wide the window is`
 - `logo.test.mjs: the character in the pages is the logo: the same waves and colours`
 - `ui/logo.spec.mjs: the band is the logo`
 
@@ -668,6 +669,18 @@ Under "Needs you" every item is one line. A press shows it in full above the lis
 
 - `ui/call.shot.mjs: needs you`
 - `ui/call.shot.mjs: beside low`
+
+### open-from-a-card
+Every opened card under "Needs you" has a button that leads to its session, or to the chat of its Bot. It shows the Bot's name, never an internal id, and its text without the signs of Markdown.
+
+- `needs.test.mjs: everything that waits leads to where it came from`
+- `needs.test.mjs: a Bot has its name and its chat, by whichever id a task knows it`
+- `needs.test.mjs: a Bot that is not in the list shows its short name, never the long id`
+- `plain.test.mjs: bold words, code and headings lose their signs`
+- `plain.test.mjs: other text stays as it is`
+- `ui/call.shot.mjs: card of a Bot computer`
+- `ui/call.shot.mjs: card of a Bot phone`
+- `ui/call.shot.mjs: card of a Bot low`
 
 ### dismiss-what-waits
 Every card under "Needs you" can be dismissed, also a question or an approval. That answers nothing: it is hidden in Kiro Voice, the voice no longer brings it up, and it can be undone or brought back later. It shows again by itself when the session asks something new. A dismissed approval still counts as waiting on the call.
@@ -907,6 +920,25 @@ A log can be shared with a label in place of each personal detail, or without al
 - `ui/debug.spec.mjs: personal details become labels, and the person has the last word`
 - `ui/debug.spec.mjs: a check that fails or is cancelled gives no file`
 - Live (Kiro Crew): share the log of a real call with **Hide personal details** and read the file. After a change of the request, also score a model's answer with `tools/personal_cases.py`.
+
+### share-says-where-it-ran
+Each log names the versions of Kiro Voice and Kiro Crew and the browser of that call. The diagnostics add the computer, its packages, the settings and the browser that made the file. The name of the computer stays out.
+
+- `test_support.Report.test_the_computer_without_its_name`
+- `test_support.Report.test_updated_but_not_restarted`
+- `test_trace.InACall.test_the_header_names_the_browser_and_nothing_the_page_makes_up`
+- `share.test.mjs: a log says which versions and which browser it came from, also without what was said`
+- `ui/debug.spec.mjs: share the chosen calls as a zip file`
+
+### share-several-calls
+Share stands on the list of logs. The owner chooses which calls go in, with or without personal details, and gets one zip file. The same detail has the same label in every call, and no session name is in a file name.
+
+- `share.test.mjs: what two searches found under the same text is one thing`
+- `share.test.mjs: each line is checked once, and what does not fit stays out`
+- `share.test.mjs: the zip file opens elsewhere, with every file whole`
+- `ui/debug.spec.mjs: share the chosen calls as a zip file`
+- `ui/debug.spec.mjs: a check that fails gives no zip file`
+- Live (Kiro Crew): share two real calls with **Hide personal details** and open the zip file.
 
 ## On the phone
 

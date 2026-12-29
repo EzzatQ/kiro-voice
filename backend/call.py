@@ -53,6 +53,7 @@ ANSWER_DUE = 10.0                       # seconds in which the voice begins to a
 SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
 EVENT = "[SESSION EVENT]"
 
+DEVICE = ("browser", "page", "window", "touch", "installed", "language", "network", "microphone", "speakers")
 _SESSION_KEY = re.compile(r"[A-Za-z0-9:_.\-]{1,200}")
 _ZONE = re.compile(r"[A-Za-z0-9_+\-]{1,40}(/[A-Za-z0-9_+\-]{1,40}){0,2}")
 _CODE = re.compile(r"[A-Za-z0-9_:.\-]{1,60}")
@@ -77,6 +78,12 @@ class _Refused(Exception):
 
 def _text(value: Any) -> str:
     return value if isinstance(value, str) else ""
+
+
+def _device(value: Any) -> dict[str, str]:
+    """What the page says of its browser and the microphone, for the debug log. Only the fields named here get in."""
+    value = value if isinstance(value, dict) else {}
+    return {name: _one_line(value[name], 300) for name in DEVICE if isinstance(value.get(name), str) and value[name]}
 
 
 def _one_line(value: Any, limit: int) -> str:
@@ -362,7 +369,7 @@ class Call:
 
     async def _connect(self, obj: dict) -> None:
         provider, config, again = self._provider, self._config, obj.get("again") is True
-        self._trace = self._record(**self._header(again))
+        self._trace = self._record(**self._header(again), device=_device(obj.get("device")))
         try:
             if provider != "test":
                 if provider == "nova":

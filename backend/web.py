@@ -19,6 +19,7 @@ import os
 from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
+from functools import partial
 from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
@@ -299,7 +300,7 @@ class Calls:
         s = self._services
         try:
             call = s.make_call(page=page, settings=s.settings, crew=s.crew, make_link=s.make_link, desk=s.desk,
-                               aws_account=s.aws_account, record=s.recorder.begin)
+                               aws_account=s.aws_account, record=partial(s.recorder.begin, **support.started_as()))
         except Exception as exc:
             log.error("call: could not be made: %s", _where(exc))
             await page.close(FAILED)
@@ -924,7 +925,7 @@ async def _expire(recorder: Recorder) -> None:
 
 async def _start(app: web.Application) -> None:
     s = app[SERVICES]
-    log.info("lifecycle: started pid=%d %s", os.getpid(), support.identity())
+    log.info("lifecycle: started pid=%d %s", os.getpid(), support.started_as()["app"])
     await _done(s.desk.start())
     if s.live:
         s.live.start()
