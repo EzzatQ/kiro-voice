@@ -25,7 +25,7 @@ from tools.voice_evals import Case, Conversation  # noqa: E402
 
 FREEZE_AFTER = 0.6
 SPLIT = {   # name: kind, first half, second half, a word of each half
-    "and": ("Please make the login button green, and", "move it below the password field.", "green", "below|under|password"),
+    "and": ("Please make the login button green and then", "move it below the password field.", "green", "below|under|password"),
     "because": ("Check the backup of the login page first, because", "the last one had an error in it.", "backup", "error"),
     "so-that": ("Make the menu a bit wider so that", "the long names fit on one line.", "menu", "name|line|fit"),
     "um": ("Can you change the, um", "title of the login page to welcome back?", "change|title", "welcome"),

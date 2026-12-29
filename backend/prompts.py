@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from . import unfinished
 from .privacy import outbound
 from .textclean import printable
 
@@ -132,6 +133,11 @@ owner asks for another one, say that a call on the Kiro Voice page sees all of t
 def talk_instructions(language: str, *, attached: bool, locked: bool, follow: bool = True,
                       others: tuple[str, ...] | list[str] = ()) -> str:
     parts = [_ATTACHED if attached else _STEERING]
+    if attached and unfinished.LISTEN:      # TRIAL
+        cut_off = "- If the request is cut off or unclear, send nothing and ask one short question."
+        assert cut_off in parts[0]
+        parts[0] = parts[0].replace(cut_off, "-" + unfinished.WAIT_RULE.strip("\n ").join((" ", "")) +
+                                    "\n- If a request is whole but unclear, send nothing and ask one short question.")
     if locked:
         parts.append(_LOCKED)
     return "\n\n".join([*parts, _DATA_RULE, language_rule(language, follow, others)])

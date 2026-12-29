@@ -501,7 +501,7 @@ class Call:
             def instructions(tag: str) -> str:
                 return prompts.talk_instructions(tag, attached=bool(self.focus), locked=own.locked, follow=follow,
                                                  others=others)
-            tools = TOOLS
+            tools = [*TOOLS, unfinished.WAIT_TOOL] if unfinished.LISTEN else TOOLS     # TRIAL
         self._background_tools = {tool["name"] for tool in tools if tool.get("async")}
         setup = links.Setup(instructions=instructions, tools=tools, language=config["language"],
                             voice=self._voice_of(self.focus, config, provider), also_spoken=others, trace=self._trace)
@@ -804,9 +804,11 @@ class Call:
 
     async def _goes_on(self, tool: str) -> bool:
         """TRIAL: a request whose last word leaves the sentence open waits a little. Does the owner speak on in that time?"""
-        if not unfinished.HOLD or tool not in unfinished.SENDS or self._desk is None:
+        if not unfinished.HOLD or tool not in unfinished.SENDS:
             return False
-        if not unfinished.unfinished(self._desk.last_words, self._config["language"][:2]):
+        said = self._utterances.items
+        words = self._desk.last_words if self._desk is not None else said[-1].text if said else ""
+        if not unfinished.unfinished(words, self._config["language"][:2]):
             return False
         began = self._clock()
         log.info("trial: a request waits, its sentence is open")
