@@ -1,7 +1,8 @@
 // One call, from the page's side: the connection, the microphone and the speaker, and what passes between them.
-import { openLink } from './link.mjs?v=0.1.0+dev.20261229.19'
-import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.19'
-import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.19'
+import { openLink } from './link.mjs?v=0.1.0+dev.20261229.20'
+import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.20'
+import { device } from './device.mjs?v=0.1.0+dev.20261229.20'
+import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.20'
 
 const SPEECH = 600   // RMS of a frame somebody speaks in
 const FULL = 6000    // RMS that fills the level
@@ -23,6 +24,7 @@ export class Line {
   #audio = {}
   #output = ''
   #wantsMic = false
+  #opened = null    // how the microphone really opened
   #deafUntil = 0
   #spokeAt = 0      // the last frame with speech that has no answer yet
   #sounding = false
@@ -55,7 +57,7 @@ export class Line {
       this.#check()
       if (mic) { await this.startMic(this.#audio); speaker.run() } // some phones allow sound only once the microphone is on
       this.#check()
-      this.sendJson({ t: 'start', again, provider, sessionKey, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+      this.sendJson({ t: 'start', again, provider, sessionKey, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, device: device(this.#opened && { ...this.#opened, speakers: this.#speakers }) })
     } catch (e) { this.close(); throw coded(e, 'connect') }
   }
 
@@ -113,6 +115,7 @@ export class Line {
       const got = await mic.open(this.#audio)
       if (this.over || this.#mic !== mic) throw ended()
       this.#gate = this.#speakers ? new Gate({ cancels: got.echoCancellation !== false, shut: this.#speakers === 'speakers-only' }) : null
+      this.#opened = got
       if (keep()) this.#emit({ t: 'mic', ...got }); else this.#closeMic()
     } catch (e) { mic.close(); if (this.#mic === mic) this.#mic = null; throw e }
   }

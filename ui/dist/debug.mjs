@@ -1,10 +1,10 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.19'
-import { Chevron, Ghost, clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261229.19'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261229.19'
-import { CSS as SHARE, Share } from './share.mjs?v=0.1.0+dev.20261229.19'
-import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, speakers, stepsTitle, storyOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.19'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.20'
+import { Chevron, Ghost, clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261229.20'
+import { Tabs } from './board.mjs?v=0.1.0+dev.20261229.20'
+import { CSS as SHARE, Share, ShareCalls } from './share.mjs?v=0.1.0+dev.20261229.20'
+import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, speakers, stepsTitle, storyOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.20'
 
 const h = React.createElement
 const LIVE_MS = 1000
@@ -36,11 +36,14 @@ export function Logs({ api, go }) {
   const [err, setErr] = useState('')
   const load = async (ask, over = () => false) => { try { const x = await ask; if (!over()) { setD(x); setErr('') } } catch (e) { if (!over()) setErr(errText(e)) } return true }
   useAgain((over) => load(api.get(`${apiBase}/debug`), over), LIST_MS, [api])
+  const [sharing, setSharing] = useState(false)
   const logs = d ? d.logs : []
+  if (sharing && logs.length) return h('div', { className: 'kv-dbg-list' }, h('div', { className: 'kv-dbg-in' }, h(ShareCalls, { api, logs, onClose: () => setSharing(false) })))
   return h('div', { className: 'kv-dbg-list' }, h('div', { className: 'kv-dbg-in' },
     h('p', { className: 'kv-help' }, 'A log shows everything the voice was sent, what it did and what was said. Logs are kept on the computer that runs Kiro Crew.', d && (d.days ? ` Each is deleted ${d.days === 1 ? '1 day' : `${d.days} days`} after its call. ` : ' They stay until you delete them. '), d && h('button', { type: 'button', className: 'kv-b text', onClick: () => go('settings', 'saved') }, 'Change how long')),
     d && h('div', { className: 'kv-acts' }, h('span', { className: d.on ? 'kv-rec' : '' }, d.on ? 'Debug mode is on. New calls are logged.' : 'Debug mode is off. New calls are not logged.'), logs.length > 1 && h('small', null, `${logs.length} logs, ${sizeOf(logs.reduce((sum, x) => sum + x.bytes, 0))} in all`),
       h('button', { type: 'button', className: 'kv-b', onClick: () => go('settings', 'help') }, d.on ? 'Change' : 'Turn it on in Settings'),
+      logs.length > 0 && h('button', { type: 'button', className: 'kv-b', onClick: () => setSharing(true) }, 'Share'),
       logs.length > 0 && h(Sure, { label: 'Delete all', question: `Delete ${logs.length === 1 ? 'this log' : `all ${logs.length} logs`}?`, yes: 'Delete', onYes: () => load(api.del(`${apiBase}/debug`)) })),
     err && h('p', { role: 'alert', className: 'kv-err' }, err),
     !d ? !err && h('p', { role: 'status' }, 'Loading') : !logs.length ? h('p', { className: 'kv-dbg-none' }, 'There are no logs yet.')
@@ -248,7 +251,7 @@ export const CSS = SHARE + `
 .kv-dbg-moment,.kv-dbg-moment>section{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .kv-dbg-moment{gap:22px}
 .kv-dbg-moment .kv-b{white-space:normal;text-align:left;overflow-wrap:anywhere}
-.kv-dbg pre{max-height:360px;margin:6px 0 0;padding:10px 12px;overflow:auto;border:1px solid var(--border,#8886);border-radius:8px;background:var(--bg-elevated,transparent);color:var(--text,inherit);font:12px/18px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+:is(.kv-dbg,.kv-dbg-in) pre{max-height:360px;margin:6px 0 0;padding:10px 12px;overflow:auto;border:1px solid var(--border,#8886);border-radius:8px;background:var(--bg-elevated,transparent);color:var(--text,inherit);font:12px/18px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .kv-dbg summary{cursor:pointer;overflow-wrap:anywhere}
 .kv .kv-dbg-ctx{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .kv-dbg-ctx li{min-width:0;padding-left:10px;border-left:3px solid var(--border,#8886)}

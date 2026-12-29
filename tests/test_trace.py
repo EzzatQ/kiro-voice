@@ -362,6 +362,14 @@ class InACall(CallCase):
             heads = [row for row in self.recorder.list() if row["type"] == "direct"]
         self.assertEqual([(row["target"], row["key"], row["name"]) for row in heads], [("session", "s1", "Build")])
 
+    async def test_the_header_names_the_browser_and_nothing_the_page_makes_up(self):
+        await self.start(device={"browser": "Chrome/143\nforged", "touch": 5, "secret": "x", "microphone": "a" * 500})
+        self.assertEqual(rows(self.recorder)[0]["device"], {"browser": "Chrome/143 forged", "microphone": "a" * 300})
+        await self.call.close()
+        await self.start(device="odd")
+        with mock.patch.object(self.recorder, "_live", return_value=False):
+            self.assertIn({}, [row["device"] for row in self.recorder.list()])
+
     async def test_the_page_is_told_which_log_it_is(self):
         await self.start()
         self.assertEqual(self.page.of("state")[-1]["debug"], self.recorder.list()[0]["id"])

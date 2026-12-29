@@ -19,7 +19,9 @@ const quiet = () => { assert.ok(env.mics.every((t) => t.readyState === 'ended'))
 
 test('starts in order and says what it opened', async () => {
   const line = await started({ again: true })
-  assert.deepEqual(last().said[0], { t: 'start', again: true, provider: 'nova', sessionKey: 'k', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+  const { device, ...first } = last().said[0]
+  assert.match(device.microphone, /echo cancellation on, noise suppression off, automatic volume on, 48000 Hz/)
+  assert.deepEqual(first, { t: 'start', again: true, provider: 'nova', sessionKey: 'k', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
   assert.deepEqual(of('mic'), [{ t: 'mic', echoCancellation: true, noiseSuppression: false, autoGainControl: true, sampleRate: 48000 }])
   assert.equal(navigator.audioSession.type, 'play-and-record')
   line.close()

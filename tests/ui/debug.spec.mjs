@@ -1,4 +1,5 @@
 // Debug mode: the logs, one log, what the voice knew at a moment, sharing and deleting.
+import { execFileSync } from 'node:child_process'
 import { EVENTS, LOGS } from './lib/debug-data.mjs'
 import { CALL } from './lib/call-data.mjs'
 import { allRules, axe, noErrors, nothingSideways, readable, scrollersReached } from './lib/rules.mjs'
@@ -105,6 +106,58 @@ test('a check that fails or is cancelled gives no file', async ({ page, open }) 
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect.poll(() => page.evaluate(() => window.__backend.calls.filter((c) => c.path === '/personal' && c.method === 'DELETE').length)).toBe(1)
   await expect(page.getByRole('button', { name: 'Share everything' })).toBeVisible()
+})
+
+const unzip = (path) => JSON.parse(execFileSync('python3', ['-c', "import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(json.dumps({n:z.read(n).decode() for n in z.namelist()}))", path], { encoding: 'utf8' }))
+const sent = (page, path, method) => page.evaluate(([p, m]) => window.__backend.calls.filter((c) => c.path === p && c.method === m).length, [path, method])
+
+everyLook((theme, size, look) => {
+  test(`share the chosen calls as a zip file, ${look}`, async ({ page, open, problems }) => {
+    await open({ theme, tab: 'debug' }, { size, call: { ...call(), personal: { found: [{ kind: 'project', texts: ['Changelog week', 'changelog'] }] } } })
+    await page.getByRole('button', { name: 'Share', exact: true }).click()
+    const calls = page.getByRole('list', { name: 'Calls' }).getByRole('checkbox')
+    await expect(calls).toHaveCount(LOGS.length)
+    await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
+    await page.getByRole('checkbox', { name: 'All calls' }).check()
+    await calls.nth(1).uncheck()
+    await expect(page.getByText(`${LOGS.length - 1} of ${LOGS.length} chosen`)).toBeInViewport()
+    await allRules(page, problems, 'choose calls')
+    await page.getByRole('button', { name: 'Next', exact: true }).click()
+    await allRules(page, problems, 'how much')
+    await page.getByRole('button', { name: 'Hide personal details' }).click()
+    const file = page.getByRole('region', { name: 'What you share' })
+    await expect(file).toContainText('[project 1]')
+    await allRules(page, problems, 'the zip file')
+    await page.getByRole('combobox', { name: 'In the zip' }).selectOption('Diagnostics')
+    await expect(file).toContainText('call listening provider=gemini')
+    await expect(file).toContainText(/The browser that made this file:\s+browser: .*Chrome\/\d+ /)
+    await expect(file).toContainText(/microphone allowed: \w+/)
+    const saved = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download zip' }).click()
+    const got = await saved
+    expect(got.suggestedFilename()).toMatch(/^kiro-voice-debug-\d{8}-\d{4}\.zip$/)
+    const files = unzip(await got.path())
+    expect(Object.keys(files)).toEqual([...LOGS.filter((_, i) => i !== 1).map((x) => `${x.id}.txt`), 'diagnostics.txt'])
+    expect(files[`${LOGS[0].id}.txt`]).toContain('[project 1]')
+    for (const text of Object.values(files)) expect(text).not.toMatch(/Login page|changelog/i)
+    expect(await sent(page, '/personal', 'POST')).toBe(1)
+    // Back keeps the choice of calls.
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click()
+    await page.getByRole('button', { name: 'Back', exact: true }).last().click()
+    await expect(page.getByText(`${LOGS.length - 1} of ${LOGS.length} chosen`)).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('list', { name: 'Logs' })).toBeVisible()
+  })
+})
+
+test('a check that fails gives no zip file', async ({ page, open }) => {
+  await open({ tab: 'debug' }, { call: { ...call(), personal: { error: 'The session took too long.' } } })
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'All calls' }).check()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await page.getByRole('button', { name: 'Hide personal details' }).click()
+  await expect(page.getByRole('alert')).toContainText('The session took too long.')
+  await expect(page.getByRole('button', { name: 'Download zip' })).toHaveCount(0)
 })
 
 test('turned on in Settings, the call page shows it', async ({ page, open }) => {

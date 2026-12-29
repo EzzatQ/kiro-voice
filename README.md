@@ -170,7 +170,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 **Settings, Check for problems** tests your account, the service and the connection. Then [open an issue](https://github.com/EzzatQ/kiro-voice/issues/new/choose), without keys or private text.
 
-**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows the call as a conversation with the name of who spoke. The steps behind it are folded in between: what the voice was sent, what it did, and everything it knew at any moment. During a call, **Show live log** opens it on the call page. You can delete it, or press **Share** to get one text file with the log and the diagnostics. **Hide personal details** lets a session on your own Kiro Crew find names, companies, projects and the like, and puts a label such as `[person 1]` in place of each. **Leave out what was said** keeps only steps, times, sizes and errors. Keys, e-mail and network addresses are always hidden. A model can miss something, for example a password that you said: read the file before you give it to anybody, and do not put it in a public issue.
+**Did the voice do something odd?** Turn on **Debug mode** under **Settings, Help and credits**, and call again. **Debug logs** then shows the call as a conversation with the name of who spoke. The steps behind it are folded in between: what the voice was sent, what it did, and everything it knew at any moment. During a call, **Show live log** opens it on the call page. You can delete it, or press **Share** to get one text file with the log and the diagnostics. **Share** above the list of logs lets you choose several calls and gives you a zip file. The diagnostics hold the versions of Kiro Voice and Kiro Crew, the kind of computer and browser, some settings and the app's log, but not the name of the computer. **Hide personal details** lets a session on your own Kiro Crew find names, companies, projects and the like, and puts a label such as `[person 1]` in place of each. **Leave out what was said** keeps only steps, times, sizes and errors. Keys, e-mail and network addresses are always hidden. A model can miss something, for example a password that you said: read the file before you give it to anybody, and do not put it in a public issue.
 
 ## Develop
 
@@ -207,7 +207,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `ui/dist/side.mjs`, `ui/dist/follow.mjs` | What stands beside the conversation, and when it opens by itself |
 | `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
 | `ui/dist/debug.mjs`, `ui/dist/debug-log.mjs` | The debug logs, and what the voice knew at any moment |
-| `backend/personal.py`, `ui/dist/share.mjs` | A debug log to give away, without personal details |
+| `backend/personal.py`, `ui/dist/share.mjs`, `ui/dist/zip.mjs` | Debug logs to give away, without personal details |
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
 | `ui/dist/gate.mjs` | Tells the owner from the echo of the voice when it plays from speakers |
