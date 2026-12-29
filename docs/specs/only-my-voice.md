@@ -1,6 +1,6 @@
 # Only my voice, and only with my press
 
-**State:** in review. The design was reviewed before building; what the review changed is worked in below.
+**State:** in review. **Pull request:** #42. The design was reviewed before building; what the review changed is worked in below.
 
 ## Goal
 

@@ -45,4 +45,4 @@ private chats or documents. If the reason for a decision is not known, write tha
 | [Approve from the page](specs/approve-from-the-page.md) | In main | 33 |
 | [Real voice results on pull requests](specs/voice-results.md) | In review | 38 |
 | [Opening the repository to contributors](specs/contributing.md) | In review | 38 |
-| [Only my voice](specs/only-my-voice.md) | In review | |
+| [Only my voice](specs/only-my-voice.md) | In review | 42 |
