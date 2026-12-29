@@ -1,11 +1,11 @@
 // The microphone and the speaker of a call.
-import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.32'
+import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.34'
 
 const RESUME_MS = 1000
 const WORDS = { no_https: 'This page may not use the microphone. Open it on HTTPS or localhost.', mic_blocked: 'The microphone is blocked for this page.',
   no_mic: 'No microphone was found.', mic_busy: 'The microphone did not start.' }
 const CODES = { NotAllowedError: 'mic_blocked', SecurityError: 'mic_blocked', NotFoundError: 'no_mic', OverconstrainedError: 'no_mic' }
-const worklet = { mic: new URL('./mic-worklet.js?v=0.1.0+dev.20261229.32', import.meta.url).href, speaker: new URL('./speaker-worklet.js?v=0.1.0+dev.20261229.32', import.meta.url).href }
+const worklet = { mic: new URL('./mic-worklet.js?v=0.1.0+dev.20261229.34', import.meta.url).href, speaker: new URL('./speaker-worklet.js?v=0.1.0+dev.20261229.34', import.meta.url).href }
 
 export function micError(e) {
   if (e && typeof e.code === 'string') return e

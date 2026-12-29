@@ -470,27 +470,37 @@ Every accent in the app is the logo's purple: buttons, links, ticks, focus rings
 - `ui/logo.spec.mjs: no colour comes from the accent of the dashboard`
 
 ### whole-window
-The page uses the whole window: three columns on a wide one, two on a laptop, one on a phone. The keys of the call stay in view.
+The conversation has the whole page, and its lines stay short enough to read. A button opens the rest beside it: on a computer in a second column, on a phone between the conversation and the keys. No line breaks anew when it opens. The keys of the call stay in view.
 
 - `ui/call.shot.mjs: width`
 - `ui/pages.spec.mjs: call page`
 
+### opens-by-itself
+What stands beside the conversation opens by itself for a new question, a new approval or something the voice shows. A finished result only raises the number. It goes by itself when what opened it is settled; what the voice shows stays until it is taken off. Closed by the owner it stays closed until something new, and opened by the owner it stays open. It never opens while someone types or reads back.
+
+- `follow.test.mjs: what waited before is no news`
+- `follow.test.mjs: a new question opens it and is the one shown; settled, it closes`
+- `follow.test.mjs: nothing opens while someone types or reads back, also not later`
+- `ui/call.shot.mjs: beside computer`
+- `ui/call.shot.mjs: beside phone`
+- `ui/call.shot.mjs: beside low`
+
 ### call-pane-reaches-the-bottom
-The call on the left reaches the bottom of the window, before, during and after a call, and stays there while the rest scrolls.
+The call reaches the bottom of the window, before, during and after a call, and stays there while the rest scrolls.
 
 - `ui/call.shot.mjs: continue`
 
 ### start-call-in-view
-"Start call" can always be reached, whatever the voice put on the screen.
+"Start call" can always be reached, whatever the voice put on the screen, also in a low window.
 
 - `ui/layout.spec.mjs: Start call can be reached`
 - `ui/layout.spec.mjs: Start call can be reached in a low window`
-- Broken now: in a window up to about 720 pixels high, a long "On your screen" card pushes the button off the page. The mouse cannot scroll to it; only the Tab key gets there.
 
-### needs-you-folds
-"Needs you" folds as a whole and card by card, and the page remembers it. A card opens again when its session asks something new.
+### needs-you-one-line-each
+Under "Needs you" every item is one line. A press shows it in full above the list, with its answers; one is open at a time. In a low window the list itself is one line.
 
-- `ui/call.shot.mjs: folding`
+- `ui/call.shot.mjs: needs you`
+- `ui/call.shot.mjs: beside low`
 
 ### dismiss-what-waits
 Every card under "Needs you" can be dismissed, also a question or an approval. That answers nothing: it is hidden in Kiro Voice, the voice no longer brings it up, and it can be undone or brought back later. It shows again by itself when the session asks something new. A dismissed approval still counts as waiting on the call.
@@ -502,22 +512,19 @@ Every card under "Needs you" can be dismissed, also a question or an approval. T
 - Real voice: `dismissed-question`
 
 ### needs-you-height
-"Needs you" takes the free height of the page and scrolls in its own space.
+However many items wait, every row of "Needs you" can be reached, and the list scrolls in its own space.
 
-- `ui/call.shot.mjs: folding`
 - `ui/needs.spec.mjs: several cards scroll`
 
 ### needs-you-single-card
-In a low window a single card is shown whole, not cut off with "1 more below".
+In a low window a single item is shown whole, with all its buttons.
 
 - `ui/needs.spec.mjs: one card is whole`
-- `ui/needs.spec.mjs: the line stays or goes for good at every height of the rows`
 
 ### needs-you-on-a-narrow-screen
-Everything on a card stays inside it on a narrow screen, also its "Open" button.
+Everything about an item stays inside its card on a narrow screen, also its "Open" button.
 
 - `ui/layout.spec.mjs: a card keeps its buttons inside on a phone`
-- Broken now: the line to type an answer in does not get narrower than the browser's own size for it, so "Open" is cut off on small phones. How early depends on the font.
 
 ### answer-buttons
 When a session offers answers, one press sends one. The page shows what was chosen and the voice is told. A late press never answers a newer question.
@@ -552,7 +559,7 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - Real voice: `show-me-the-command`
 
 ### find-and-history
-One search over all sessions and Bots, and one list of what happened. `@` in the message box offers tasks, Bots and sessions.
+One search over all sessions and Bots, and one list of what happened, behind the button "Sessions". They never cover the conversation. `@` in the message box offers tasks, Bots and sessions.
 
 - `ui/call.shot.mjs: find`
 - `ui/call.shot.mjs: call`

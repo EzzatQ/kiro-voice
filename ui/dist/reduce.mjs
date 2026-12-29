@@ -54,7 +54,7 @@ function transcript(s, { role, text = '', final = false, cumulative = false, ite
 function board(s, e) {
   const list = (x) => (Array.isArray(x) ? x : [])
   const sessionCount = e.sessionCount ?? 0
-  const next = { ...s, tasks: list(e.tasks), bots: list(e.bots), sessions: list(e.sessions), events: list(e.events), cards: list(e.cards),
+  const next = { ...s, loaded: true, tasks: list(e.tasks), bots: list(e.bots), sessions: list(e.sessions), events: list(e.events), cards: list(e.cards),
     sessionCount, sessionTotal: e.sessionTotal ?? sessionCount, past: e.past || s.past, direct: (e.direct || '').replace(/^the task \S+ \((.*)\)$/s, 'the task $1'), directKey: e.directKey || '' }
   if (next.direct !== s.direct && inCall(s)) next.lines = add(s.lines, { role: 'break', text: `${next.direct || 'Kiro Voice'} is on the line`, done: true })
   return next
