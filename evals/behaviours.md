@@ -311,8 +311,8 @@ Speech that arrives much faster than it plays is played whole and in order. It n
 
 ### interrupting
 Talking over the voice stops it, with a headset and with speakers, and also when the service has sent its whole answer and the page only plays the rest. With
-speakers the voice must not stop at its own echo: the page sends silence in its place until somebody speaks over it. "Speakers, no interrupting" turns the
-microphone off while the voice talks. The debug log says what stopped the voice.
+speakers the voice must not stop at its own echo: the page sends silence in its place until somebody speaks over it. With "Stop when I talk" off,
+the microphone is off while the voice talks. The debug log says what stopped the voice.
 
 - `worklets.test.mjs: flushing empties it and says so once`
 - `line.test.mjs: interrupted flushes; closed lets go of the microphone too`
@@ -323,6 +323,7 @@ microphone off while the voice talks. The debug log says what stopped the voice.
 - `line.test.mjs: with speakers, echo goes on as silence and the owner is let through while the voice plays`
 - `gate.test.mjs: the owner comes through within half a second, first word included`
 - `gate.test.mjs: one short word is enough`
+- `ui/settings.spec.mjs: stop when I talk belongs to speakers`
 - `line.test.mjs: speakers without interrupting: only silence while the voice plays, all of it afterwards`
 - `test_call_sound.Events.test_the_log_tells_what_stopped_the_voice`
 - `gate.test.mjs: the echo of the voice never opens it`

@@ -21,7 +21,7 @@
 
 ### Fixed
 
-- **You can interrupt the voice with speakers too.** The microphone was off while the voice talked. Now it stays on, and the app tells you from the echo of the voice. Speaking over an answer also stops it when the voice service has already sent all of it. If the voice stops by itself in your room, choose **Speakers, no interrupting** under **I listen with**. The debug log shows what stopped the voice.
+- **You can interrupt the voice with speakers too.** The microphone was off while the voice talked. Now it stays on, and the app tells you from the echo of the voice. Speaking over an answer also stops it when the voice service has already sent all of it. If the voice stops by itself in your room, turn off **Stop when I talk** in Settings, under **Sound**. The debug log shows what stopped the voice.
 - An install from a registry no longer replaces the aiohttp of Kiro Crew 0.17: the app now also works with version 3.13.4.
 - A single "Needs you" card is no longer cut off in a low window.
 - The voice is told to say what a task wants when it waits for your approval, not only that it waits.

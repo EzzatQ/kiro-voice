@@ -8,7 +8,7 @@ const background = (button) => button.evaluate((el) => window.__see.rgba(getComp
 const contrast = (button) => button.evaluate((el) => window.__see.contrastOf(el).ratio)
 
 const SWITCHES = [['Tick for updates', 'heldTick'], ['Call sounds', 'soundCues'], ['Spoken greeting', 'greeting'], ['Confirm before sending', 'confirmBeforeSending'], ['Allow other sessions', 'allowOtherSessions'], ['Improve my prompts', 'improvePrompts'], ['Debug mode', 'debugMode']]
-const CHOICES = [['Kind of key', 'geminiTier', { Free: 'free', Paid: 'paid' }], ['I listen with', 'audioOutput', { Headset: 'headset', Speakers: 'speakers', 'Speakers, no interrupting': 'speakers-only' }], ['The voice answers in', 'followSpokenLanguage', { 'The language I speak': true, 'Always English (United States)': false }]]
+const CHOICES = [['Kind of key', 'geminiTier', { Free: 'free', Paid: 'paid' }], ['I listen with', 'audioOutput', { Headset: 'headset', Speakers: 'speakers' }], ['The voice answers in', 'followSpokenLanguage', { 'The language I speak': true, 'Always English (United States)': false }]]
 const PATIENCE = ['Wait before answering', 'patience', { Long: 'patient', Medium: 'balanced', Short: 'quick' }]
 const KEYS = { gemini: 'Google API key', grok: 'xAI API key', openai: 'OpenAI API key' }
 
@@ -183,4 +183,17 @@ test('a time for debug logs that would delete some now asks first', async ({ pag
   await expect(page.getByRole('alert')).toHaveCount(0)
   await row.selectOption('Never')
   await expect.poll(days).toBe(0)
+})
+
+test('stop when I talk belongs to speakers', async ({ page, open }) => {
+  await open({ tab: 'settings', keys: 'saved' }, {})
+  const it = page.getByRole('switch', { name: 'Stop when I talk' })
+  await expect(it).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Speakers' }).check()
+  await expect(it).toBeChecked()
+  await it.click()
+  await expect.poll(async () => (await config(page)).audioOutput).toBe('speakers-only')
+  await expect(page.getByRole('radio', { name: 'Speakers' })).toBeChecked()
+  await it.click()
+  await expect.poll(async () => (await config(page)).audioOutput).toBe('speakers')
 })
