@@ -55,10 +55,6 @@ class Turn:
         self._seconds += seconds
 
     @property
-    def begun(self) -> bool:
-        return self._began is not None or bool(self.text)
-
-    @property
     def text(self) -> str:
         return max(self.said.text, " ".join(self.planned.split()), key=len)
 

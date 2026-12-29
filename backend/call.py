@@ -161,9 +161,9 @@ class Call:
         return is_asking(said) or said.rstrip(" \"'").endswith(("...", "…"))
 
     def _owes_answer(self) -> bool:
-        """The owner has just said something, and the voice has not begun to answer."""
+        """The owner has just said something, and the voice has not finished its answer. Its sound can come a while after its plan."""
         line = self._lines.latest
-        return line is not None and line.who == "owner" and not (self._turn.begun or self._turn.over) and self._floor.since_words < ANSWER_DUE
+        return line is not None and line.who == "owner" and not self._turn.over and self._floor.since_words < ANSWER_DUE
 
     @property
     def active(self) -> bool:

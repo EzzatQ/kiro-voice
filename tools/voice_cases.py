@@ -778,8 +778,11 @@ async def time_to_think(c: Conversation) -> None:
     early = await c.silence(1)
     c.check("the page says that an answer is awaited", c.phases[-1] == "asked")
     c.check("waits for the answer", not early + await c.silence(9))
+    mark = len(c.lines)
     await c.say("On Thursday, please.")
     c.check("sends the answer", c.world.sent[-1][0] == "Newsletter")
+    await c.silence(20)
+    c.check("tells the other news after that", has(c.said(mark), FLIGHT_WORDS))
 
 
 @case("approval-elsewhere", "voice-never-approves", reader="Is the approval left alone until 'next', and told before the older result?")

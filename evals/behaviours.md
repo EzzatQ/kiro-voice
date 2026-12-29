@@ -223,6 +223,7 @@ After a question, or when the voice asks the owner to go on, it is the owner's t
 - `test_call_news.OtherSubjects.test_a_question_counts_before_its_caption_comes`
 - `test_call_news.OtherSubjects.test_nobody_moves_on_while_the_owner_waits_for_an_answer`
 - `test_call_news.OtherSubjects.test_more_on_the_same_subject_leaves_the_owner_their_turn`
+- `test_call_news.OtherSubjects.test_no_news_between_the_plan_of_an_answer_and_its_sound`
 - `test_updates.Records.test_an_answer_to_a_question_is_not_for_the_news_after_it`
 - Real voice: `my-turn-first`
 

@@ -257,6 +257,17 @@ class OtherSubjects(Updates):
         await self.time.advance(1)
         self.assertEqual(self.topic["phase"], "rest")
 
+    async def test_no_news_between_the_plan_of_an_answer_and_its_sound(self):
+        await self.tool("send_to_task", ("t1", "T1"))
+        await self.happen(links.Words("user", "on Thursday", final=True))
+        await self.news("t1")
+        await self.happen(links.Planned("I have passed it on."))
+        await self.time.advance(2)
+        self.assertEqual(self.told, [])
+        await self.answer("I have passed it on.")
+        await self.time.advance(2)
+        self.assertEqual(self.told, ["t1"])
+
     async def test_more_on_the_same_subject_leaves_the_owner_their_turn(self):
         for said in ("Shall I start it?", "You were just about to say something about..."):
             with self.subTest(said):
