@@ -150,6 +150,18 @@ class OrchestratorBoardTests(Base):
         self.assertEqual(self.gw.sent, [])
         self.assertEqual((await self.o.reply_session("chat-1", "Yes", 950.0))["status"], "sent")
 
+    async def test_a_card_is_taken_away(self):
+        def hide(**args):
+            return self.o.execute("hide_card", args)
+        self.assertIn("error", await hide())
+        for title in ("Flights", "Backup command", "Shopping list"):
+            await self.o.execute("show_card", {"title": title, "text": "x"})
+        self.assertEqual((await hide(title="the flights card"))["cards_left"], ["Backup command", "Shopping list"])
+        self.assertEqual((await hide(title="Recipe"))["cards"], ["Backup command", "Shopping list"])
+        self.assertEqual([c.title for c in self.o.cards], ["Backup command", "Shopping list"])
+        self.assertEqual((await hide())["cards_left"], [])
+        self.assertEqual(self.o.view()["cards"], [])
+
     async def test_a_dismissed_question_of_a_session_comes_back_when_it_says_something_newer(self):
         ask = lambda at, **more: row(options=["Yes", "No"], last_ts=at, last_message="Shall I?", **more)
         shown = lambda: [(s["key"], s["dismissed"]) for s in self.o.view()["sessions"]]

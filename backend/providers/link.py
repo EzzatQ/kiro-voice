@@ -80,6 +80,12 @@ class Words:
 
 
 @dataclass
+class Planned:
+    """What the voice is about to say, known before it is heard. Not for the page, nor for the conversation."""
+    text: str
+
+
+@dataclass
 class Cut:
     """The owner began to speak over the answer."""
 
@@ -123,7 +129,7 @@ class Ended:
     """Always the last event."""
 
 
-Event = Sound | Words | Cut | TurnDone | Call | Dropped | Leaving | Used | Fault | Ended
+Event = Sound | Words | Planned | Cut | TurnDone | Call | Dropped | Leaving | Used | Fault | Ended
 
 
 class Link:

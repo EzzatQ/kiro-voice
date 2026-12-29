@@ -16,7 +16,7 @@
 - The call page, the small control and the Voice tab show the new logo: its waves move with the sound, and buttons, links, ticks and highlights have the same purple. The app no longer takes the accent colour of the dashboard, which is green by default.
 - The README has a short demo video and a table of contents.
 - **"Tell me more" gives you more.** The first telling of an answer stays short. When you ask for more, the voice goes on with what it has not said yet, part by part, up to the end of a long answer. You can also ask about one point or for the whole text. This works in a call from the Kiro Voice page and in Talk on a session. The app now keeps up to 40,000 characters of an answer, not 8,000.
-- **One subject at a time.** In a call from the Kiro Voice page, news from other sessions no longer comes in between. It waits until you say "next", ask what is new, go to that session, or are silent for 20 seconds. Say "stay on this" to keep it waiting. An update that was cut off is told once more, and one you heard is not repeated.
+- **One subject at a time.** In a call from the Kiro Voice page, news from other sessions no longer comes in between. It waits until you say "next", ask what is new, go to that session, or are silent for 8 seconds (20 after a question). Say "stay on this" to keep it waiting. An update that was cut off is told once more, and one you heard is not repeated.
 - Questions and approvals of sessions that you never used through Kiro Voice are now announced in a call too.
 - An evaluation set, in `evals`: what must keep working, each with its tests. It runs in CI. `tools/voice_evals.py` also tries the voice's behaviour with a real voice model, by hand.
 
@@ -35,6 +35,15 @@
 - The voice is told to say what a task wants when it waits for your approval, not only that it waits.
 - The voice is told not to start work for a plain remark, not to call something saved that was not, and to put a card on your screen before it says so.
 - Asked for a story, the voice is told to tell one.
+- When the connection to the page breaks during a call and comes back, the call is still on the same subject, and the voice goes on where it was cut off.
+- The voice can take a card off your screen. It used to say so without doing it.
+- An answer with a numbered list near its start reaches the voice in full. It got only the first 80 characters, and went round in circles when you asked for the rest.
+- The voice is told not to repeat what it said while it was still looking something up.
+- An update that you already replied to is not told again.
+- After a question of the voice it is your turn: an update on the same subject no longer follows at once, and "Good moment to move on" no longer shows while you wait for an answer.
+- A session whose name ends with the name of a Bot is no longer mistaken for that Bot.
+- Asked for more work while a task waits for your approval, the voice sends it on or says that it did not.
+- "On this now" shows the name of the Bot or session, no longer the start of your message to it, and it goes away when you go back to Kiro Voice or ask about all sessions.
 - A question for one of your Bots goes to that Bot. The voice could start an ordinary session and still say that it had asked the Bot.
 - The voice is told the dates of the coming days: it could give a task the wrong date for "tomorrow".
 - Asked how your sessions stand, the voice is told to begin with the one that waits for you.

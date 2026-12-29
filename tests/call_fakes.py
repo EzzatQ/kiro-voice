@@ -235,14 +235,17 @@ class FakeDesk:
     def view(self) -> dict:
         return {"tasks": sorted(self.tasks), "past": {"at": self.past_at, "lines": []}}
 
-    async def attach(self, listener, changed) -> None:
+    def broke_off(self):
+        return None
+
+    async def attach(self, listener, changed, *, goes_on=False) -> None:
         self.listener, self.changed = listener, changed
 
-    def leave(self, listener, spoken, seconds) -> None:
+    def leave(self, listener, spoken, seconds, stood=None) -> None:
         assert listener == self.listener
         self.left.append((spoken, seconds))
 
-    def keep(self, listener, spoken, seconds) -> None:
+    def keep(self, listener, spoken, seconds, stood=None) -> None:
         assert listener == self.listener
         self.kept.append((spoken, seconds))
 
