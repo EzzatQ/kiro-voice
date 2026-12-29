@@ -1,7 +1,10 @@
 import asyncio
 import unittest
+from unittest import mock
 
 from backend.providers import link as links
+from backend.providers.link import Trace
+from backend.providers.nova import NovaLink
 from tests.call_fakes import LOUD, PCM, SILENCE, CallCase, settle
 
 
@@ -17,34 +20,16 @@ class SoundUp(CallCase):
         await self.call.audio(SILENCE)
         self.assertEqual(len(self.link.heard), 2)
 
-    async def test_loudspeaker_mode(self):
-        self.settings.update_config({"audioOutput": "speakers"})
-        await self.begin(halfDuplex=True)
-        await self.happen(links.Sound(PCM))
-
-        async def passed() -> bool:
-            before = len(self.link.heard)
-            await self.call.audio(LOUD)
-            return len(self.link.heard) > before
-        self.assertFalse(await passed())
-        self.assertEqual(self.call.chip()["voice"], "speaking")
-        await self.say("ptt", down=True)
-        self.assertTrue(await passed())
-        await self.say("ptt", down=False)
-        self.assertFalse(await passed())
-        await self.say("pause", on=True)
-        self.assertTrue(await passed())
-        await self.say("pause", on=False)
-        await self.say("playback", idle=False)
-        self.assertFalse(await passed())
-        await self.say("playback", idle=True)
-        self.assertTrue(await passed())
-
-    async def test_only_with_both_the_setting_and_the_page(self):
-        await self.begin(halfDuplex=True)
-        await self.happen(links.Sound(PCM))
-        await self.call.audio(LOUD)
-        self.assertEqual(len(self.link.heard), 1)
+    async def test_the_microphone_stays_on_while_the_voice_plays(self):
+        """With loudspeakers as well: the page holds the echo back, and sends silence in its place."""
+        for output in ("speakers", "headset"):
+            with self.subTest(output):
+                self.settings.update_config({"audioOutput": output})
+                await self.begin(halfDuplex=True)
+                await self.happen(links.Sound(PCM))
+                await self.call.audio(LOUD)
+                self.assertEqual(self.link.heard, [LOUD])
+                await self.call.close()
 
     async def test_a_gap_is_logged(self):
         await self.begin()
@@ -88,6 +73,129 @@ class Events(CallCase):
         self.assertEqual(self.call.chip()["voice"], "listening")
         await self.happen(links.TurnDone())
         self.assertEqual(len(self.page.of("turn_complete")), 1)
+
+    async def test_talking_over_the_rest_of_a_complete_answer_stops_it(self):
+        """A service that sent all of its answer says nothing of an interruption; the page may play on for a minute."""
+        await self.begin()
+        await self.happen(links.Sound(PCM), links.TurnDone())
+        await self.time.advance(3)
+        await self.call.audio(LOUD)
+        await self.happen(links.Words("user", " "))
+        self.assertEqual(self.page.of("interrupted"), [])
+        await self.happen(links.Words("user", "stop"))
+        self.assertEqual(len(self.page.of("interrupted")), 1)
+        self.assertEqual(self.call.chip()["voice"], "hearing")
+        await self.happen(links.Words("user", " please"))
+        self.assertEqual(len(self.page.of("interrupted")), 1)
+
+    async def over(self, frames=3):
+        for _ in range(frames):
+            await self.time.advance(0.1)
+            await self.call.audio(LOUD)
+
+    def hushes(self):
+        return [m["on"] for m in self.page.of("hush")]
+
+    async def test_the_voice_is_quiet_at_once_when_the_owner_talks(self):
+        """A service can take seconds to say that it was interrupted."""
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(3)
+        await self.over(2)
+        self.assertEqual(self.hushes(), [])
+        await self.over(1)
+        self.assertEqual(self.hushes(), [True])
+        self.assertEqual(self.call.chip()["voice"], "hearing")
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(2)
+        await self.happen(links.Cut())
+        self.assertEqual(len(self.page.of("interrupted")), 1)
+        await self.time.advance(20)
+        self.assertEqual(self.hushes(), [True])
+
+    async def test_the_rest_of_the_sentence_does_not_hold_the_new_answer_back(self):
+        for frames in (1, 2, 4, 20):
+            with self.subTest(frames):
+                await self.begin()
+                self.page.sent.clear()
+                await self.happen(links.Sound(PCM))
+                await self.time.advance(3)
+                await self.over()
+                await self.happen(links.Cut())
+                await self.over(frames)
+                await self.happen(links.Sound(PCM))
+                await self.over(2)
+                self.assertEqual(self.hushes(), [True])
+                await self.call.close()
+
+    async def test_after_a_noise_the_voice_goes_on_where_it_was(self):
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(3)
+        await self.over()
+        await self.time.advance(2)
+        self.assertEqual(self.hushes(), [True])
+        await self.time.advance(2)
+        self.assertEqual(self.hushes(), [True, False])
+        self.assertEqual(self.call.chip()["voice"], "speaking")
+        self.assertEqual(self.page.of("interrupted"), [])
+
+    async def test_steady_noise_does_not_silence_the_voice_for_good(self):
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(3)
+        await self.over(200)
+        self.assertEqual(self.hushes(), [True, False])
+        await self.time.advance(1.5)
+        await self.call.audio(SILENCE)
+        await self.over()
+        self.assertEqual(self.hushes(), [True, False, True])
+
+    async def test_nova_gets_more_time_to_notice(self):
+        self.assertGreaterEqual(NovaLink.cut_within, 12)
+
+    async def test_the_end_of_the_question_does_not_hush_the_answer(self):
+        await self.begin()
+        await self.over(5)
+        await self.happen(links.Sound(PCM))
+        await self.over(4)
+        self.assertEqual(self.hushes(), [])
+
+    async def test_an_answer_to_words_over_the_rest_does_not_wait_behind_it(self):
+        """The new answer can come before the transcript of the question."""
+        await self.begin()
+        await self.happen(links.Sound(PCM), links.TurnDone())
+        await self.time.advance(3)
+        await self.over()
+        await self.happen(links.Sound(PCM))
+        self.assertEqual([m["t"] for m in self.page.sent if m["t"] in ("hush", "interrupted")], ["hush", "interrupted"])
+        self.assertEqual(self.call.chip()["voice"], "speaking")
+
+    async def test_the_log_tells_what_stopped_the_voice(self):
+        with mock.patch.object(Trace, "add", autospec=True) as add:
+            await self.begin()
+            await self.happen(links.Sound(PCM))
+            await self.say("over", level=2100, sound=900, echo=0.1, text="x", by=None)
+            await self.happen(links.Cut(), links.Sound(PCM), links.TurnDone())
+            await self.time.advance(3)
+            await self.call.audio(LOUD)
+            await self.happen(links.Words("user", "stop"))
+        told = [(call.args[1], call.kwargs) for call in add.call_args_list if call.args[1] in ("over", "cut")]
+        self.assertEqual(told, [("over", {"level": 2100, "sound": 900, "echo": 0.1}), ("cut", {"by": "service"}), ("cut", {"by": "app"})])
+
+    async def test_a_late_transcript_of_the_question_stops_nothing(self):
+        await self.begin()
+        await self.call.audio(LOUD)
+        await self.happen(links.Sound(PCM), links.TurnDone(), links.Words("user", "what time is it"))
+        self.assertEqual(self.page.of("interrupted"), [])
+
+    async def test_while_the_answer_still_comes_the_service_decides(self):
+        await self.begin()
+        await self.happen(links.Sound(PCM))
+        await self.time.advance(3)
+        await self.call.audio(LOUD)
+        await self.happen(links.Words("user", "mhm"))
+        self.assertEqual(self.page.of("interrupted"), [])
 
     async def test_playback_idle_lets_the_link_go_on(self):
         await self.begin()

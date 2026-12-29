@@ -132,7 +132,7 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "improvePrompts": (True, _yes_no),
     "confirmBeforeSending": (False, _yes_no),
     "allowOtherSessions": (False, _yes_no),
-    "audioOutput": ("headset", _one_of("headset", "speakers")),
+    "audioOutput": ("headset", _one_of("headset", "speakers", "speakers-only")),
     "voice": ("", _text(r"[A-Za-z0-9_\-]{1,64}", "is not a valid voice name")),
     "voiceName": (dict.fromkeys(VOICE_PROVIDERS, ""), _voices),
     "outputDeviceId": ("", _text(r"[A-Za-z0-9+/=_.\-]{1,256}", "is not a valid device id")),
