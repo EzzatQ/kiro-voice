@@ -1,12 +1,12 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.7'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.7'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
-import { Band, CallBand, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.7'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261229.7'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.7'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.8'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.8'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.8'
+import { Band, CallBand, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.8'
+import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261229.8'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.8'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -198,7 +198,7 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
   const needs = h(Needs, { v: active ? v : { ...v, about: '' }, items, api, navigate, onSent: refresh })
   const working = h(Working, { v, navigate, talk: talkTo })
   const side = h(Side, { v, api, navigate, talk: talkTo })
-  const log = (live) => (captions || !live ? lines.length > 0 && h(Transcript, { lines, live }) : h('div', { className: 'kv-gap' }, h('small', null, 'Captions are hidden.')))
+  const log = (live) => (captions || !live ? lines.length > 0 && h(Transcript, { lines, live, planned: live ? v.planned : '' }) : h('div', { className: 'kv-gap' }, h('small', null, 'Captions are hidden.')))
   const inner = () => {
     const left = v.meter && v.meter.capMinutes > 0 && v.meter.minutesToday >= v.meter.capMinutes * LOW ? Math.max(0, Math.round(v.meter.capMinutes - v.meter.minutesToday)) : -1
     return h('div', { className: 'kv-in' },

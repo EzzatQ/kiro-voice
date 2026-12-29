@@ -25,6 +25,7 @@
 - A single "Needs you" card is no longer cut off in a low window.
 - The time of the call no longer covers "Listening" in a call without a microphone, and who you talk to stays on one line, on a phone and in a window of medium width.
 - When the connection drops, what was said stays on the screen, also in the small control.
+- With Amazon Nova, the words of the voice show as soon as it starts to speak. Before, it could speak for ten seconds without a caption. Words that it did not get to say disappear.
 - One answer of the voice shows as one line, also when it puts something on the screen in the middle of a sentence.
 - A picture that you send along shows in the conversation. Before, only its file name was listed.
 - A widget of a session on a card shows its title, with the code folded away.

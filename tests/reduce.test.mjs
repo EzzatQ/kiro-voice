@@ -100,6 +100,19 @@ test('the topic, what waits, and the moment to move on', () => {
   assert.deepEqual([quiet.flow.title, quiet.flow.until, quiet.flow.waiting, quiet.flow.next, quiet.flow.approval], ['', 0, [], null, null])
   assert.equal(run(s, { t: 'closed' }).flow, null)
 })
+test('what the voice plans to say shows at once, and never stays as said', () => {
+  const said = (text) => ({ t: 'transcript', role: 'assistant', text })
+  const plan = (text) => ({ t: 'planned', text })
+  const s = run(live, plan('One two. Three four.'), said('One two.'))
+  assert.deepEqual([s.lines.map((l) => l.text), s.planned], [['One two.'], 'Three four.'])
+  const after = run(s, { t: 'turn_complete' }, said('Three four.'), plan(''))
+  assert.deepEqual([after.lines.map((l) => [l.text, l.done]), after.planned], [[['One two. Three four.', true]], ''], 'the last caption comes after the end of the turn')
+  for (const end of [{ t: 'interrupted' }, plan(''), { t: 'socket_closed', code: 1006 }]) {
+    const cut = run(s, { t: 'turn_complete' }, end)
+    assert.deepEqual([cut.planned, cut.lines.map((l) => l.text)], ['', ['One two.']], end.t)
+  }
+  assert.equal(run(s, { t: 'turn_complete' }, plan(''), said('Something new.')).lines.length, 2)
+})
 test('two sentences keep a space, and a task is named without its number', () => {
   const it = (text) => ({ t: 'transcript', role: 'assistant', text })
   assert.equal(run(live, it('It is ready.'), it('It is on your screen, version 1.'), it('5 of it.')).lines[0].text, 'It is ready. It is on your screen, version 1.5 of it.')

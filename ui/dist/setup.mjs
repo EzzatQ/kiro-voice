@@ -1,13 +1,13 @@
 // The first run: who runs the voice, who pays, a sound check, and the first call. Each finished step becomes one line.
 import React, { useId, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.7'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.7'
-import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261229.7'
-import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261229.7'
-import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261229.7'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261229.7'
-import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261229.7'
-import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261229.7'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.8'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.8'
+import { Ghost, Icon, errText } from './parts.mjs?v=0.1.0+dev.20261229.8'
+import { StartButtons, startOptions } from './call.mjs?v=0.1.0+dev.20261229.8'
+import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.1.0+dev.20261229.8'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.1.0+dev.20261229.8'
+import { SoundCheck } from './sound.mjs?v=0.1.0+dev.20261229.8'
+import { BriefingOffer } from './briefing.mjs?v=0.1.0+dev.20261229.8'
 
 const h = React.createElement
 const COST = { nova: 'Uses your AWS account.', gemini: 'Uses a Google API key.', grok: 'Uses an xAI API key.', openai: 'Uses an OpenAI API key. Not tried live yet.' }
