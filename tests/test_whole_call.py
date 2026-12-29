@@ -126,6 +126,28 @@ class WholeCallTests(call_fakes.CallCase):
             await self.time.advance(1)
             self.assertNotIn("already_said", self.link.all("answer")[-1][2], "that was another turn")
 
+    async def test_a_card_is_not_announced_twice_when_the_words_come_late(self):
+        card = {"title": "Command", "kind": "code", "text": "ls"}
+        await self.open()
+        await self.say("playback", idle=False)
+        await self.happen(link.Sound(PCM), link.Planned("The command is ready for you."), link.Call("a", "show_card", card))
+        await self.time.advance(2)
+        self.assertEqual(self.link.all("answer"), [], "the voice still speaks, so nobody hears the wait")
+        await self.happen(link.Planned("I have put it on your screen."))
+        await self.time.advance(0.5)
+        self.assertIn("on your screen", self.link.all("answer")[-1][2]["already_said"])
+
+    async def test_a_card_does_not_wait_long_in_silence_nor_for_ever(self):
+        card = {"title": "Command", "kind": "code", "text": "ls"}
+        await self.open()
+        await self.happen(link.Words("user", "show me the command", final=True), link.Call("a", "show_card", card))
+        await self.time.advance(1.5)
+        self.assertEqual(len(self.link.all("answer")), 1)
+        await self.say("playback", idle=False)
+        await self.happen(link.Sound(PCM), link.Call("b", "show_card", card))
+        await self.time.advance(4.5)
+        self.assertEqual(len(self.link.all("answer")), 2)
+
     async def test_nothing_is_picked_up_when_nothing_was_left_unsaid(self):
         await self.open()
         await self.turn(link.Words("user", "hello", final=True), link.Sound(PCM), link.Words("assistant", "Hello.", final=True))

@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- The voice no longer says twice in a row that something is on your screen.
 - The waves at the top of the call are smooth again in a wide window.
 - A card of a Bot under "Needs you" leads to its chat and shows its name, not an internal id.
 - What sessions say shows without `**` and backticks on the cards.

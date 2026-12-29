@@ -49,6 +49,7 @@ END_WITHIN = 2.0
 LONG_WORDS = 5.0                        # speech over the voice that no service answers to for so much longer is noise
 ECHO_EVERY = 10
 CARD_WAIT = 1.0
+CARD_WAIT_TALKING = 4.0                 # while the voice still speaks, the wait is not heard
 ANSWER_DUE = 10.0                       # seconds in which the voice begins to answer, if it answers at all
 SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
 EVENT = "[SESSION EVENT]"
@@ -784,8 +785,8 @@ class Call:
             await self._send({**known, "status": "done", "ok": not error, "target": target})
             return
         if call.name in _SHOWS and self._desk is not None:
-            until = self._clock() + CARD_WAIT       # "it is on your screen" is often on its way, and its words come after the call
-            while "screen" not in self._turn.text and self._clock() < until and self._live:
+            asked = self._clock()       # "it is on your screen" is often on its way, and its words come after the call
+            while "screen" not in self._turn.text and self._live and self._clock() - asked < (CARD_WAIT_TALKING if self._floor.audible else CARD_WAIT):
                 await self._sleep(0.1)
         if self._desk is not None and isinstance(result, dict) and not self._turn.over and (said := self._turn.text):
             result = {**result, "already_said": said[-SAID_BEFORE:], "go_on": _ALREADY}

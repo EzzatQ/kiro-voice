@@ -109,6 +109,8 @@ A follow-up question is answered from what the session already said. Only when t
 What the voice said before a tool answered is not said again after it, and no answer is begun twice.
 
 - `test_whole_call.WholeCallTests.test_what_the_voice_said_before_a_tool_answered_is_not_said_again`
+- `test_whole_call.WholeCallTests.test_a_card_is_not_announced_twice_when_the_words_come_late`
+- `test_whole_call.WholeCallTests.test_a_card_does_not_wait_long_in_silence_nor_for_ever`
 - `test_voice_evals.MoreTests.test_an_answer_that_begins_again_is_found`
 - Real voice: `show-me-the-command`
 
