@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 
 from . import briefing, line, voices
 from .board import WAITS, Board, approval_view, asks as is_question, choices, labels, question, state
+from .confirming import BY_HAND, DROP_TOOL, NEW, Confirming, waits_for_press
 from .crew import CrewError
 from .live import MAX_ANSWER, cut_short, only_start, same_reply
 from .privacy import outbound
@@ -272,6 +273,7 @@ NOT_BY_WORDS = {"error": "not sent: it waits for an approval, and words cannot g
                 "next": "If the owner said yes or no to the approval, call nothing: tell them that you cannot do that for them and that they must "
                         "tap the card. If they said anything else, such as more work or a change, call send_to_task again now with the same text: then it is sent. "
                         "If you do not, tell them plainly that it was not sent."}
+STILL_WORKING = "that Bot is still working; it takes the next message when it is done"
 STALE = "The question changed while you were answering. Nothing was sent. Read it again."
 
 
@@ -322,7 +324,7 @@ def ago(seconds: float) -> str:
     return "just now"
 
 
-class Orchestrator(QueueTools):
+class Orchestrator(QueueTools, Confirming):
     def __init__(self, crew: Any, settings: Settings, *, clock: Callable[[], float] = time.time,
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep) -> None:
         self._crew = crew
@@ -360,6 +362,7 @@ class Orchestrator(QueueTools):
         self._changed: Changed | None = None
         self._meanwhile: list[str] = []     # what the owner did on the screen about others while put through to somebody
         self.tell_voice: Callable[[str], Awaitable[None]] | None = None   # set by the call: a note for the voice about something done on screen
+        self._confirming(sleep)
         self._watch: asyncio.Task[None] | None = None
         self._bot_turns: dict[str, asyncio.Task[None]] = {}
         self._fails: dict[str, int] = {}
@@ -402,11 +405,14 @@ class Orchestrator(QueueTools):
         await self.refresh_bots()
         await self.refresh_board()
         await self._others(told=False)
+        await self._line_is_back(goes_on)
 
-    def leave(self, listener: Listener, recent: list[tuple[str, str]], seconds: float = 0.0, stood: Stood | None = None) -> None:
+    def leave(self, listener: Listener, recent: list[tuple[str, str]], seconds: float = 0.0, stood: Stood | None = None, *, broken: bool = False) -> None:
+        """*broken*: nobody hung up, so what waits for the owner's press waits for the call to come back."""
         if self._listener != listener:  # a bound method is a new object each time it is read: compare, never "is"
             return  # a newer call already took over
         self._listener = self._changed = self.tell_voice = None
+        self._line_is_gone(keep=broken)
         self._meanwhile = []
         self._connect("")
         self._hold(recent, seconds, stood)
@@ -556,7 +562,8 @@ class Orchestrator(QueueTools):
     # -- what the model is told -----------------------------------------------------------------
     @property
     def tools(self) -> list[dict[str, Any]]:
-        return line.tools(ORCHESTRATOR_TOOLS) if self.direct else ORCHESTRATOR_TOOLS
+        offered = [*ORCHESTRATOR_TOOLS, *([DROP_TOOL] if self.confirm_first else [])]
+        return line.tools(offered) if self.direct else offered
 
     def instructions(self, language: str) -> str:
         """Built again for every Nova connection, so a renewed one starts from the current ledger."""
@@ -570,6 +577,8 @@ class Orchestrator(QueueTools):
         if self.bots:
             parts.append("The owner's Bots. Each has its own role and memory:\n"
                          + fence("\n".join(b["name"] + (f": {b['description']}" if b["description"] else "") for b in self.bots), 2000))
+        if unsent := self.unsent():
+            parts.append(unsent)
         rows = [t.line() for t in self._shown()]
         parts.append("Tasks right now:\n" + (fence("\n".join(rows), 3000) if rows else "none"))
         waiting = self.untold()
@@ -588,6 +597,8 @@ class Orchestrator(QueueTools):
                                          role=f"Your role:\n{fence(role, 300)}\n" if role else ""), self._today()]
         if self.briefing.text:
             parts.append("Background about the owner, which may be out of date. Use it to understand names and projects:\n" + fence(self.briefing.text, briefing.MAX_CHARS))
+        if unsent := self.unsent():
+            parts.append(unsent)
         if self._line_latest:
             parts.append(self._line_latest)
         if self._talk_before:
@@ -1122,7 +1133,7 @@ class Orchestrator(QueueTools):
     # -- tools -------------------------------------------------------------------------------------
     async def execute(self, name: str, args: Any) -> dict[str, Any]:
         """Always answers: Nova stops responding when a tool result never comes."""
-        if name not in {t["name"] for t in ORCHESTRATOR_TOOLS} or not isinstance(args, dict):
+        if name not in {t["name"] for t in (*ORCHESTRATOR_TOOLS, DROP_TOOL)} or not isinstance(args, dict):
             return {"error": "unknown_tool"}
         _ABOUT.set(None)
         try:
@@ -1138,7 +1149,7 @@ class Orchestrator(QueueTools):
                 result = {**result, "note": "Nothing was sent, started or saved. Never say that it was."}
         else:
             self.acted_at = time.monotonic()
-            if name in ("start_task", "send_to_task"):
+            if name in ("start_task", "send_to_task") and not waits_for_press(result):
                 self.sent_at = self.acted_at
         await self._push()
         return result
@@ -1185,28 +1196,50 @@ class Orchestrator(QueueTools):
             if bot is None:
                 return {"error": "no such Bot is available", "bots": [b["name"] for b in self.bots],
                         "hint": "The owner must have opened a chat with that Bot, or have picked it for this app on its page in Apps."}
-            busy = self._open_in(bot["thread"])
-            if busy is not None:  # one chat, one open task: two could not tell their answers apart
-                return {"error": f"{bot['name']} already has the open task {busy.id} ({busy.title}); use send_to_task for it"}
-            total = await self._into_chat(bot, text)
+            if busy := self._busy_with(bot):
+                return busy
+            return await self._start_with(bot, title, text)
+        same = None if args.get("separate") is True else self._same_subject(title, text)
+        if same is not None:
+            return {"error": f"nothing was started: {same.id} ({same.title}) is already about this",
+                    "hint": f"Give it this with send_to_task and task_id {same.id}; it knows the subject. Only if the owner asked for a new or separate session, "
+                            "call start_task again with separate true."}
+        brief = self._brief(text)
+
+        async def go(_before: Any) -> dict[str, Any]:
+            key = await self._crew.create_session(f"kiro-voice-{uuid.uuid4().hex[:10]}", safe_line(title, 60), self._settings.get_config()["workAgent"])
+            await self._file(key)
+            task = self._new(title, "session", key)
+            self.ledger.save()
+            await self._crew.send_chat(key, brief)
+            return self._begun(task)
+        return await self._send_or_wait(NEW + norm(title), safe_line(title, 60), text, brief, go)
+
+    async def _start_with(self, bot: dict[str, Any], title: str, text: str) -> dict[str, Any]:
+        brief = self._brief(text)
+
+        async def go(_before: Any) -> dict[str, Any]:
+            if busy := self._busy_with(bot):
+                return busy
+            total = await self._into_chat(bot, brief)
             if total is not None:
                 task = self._new(title, "bot", bot["thread"])
                 task.baseline = total
             else:
                 task = self._new(title, "bot", bot["id"])
-                self._run_bot(task, self._brief(text))
-        else:
-            same = None if args.get("separate") is True else self._same_subject(title, text)
-            if same is not None:
-                return {"error": f"nothing was started: {same.id} ({same.title}) is already about this",
-                        "hint": f"Give it this with send_to_task and task_id {same.id}; it knows the subject. Only if the owner asked for a new or separate session, "
-                                "call start_task again with separate true."}
-            key = await self._crew.create_session(f"kiro-voice-{uuid.uuid4().hex[:10]}", safe_line(title, 60), self._settings.get_config()["workAgent"])
-            await self._file(key)
-            task = self._new(title, "session", key)
-            self.ledger.save()
-            await self._crew.send_chat(key, self._brief(text))
+                self._run_bot(task, brief)
+            return self._begun(task)
+        return await self._send_or_wait(bot["thread"] or bot["id"], bot["name"], text, brief, go)
+
+    def _busy_with(self, bot: dict[str, Any]) -> dict[str, Any] | None:
+        """One chat, one open task: two could not tell their answers apart."""
+        busy = self._open_in(bot["thread"])
+        return {"error": f"{bot['name']} already has the open task {busy.id} ({busy.title}); use send_to_task for it"} if busy is not None else None
+
+    def _begun(self, task: Task) -> dict[str, Any]:
         self.ledger.save()
+        if self._peer and task.target in (self._peer["id"], self._peer.get("thread")):
+            self._direct_task = task.id
         _ABOUT.set((task.target, self._subject(task)))
         return {"task_id": task.id, **(HAS_TO_WAIT if self.ledger.outbox.of(task.target) else {"status": "started"})}
 
@@ -1228,7 +1261,7 @@ class Orchestrator(QueueTools):
             return None
         try:
             before = await self._crew.get_slot(bot["thread"])
-            await self._deliver(bot["thread"], self._brief(text), before, ours=False, began=True)
+            await self._deliver(bot["thread"], text, before, ours=False, began=True)
         except CrewError as exc:
             if exc.status != 403 or bot["id"] == bot["thread"]:
                 raise  # no task is left behind
@@ -1354,23 +1387,23 @@ class Orchestrator(QueueTools):
             before = await self._crew.get_slot(peer["id"])
             if before.get("pending_approval") and self._hold_back(peer["id"], before.get("total") or 0):
                 return NOT_BY_WORDS
-            queued = await self._deliver(peer["id"], self._brief(text), before, ours=False, began=True)  # refused: no task is left behind
-            if not queued and not before.get("pending_approval"):
-                self.updates.settle(peer["id"], text)
-            self.updates.answered(peer["id"], text)
+            brief = self._brief(text)
+
+            async def go(before: Any) -> dict[str, Any]:
+                before = before or await self._crew.get_slot(peer["id"])
+                queued = await self._deliver(peer["id"], brief, before, ours=False, began=True)  # refused: no task is left behind
+                if not queued and not before.get("pending_approval"):
+                    self.updates.settle(peer["id"], text)
+                self.updates.answered(peer["id"], text)
+                task = self._new(peer["name"], "chat", peer["id"])
+                task.baseline = before.get("total") or 0
+                if before.get("pending_approval"):
+                    task.status = APPROVAL          # as the owner was told before the message was held back
+                return {"task_id": self._begun(task)["task_id"], **(HAS_TO_WAIT if queued else {"status": "sent"}), "session": fence(peer["name"], 100)}
             _ABOUT.set(self._subject_of(None, peer))
-            task = self._new(peer["name"], "chat", peer["id"])
-            task.baseline = before.get("total") or 0
-            if before.get("pending_approval"):
-                task.status = APPROVAL          # as the owner was told before the message was held back
-            self.ledger.save()
-            out = {"task_id": task.id, **(HAS_TO_WAIT if queued else {"status": "sent"}), "session": fence(peer["name"], 100)}
-        else:
-            text = str(args.get("text") or "").strip()
-            out = await self._t_start_task({"title": peer["name"], "task": text, "bot": peer["name"], "attach": args.get("attach")})
-        if "task_id" in out and self._peer and self._peer["id"] == peer["id"]:
-            self._direct_task = out["task_id"]
-        return out
+            return await self._send_or_wait(peer["id"], safe_line(peer["name"], 60), text, brief, go, before=before, approval=bool(before.get("pending_approval")))
+        text = str(args.get("text") or "").strip()
+        return await self._t_start_task({"title": peer["name"], "task": text, "bot": peer["name"], "attach": args.get("attach")})
 
     async def _t_send_to_task(self, args: dict[str, Any]) -> dict[str, Any]:
         if not self.direct:
@@ -1380,7 +1413,7 @@ class Orchestrator(QueueTools):
             self._asked_to_leave = words
             return dict(line.LEAVE)
         out = await self._hand_over(args)
-        if "error" in out or (self.about() or ("",))[0] != self.line_key():
+        if "error" in out or waits_for_press(out) or (self.about() or ("",))[0] != self.line_key():
             return out
         return {**(line.QUEUED if str(out.get("status")).startswith("queued") else line.SENT), **({"task_id": out["task_id"]} if "task_id" in out else {})}
 
@@ -1398,26 +1431,38 @@ class Orchestrator(QueueTools):
         text, problem = self._with_attachments(str(args.get("text") or "").strip(), args.get("attach"))
         if problem or not text:
             return {"error": problem or "nothing to send"}
+        if task.id in self._bot_turns:
+            return {"error": STILL_WORKING}
+        brief, asked = self._brief(text), task.news if task.status == QUESTION else None
+
+        async def go(_before: Any) -> dict[str, Any]:
+            if asked is not None and (task.status, task.news) != (QUESTION, asked):     # a "yes" to one question must never reach the next one
+                return {"error": STALE}
+            return await self._give(task, text, brief)
+        return await self._send_or_wait(task.target, self._subject(task), text, brief, go, approval=task.status == APPROVAL)
+
+    async def _give(self, task: Task, text: str, brief: str) -> dict[str, Any]:
+        """Sends *brief*, which is *text* with the owner's own words, to a task that exists."""
+        _ABOUT.set((task.target, self._subject(task)))
         if task.kind == "bot" and not task.thread:
             if task.id in self._bot_turns:
-                return {"error": "that Bot is still working; it takes the next message when it is done"}
+                return {"error": STILL_WORKING}
             bot = next((b for b in self.bots if b["id"] == task.target and b["thread"]), None)
             if bot is not None and (task.status == FAILED or not task.conversation):    # it has a chat by now, and that way works
-                busy = self._open_in(bot["thread"])
-                if busy is not None:
-                    return {"error": f"{bot['name']} already has the open task {busy.id} ({busy.title}); use send_to_task for it"}
-                total = await self._into_chat(bot, text)
+                if busy := self._busy_with(bot):
+                    return busy
+                total = await self._into_chat(bot, brief)
                 if total is not None:
                     task.target, task.baseline, task.sent_at = bot["thread"], total, self._clock()
                     task.again, task.followed = False, True
                     self._set(task, WORKING, "", told=True)
                     return dict(HAS_TO_WAIT) if self.ledger.outbox.of(task.target) else {"status": "sent"}
             self._set(task, WORKING, "", told=True)
-            self._run_bot(task, self._brief(text))
+            self._run_bot(task, brief)
             return {"status": "sent"}
         before = await self._read(task)
         ended = task.status in ENDED
-        queued = await self._deliver(task.target, self._brief(text), before, ours=task.kind == "session", began=ended)
+        queued = await self._deliver(task.target, brief, before, ours=task.kind == "session", began=ended)
         if queued and task.kind != "session":       # kept here, and whatever runs there goes on as it was
             self.updates.answered(task.target, text)
             if ended:
@@ -1456,9 +1501,11 @@ class Orchestrator(QueueTools):
         if stamp is not None and (task is None or task.updated != stamp):
             return {"error": STALE, "code": "stale"}
         words, self.last_words = self.last_words, ""
+        hand = BY_HAND.set(True)
         try:
             out = await self.execute("send_to_task", {"task_id": task_id, "text": text})
         finally:
+            BY_HAND.reset(hand)
             self.last_words = words
         if "error" not in out and task is not None:
             await self._answered(task.target, task.title, text)
@@ -1470,6 +1517,7 @@ class Orchestrator(QueueTools):
         if row is None or text not in labels(row.get("options") or []):
             return {"error": "That session no longer offers this answer. Open it to reply."}
         words, self.last_words = self.last_words, ""
+        hand = BY_HAND.set(True)
         try:
             row = await self._crew.get_slot(key)  # someone may have answered it in the dashboard since
             if stamp is not None and (row.get("last_ts") or 0) != stamp:
@@ -1481,6 +1529,7 @@ class Orchestrator(QueueTools):
         except CrewError as exc:
             out = {"error": exc.brief()}
         finally:
+            BY_HAND.reset(hand)
             self.last_words = words
         await self._push()
         if "error" not in out:

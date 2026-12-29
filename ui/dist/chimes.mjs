@@ -1,10 +1,10 @@
 // Quiet notes: a call began (up) or ended (down), an update is held back (one soft tick), an approval waits (twice the same). Each tone has its own short-lived context, because the
 // call's own is already closed when the last one sounds.
-import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.23'
+import { useOutput } from './devices.mjs?v=0.1.0+dev.20261229.27'
 
 export const CHIME_MS = 300
-const NOTES = { start: [660, 880], end: [660, 440], held: [520], approval: [784, 784] }
-const SOFT = { held: 0.5 }
+const NOTES = { start: [660, 880], end: [660, 440], held: [520], approval: [784, 784], missed: [440] }
+const SOFT = { held: 0.5, missed: 0.4 }
 const NOTE = 0.14
 const GAP = 0.02
 const LOUD = 0.06

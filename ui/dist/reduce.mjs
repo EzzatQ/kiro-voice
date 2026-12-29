@@ -11,9 +11,10 @@ export const EMPTY = {
   tool: '', toolAt: 0, waitAt: 0, mic: null, noMic: false, muted: false, paused: false, chip: '', ttfa: [], awake: '',
   tasks: [], bots: [], sessions: [], sessionCount: 0, sessionTotal: 0, events: [], cards: [], past: NO_PAST,
   direct: '', directKey: '', about: '', attached: [], answered: {}, debugLog: '', flow: null,
+  filter: null, missed: null, // the voice filter, and speech it refused that may have been the owner's
 }
 // What ends with a call, whatever ended it.
-export const OVER = { planned: '', ending: false, status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '', debugLog: '', flow: null }
+export const OVER = { planned: '', ending: false, status: 'idle', starting: false, pending: null, pendingShownAt: 0, tool: '', toolAt: 0, waitAt: 0, mic: null, chip: '', muted: false, paused: false, direct: '', directKey: '', about: '', debugLog: '', flow: null, filter: null, missed: null }
 
 export const isActive = (s) => !!s.starting || s.status === 'listening'
 const inCall = (s) => isActive(s) || s.status === 'reconnecting'
@@ -89,13 +90,15 @@ export function reduce(s, e, now = Date.now()) {
     case 'socket_closed': return { ...s, ...OVER,
       ...(e.code === 4001 ? { code: 'moved', error: 'Voice moved to a newer window.' } : { code: s.code || (inCall(s) ? 'dropped' : '') }) }
     case 'error': return { ...s, ...(s.starting ? OVER : {}), error: e.message || 'Something went wrong.', code: e.code || '' }
-    case 'pending': return { ...s, pending: e, pendingShownAt: now }
+    case 'pending': return { ...s, pending: e, pendingShownAt: s.pending && s.pending.pendingId === e.pendingId ? s.pendingShownAt : now }
     case 'pending_cleared': return s.pending && s.pending.pendingId === e.pendingId ? { ...s, pending: null, pendingShownAt: 0 } : s
-    case 'sent': return { ...s, pending: null, pendingShownAt: 0, notice: e.title ? `Sent to ${e.title}.` : 'Sent.' }
+    case 'sent': return { ...s, ...(s.pending && e.pendingId && s.pending.pendingId !== e.pendingId ? {} : { pending: null, pendingShownAt: 0 }), notice: e.title ? `Sent to ${e.title}.` : 'Sent.' }
     case 'relayed': return { ...s, lines: add(s.lines, { role: 'sent', text: e.text || '', queued: !!e.queued, rewritten: !!e.rewritten, asSpoken: !!e.asSpoken, done: true }) }
     case 'chip': return { ...s, chip: e.state || '', waitAt: e.state === 'speaking' ? 0 : s.waitAt }
     case 'sink': return SINK[e.result] ? { ...s, notice: SINK[e.result] } : s
     case 'meter': return { ...s, meter: contents(e) }
+    case 'filter': return { ...s, filter: contents(e), missed: null }
+    case 'judged': return { ...s, missed: e.id ? { id: e.id, seconds: e.seconds } : e.verdict === 'other' ? s.missed : null }
     case 'echo': return { ...s, echo: contents(e) }
     case 'mic': return { ...s, mic: contents(e), noMic: false }
     case 'ttfa': return Number.isFinite(e.ms) ? { ...s, ttfa: [...s.ttfa, e.ms].slice(-NUMBERS) } : s

@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.23'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.23'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.27'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.27'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -202,13 +202,14 @@ export const TalkingTo = ({ name }) => h('span', { className: 'kv-whom' }, h('sp
 export function CallBand({ v, who, label, sub, tone }) {
   const [name, says, under] = usePhase(v)
   const live = inCall(v)
-  const off = v.muted || (v.status === 'reconnecting' && !v.mic) // a call that broke off has let go of the microphone
+  const shut = !!v.filter && ['loading', 'failed'].includes(v.filter.state) // nobody is heard before the voice filter is there
+  const off = v.muted || shut || (v.status === 'reconnecting' && !v.mic) // a call that broke off has let go of the microphone
   return h(Band, { name, tone, className: v.noMic ? 'typed' : '' },
     h('div', { className: 'kv-state', role: 'status' }, label || says),
     live && v.since > 0 ? h(Timer, { since: v.since }) : h('span'),
     h('div', { className: 'kv-sub' }, sub || under || who),
     live && !v.starting && (v.noMic ? h('button', { type: 'button', className: 'kv-who on', onClick: () => store.micOn() }, h(Icon, { name: 'micOff' }), 'Turn on mic')
-      : h('div', { className: 'kv-mic' + (off ? ' off' : '') }, h(Icon, { name: off ? 'micOff' : 'mic' }), v.muted ? 'You are muted' : off ? 'Mic off' : v.paused ? 'Mic paused' : 'Mic on')))
+      : h('div', { className: 'kv-mic' + (off ? ' off' : '') }, h(Icon, { name: off ? 'micOff' : 'mic' }), v.muted ? 'You are muted' : shut ? 'Mic closed' : off ? 'Mic off' : v.paused ? 'Mic paused' : 'Mic on')))
 }
 
 // -- menus --------------------------------------------------------------------------------------------------------

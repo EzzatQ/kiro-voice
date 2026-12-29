@@ -49,6 +49,7 @@ FRAME = bytes(3200)             # 100 ms of silence, as an open microphone sends
 QUIET = 3.0                     # nothing said or done for this long: the voice is finished
 ANSWER_WITHIN, TURN_WITHIN = 20.0, 75.0
 TOLD_WITHIN = REST_AFTER_ASKING + ANSWER_WITHIN      # news on another subject waits for a rest
+PRESSED_WITHIN = 6.0          # seconds in which the voice says something to a press, if it says anything
 CASE_WITHIN = 420.0
 CLOSED_WITHIN = 30.0
 KEPT = ("language", "patience", "voiceName")     # of the owner's settings: what changes how the voice speaks and listens
@@ -246,6 +247,7 @@ class Conversation:
         self.checks: list[tuple[str, bool]] = []
         self.calls: list[tuple[str, dict[str, Any], Any]] = []     # tool, arguments, result
         self.sounds: list[str] = []     # what the app rang for
+        self.card: dict[str, Any] | None = None     # the message that waits for the owner's press
         self.topic = ""                 # the subject that the page shows
         self.phases: list[str] = []     # and where it stands
         self.cuts = self.reconnects = 0
@@ -296,6 +298,12 @@ class Conversation:
         elif kind == "held":
             self.sounds.append(m["kind"])
             self._write("note", f"A sound: an update waits ({m['kind']}).")
+        elif kind == "pending":
+            self.card = m
+            self._write("note", f"On the screen, waiting for Send: '{m['title']}': {m['text'][:300]}")
+        elif kind in ("pending_cleared", "sent") and self.card and self.card["pendingId"] == m["pendingId"]:
+            self.card = None
+            self._write("note", "The message went out." if kind == "sent" else f"The message left the screen, unsent ({m['reason']}).")
         elif kind == "closed":
             self._closed = m["reason"]
         if kind in ("transcript", "tool", "turn_complete", "interrupted"):
@@ -387,6 +395,14 @@ class Conversation:
         if heard and asked and language == "en" and not words(heard) & asked:
             raise NoResult("other_words_heard")     # nothing of it: the sound was wrong, not the voice's answer
         return said
+
+    async def press(self, what: str = "confirm") -> str:
+        """The owner presses Send, or Cancel with 'reject', on the card. Returns what the voice said to it, if anything."""
+        mark, card = len(self.lines), self.card or {}
+        self._write("owner", f"(presses {'Send' if what == 'confirm' else 'Cancel'})")
+        await self._call.message({"t": what, "pendingId": card.get("pendingId"), "nonce": card.get("nonce")})
+        await self.listen(within=PRESSED_WITHIN)
+        return self.said(mark)
 
     async def listen(self, mark: int | None = None, within: float = ANSWER_WITHIN) -> str:
         """Waits until the voice answered or told something, and is quiet again."""

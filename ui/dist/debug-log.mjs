@@ -1,6 +1,6 @@
 // Reads the debug log of a call: a title for each event, and what the voice knew at any moment. No page here.
-import { deviceLines } from './device.mjs?v=0.1.0+dev.20261229.23'
-import { clock } from './parts.mjs?v=0.1.0+dev.20261229.23'
+import { deviceLines } from './device.mjs?v=0.1.0+dev.20261229.27'
+import { clock } from './parts.mjs?v=0.1.0+dev.20261229.27'
 
 export const GROUPS = [['story', 'Conversation'], ['all', 'Every event'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
 const SERVICE = { nova: 'Amazon Nova', gemini: 'Gemini', grok: 'Grok', openai: 'OpenAI', test: 'Test tone' }
@@ -24,6 +24,7 @@ const heading = (p) => { const s = PART[p.what](p); return s[0].toUpperCase() + 
 const STATE = { opening: (e) => `Connection ${e.conn} opens${e.resumed ? ', and the service still knows the conversation' : ''}`, ready: (e) => `Connection ${e.conn} is in use`, refused: (e) => `Connection ${e.conn} was refused`, closed: (e) => `Connection ${e.conn} closed` }
 const WHY = { stopped: 'you ended it', page_closed: 'the page was closed', replaced: 'another call began', idle: 'nobody spoke', daily_cap: 'the daily limit', provider_closed: 'the voice service ended it', model_requested: 'you asked the voice to stop' }
 
+const JUDGED = { you: 'Voice filter: this was you', part: 'Voice filter: you, then somebody else', other: 'Voice filter: held back, not your voice', pressed: 'You pressed "That was me", and it was sent' }
 // kind -> [group, title, text]
 const KIND = {
   connection: (e) => [e.state === 'refused' ? 'trouble' : 'link', (STATE[e.state] || (() => `Connection ${e.conn}: ${e.state}`))(e), e.reason],
@@ -37,6 +38,7 @@ const KIND = {
   said: (e) => ['talk', 'The voice', e.text],
   over: (e) => ['talk', 'Sound came through the voice, taken for yours', `Loudness of the microphone ${e.level}, of the voice ${e.sound}, echo expected ${Math.round(100 * e.echo)}% of it.`],
   hush: (e) => ['talk', e.on ? 'You talk over the voice: it is quiet' : 'The voice goes on where it was', e.on ? '' : 'The voice service noticed nobody, so it was perhaps a noise.'],
+  judged: (e) => ['talk', JUDGED[e.verdict] || e.verdict, `${e.seconds} s of speech, ${Math.round(100 * e.score)} of 100 alike to your voice.`],
   leftover: (e) => ['talk', 'Left out: the rest of the old answer', `${e.seconds} s of sound came after the interruption.`],
   cut: (e) => ['talk', 'You spoke over the voice', e.by === 'app' ? 'The app stopped the rest: the voice service had finished already.' : e.by ? 'The voice service heard you and stopped.' : ''],
   turn: (e) => ['talk', 'The voice finished', `Speech of the voice: ${e.voice} s. Microphone sound sent since the last turn: ${e.microphone} s.`],

@@ -285,7 +285,7 @@ class Admission(WebCase):
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.SIGNED}, SIGNED_ONLY)
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.OPEN}, {("GET", "/health")})
         self.assertEqual({(r.method, r.path) for r in ROUTES if r.check is Check.TICKET}, {("GET", "/ws")})
-        self.assertEqual(len(self.api), 33)
+        self.assertEqual(len(self.api), 36)
         self.assertTrue(all(path.startswith("/api/") for _, path in self.api))
 
     async def test_no_signature(self):
@@ -395,7 +395,7 @@ class Admission(WebCase):
 class SettingsRoutes(WebCase):
     async def test_view_and_patch(self):
         status, view = await self.ask("GET", "/api/settings")
-        self.assertEqual((status, set(view)), (200, {"ready", "config", "keys", "minutesToday"}))
+        self.assertEqual((status, set(view)), (200, {"ready", "config", "keys", "minutesToday", "voice"}))
         self.assertFalse(view["ready"])
         self.settings.add_seconds(100)
         status, view = await self.ask("PUT", "/api/settings", {"provider": "test"})

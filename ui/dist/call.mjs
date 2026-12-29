@@ -1,15 +1,16 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.23'
-import { Approvals, CSS as APPROVAL } from './approval.mjs?v=0.1.0+dev.20261229.23'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.23'
-import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.23'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.23'
-import { Back, Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, isHere, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.23'
-import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.23'
-import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.23'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.23'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.27'
+import { Approvals, CSS as APPROVAL } from './approval.mjs?v=0.1.0+dev.20261229.27'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.27'
+import { CSS as FILTER, FilterNote } from './filter-note.mjs?v=0.1.0+dev.20261229.27'
+import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.27'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.27'
+import { Back, Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, isHere, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.27'
+import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.27'
+import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.27'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.27'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -228,7 +229,7 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
   const instead = phone && side.open && full // opened by the owner on a phone, it takes the place of the conversation
   const typing = !v.sessionKey && !(phone && side.open)
   const pane = active ? h('section', { className: 'kv-pane', 'aria-label': 'Call' }, h(CallBand, { v, who: h(Who, { v, go }) }), h(TopicLine, { v, onNeeds: () => (v.flow && v.flow.approval && keys.some(here) ? showKey(keys.find(here).id) : openSide()) }),
-    !instead && inner(), phone && side.open && sheet(), !instead && asked(), phone && !reading && bar(), h(MoveOn, { v }),
+    !instead && inner(), phone && side.open && sheet(), !instead && asked(), phone && !reading && bar(), h(FilterNote, { v }), h(MoveOn, { v }),
     h('div', { className: 'kv-foot' }, typing && h(TextBox, { api, v, listed: captions && !(phone && logging) }), h(Keys, { v, captions, onCaptions: toggleCaptions })))
     : h('section', { className: 'kv-pane', 'aria-label': 'Call' },
       h(Band, { name: 'idle', tone: wrong ? wrong.tone : undefined }, h('h2', { className: 'kv-state' + (wrong ? ' small' : ''), role: 'status' }, wrong ? wrong.title : 'Ready when you are'), h('span'),
@@ -247,7 +248,7 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
   pane, split && h('div', { className: 'kv-beside' }, open && beside(), side.drawer && h(Drawer, null, find)))
 }
 
-export const CSS = BESIDE + APPROVAL + `
+export const CSS = BESIDE + APPROVAL + FILTER + `
 .kv-body{--pad:20px;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px;padding:0 24px 24px}
 .kv-body.phone{padding:0 12px 12px}
 .kv-body .kv-pane>.kv-band{height:104px}
@@ -256,7 +257,7 @@ export const CSS = BESIDE + APPROVAL + `
 .kv-body:not(.phone) .kv-pane>.kv-topic{margin-left:calc(var(--pad) - 10px);margin-right:calc(var(--pad) - 10px)}
 .kv-body:not(.phone) :is(.kv-log,.kv-gap,.kv-trouble){padding-left:var(--pad);padding-right:var(--pad)}
 .kv-body:not(.phone) .kv-foot,.kv-body:not(.phone) .kv-between{padding-left:calc(var(--pad) - 6px);padding-right:calc(var(--pad) - 6px)}
-.kv-body:not(.phone) :is(.kv-moveon,.kv-about,.kv-apprs,.kv-in>:is(.kv-confirm,.kv-note)){margin-left:calc(var(--pad) - 6px);margin-right:calc(var(--pad) - 6px)}
+.kv-body:not(.phone) :is(.kv-moveon,.kv-about,.kv-apprs,.kv-filter,.kv-in>:is(.kv-confirm,.kv-note)){margin-left:calc(var(--pad) - 6px);margin-right:calc(var(--pad) - 6px)}
 .kv-body:not(.phone) .kv-keys{width:100%;max-width:460px;margin:0 auto}
 .kv-body.phone .kv-pane>.kv-band{height:92px}
 .kv-body.phone .kv-band-in{padding-top:10px}

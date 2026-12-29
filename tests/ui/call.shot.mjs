@@ -33,7 +33,7 @@ const BOARD = { sessionCount: 61, sessionTotal: 64, cards: [], sessions: [
 // A real server, not request interception: audio worklets bypass interception.
 const server = http.createServer((req, res) => {
   const p = new URL(req.url, 'http://localhost').pathname
-  const file = p === '/' ? path.join(here, 'harness/index.html') : p.startsWith('/apps/') ? path.join(dist, path.basename(p))
+  const file = p === '/' ? path.join(here, 'harness/index.html') : p.startsWith('/apps/') ? path.join(dist, p.split('/dist/')[1] || '')
     : p.endsWith('react.umd.js') ? path.join(react, 'react/umd/react.development.js') : p.endsWith('react-dom.umd.js') ? path.join(react, 'react-dom/umd/react-dom.development.js')
       : p === '/favicon.ico' ? '' : path.join(here, 'harness', path.basename(p))
   if (!file || !fs.existsSync(file)) { res.writeHead(p === '/favicon.ico' ? 204 : 404); return res.end() }
@@ -44,7 +44,7 @@ const ORIGIN = `http://localhost:${server.address().port}`
 const browser = await chromium.launch({ executablePath: process.env.KIRO_VOICE_CHROMIUM || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const opened = new AsyncLocalStorage() // the running part: its problems, and its pages, closed at its end, or the browser runs out of microphones
 const problems = { push: (text) => opened.getStore().problems.push(text) }
-async function open({ theme, width, height, ready = true, panel = '', first = '', touch = false, data = { TASKS, BOTS, BOARD } }) {
+async function open({ theme, width, height, ready = true, panel = '', first = '', touch = false, voice = false, data = { TASKS, BOTS, BOARD } }) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, permissions: ['microphone'], hasTouch: touch, isMobile: touch })
   ctx.setDefaultTimeout(8000)
   const { pages, problems } = opened.getStore() // the page tells of errors outside of the running part
@@ -73,7 +73,7 @@ async function open({ theme, width, height, ready = true, panel = '', first = ''
       close() { this.readyState = 3 }
     }
   }, { ...data, ready })
-  await page.goto(`${ORIGIN}/?theme=${theme}&provider=nova${panel ? '&panel=' + panel : ''}`)
+  await page.goto(`${ORIGIN}/?theme=${theme}&provider=nova${panel ? '&panel=' + panel : ''}${voice ? '&only=1' : ''}`)
   await (first ? page.getByText(first, { exact: true }) : page.getByRole('button', { name: 'Start call' })).first().waitFor()
   return page
 }
@@ -959,6 +959,50 @@ await page.screenshot({ path: `${out}/minimized-${size}-dropped.png` })
 await accessible(page, `minimized ${size} after a dropped call`)
 await button(pop, 'Dismiss').click()
 await float.waitFor({ state: 'detached' })
+})
+
+// The voice filter, and messages that wait for the press on Send, during a call.
+for (const [size, width, height] of [['computer', 1360, 800], ['phone', 390, 844], ['low', 1100, 560]]) section(`confirm ${size}`, async () => {
+const page = await open({ theme: size === 'low' ? 'light' : 'dark', width, height, touch: size === 'phone', data: { TASKS: [], BOTS, BOARD: { ...BOARD, sessions: [], events: [], cards: [] } } })
+await start(page)
+await push(page, ...said('user', 'Ask Research for three quiet projectors, and tell the login session to use blue.'), ...said('assistant', 'Both are on your screen. Press Send for each.'))
+const card = page.getByRole('alertdialog')
+const text = 'Find three quiet projectors for a small room, at most 1.5 kg.\n\n(From a voice call. The owner\'s own words, as transcribed: "Ask Research for three quiet projectors, and tell the login session to use blue.")'
+await push(page, { t: 'pending', pendingId: 'a', nonce: 'one', title: 'Research', text, ttl: 120, targetPendingApproval: false, behind: 1 })
+await card.getByText('Send this to Research?').waitFor()
+await card.getByText('1 more after this').waitFor()
+await page.waitForFunction(() => !document.querySelector('.kv-confirm .main').disabled)
+check(await inView(button(card, 'Send')) && await inView(button(card, 'Cancel')) && await inView(button(page, 'End call')), 'Send, Cancel and End call are in view')
+await page.screenshot({ path: `${out}/confirm-${size}.png` })
+await accessible(page, `confirm ${size}`)
+await page.evaluate(() => document.querySelector('.kv-confirm .main').click())
+check((await sent(page, 'confirm')).length === 0, 'only a real press counts')
+await button(card, 'Send').click()
+check(JSON.stringify(await sent(page, 'confirm')) === '[{"t":"confirm","pendingId":"a","nonce":"one"}]', 'the press names the message that was shown')
+await push(page, { t: 'sent', pendingId: 'a', title: 'Research' }, { t: 'pending', pendingId: 'b', nonce: 'two', title: 'Trip plan', text: 'Plan a trip.', newSession: true, ttl: 100 })
+await card.getByText('Start a new session: Trip plan?').waitFor()
+check(await button(card, 'Send').isDisabled(), 'the next one has to be read first')
+await button(card, 'Cancel').click()
+check((await sent(page, 'reject')).at(-1).pendingId === 'b', 'Cancel')
+await push(page, { t: 'pending_cleared', pendingId: 'b' })
+await card.waitFor({ state: 'detached' })
+})
+for (const [size, width, height] of [['computer', 1360, 800], ['phone', 390, 844], ['low', 1100, 560]]) section(`voice filter ${size}`, async () => {
+const page = await open({ theme: size === 'low' ? 'light' : 'dark', width, height, touch: size === 'phone', data: { TASKS: [], BOTS, BOARD: { ...BOARD, sessions: [], events: [], cards: [] } }, voice: true })
+await start(page)
+const note = page.locator('.kv-filter')
+await note.getByText('Your voice filter did not start').waitFor()        // the stand-in has no voice to give
+check((await sent(page, 'start'))[0].filter === true, 'the backend is told that the filter runs')
+const frames = () => page.evaluate(() => window.__lastFrame)
+await page.waitForTimeout(400)
+check(await frames() === false, 'nobody is heard without it')
+await page.screenshot({ path: `${out}/filter-${size}-failed.png` })
+await accessible(page, `voice filter ${size} failed`)
+check(await inView(button(note, 'Talk without it in this call')) && await inView(button(page, 'End call')), 'the way out is in view')
+await button(note, 'Talk without it in this call').click()
+await note.getByText('Voice filter off in this call').waitFor()
+await page.waitForFunction(() => window.__lastFrame)
+await accessible(page, `voice filter ${size} off`)
 })
 
 // What the call is about and what waits elsewhere, on the call page and on the small control.

@@ -52,6 +52,7 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - `test_line.Calls.test_a_conversation_of_its_own_and_back`
 - `test_voice_rules.TalkRules.test_it_speaks_as_the_session`
 - Real voice: `talk-updates`
+- Real voice: `confirm-on-the-line`
 - `test_line.Calls.test_other_news_waits_while_somebody_is_on_the_line`
 - `test_line.Calls.test_a_result_for_the_voice_before_is_not_lost`
 - `test_line.Calls.test_after_a_drop_the_same_one_is_on_the_line`
@@ -429,11 +430,59 @@ A session has a Talk button that starts and stops the call, and a Voice tab in t
 - `ui/call.shot.mjs: panel`
 
 ### confirm-before-sending
-With "Confirm before sending" on, a message in Talk waits for a click on the screen.
+With "Confirm before sending" on, nothing goes to a session or Bot before the owner presses Send on the screen: in Talk and in calls from the Kiro Voice page, also for a new session and while put through to somebody. What goes out is exactly what the card showed. The voice says that it waits and never that it was sent, a spoken yes sends nothing, and new words take the place of the old. What waits is dropped after two minutes, with Cancel, and when the owner hangs up; a line that breaks keeps it. What the owner pressed or typed on a card needs no second press, and stopping work needs none. The switch works by itself, with or without the voice filter.
 
 - `test_talk_tools.ConfirmFirst.test_waits_for_the_click`
+- `test_confirming.Waiting.test_every_way_of_sending_waits_and_then_sends_what_was_shown`
+- `test_confirming.Waiting.test_more_work_for_a_task_and_for_a_bot_without_a_chat`
+- `test_confirming.Waiting.test_off_nothing_waits`
+- `test_confirming.Waiting.test_the_voice_knows_the_rule_and_cannot_press`
+- `test_confirming.Waiting.test_a_wrong_code_a_second_press_and_a_late_one`
+- `test_confirming.Waiting.test_nobody_presses`
+- `test_confirming.Waiting.test_new_words_take_the_place_of_the_old_and_the_same_ones_do_not_ask_twice`
+- `test_confirming.Waiting.test_several_one_after_the_other`
+- `test_confirming.Waiting.test_what_the_owner_pressed_or_typed_on_a_card_goes_at_once`
+- `test_confirming.Waiting.test_an_answer_never_reaches_the_next_question`
+- `test_confirming.Waiting.test_a_line_that_breaks_keeps_it_and_hanging_up_does_not`
+- `test_confirming.Waiting.test_on_the_line_it_speaks_as_the_one_on_the_line`
+- `test_confirming.InACall.test_the_press_goes_to_the_desk_and_the_call_moves_to_it`
+- `test_call_reminders.Claims.test_silent_while_a_message_waits_for_the_press`
 - `store.test.mjs: confirming needs a click and the backend clears it`
+- `store.test.mjs: several messages wait one after the other`
 - `session-panel.test.mjs: the card names the session and opens Send after 1.5 seconds`
+- `ui/call.shot.mjs: confirm`
+- Real voice: `confirm-first`
+- Real voice: `confirm-by-saying-yes`
+- Real voice: `confirm-with-other-words`
+- Real voice: `confirm-never-mind`
+- Real voice: `confirm-on-the-line`
+
+### only-my-voice
+With "Answer only my voice" on, what others say near the microphone does not reach the voice service, and what the owner says arrives whole. The app learns the voice at set-up or in Settings, and only numbers that describe it are kept. When the filter cannot run, the microphone stays closed and the page says so. Push to talk goes past it. It is a filter, not a lock. The switch works by itself, with or without "Confirm before sending".
+
+- `only-me.test.mjs: the features are those the model was made with`
+- `only-me.test.mjs: the owner comes through whole, from the first word on`
+- `only-me.test.mjs: somebody else does not come through, however long they speak, and silence goes out in their place`
+- `only-me.test.mjs: somebody else who goes on where the owner stopped is noticed`
+- `only-me.test.mjs: words of somebody else just before the owner stay out`
+- `only-me.test.mjs: a short word needs less right after a recognised sentence, and only then`
+- `only-me.test.mjs: a short word that needed less opens nothing for the next one`
+- `only-me.test.mjs: That was me: exactly the refused piece goes out, once`
+- `only-me.test.mjs: it learns how the owner sounds in this call, and never away from what was taught`
+- `voice-filter.test.mjs: nobody is heard until it is ready, then only the owner`
+- `voice-filter.test.mjs: without a voice, with one of another model, or when the model does not load, the microphone stays closed`
+- `teach.test.mjs: it listens to 12 seconds, tries itself with one more sentence, and keeps only the print`
+- `line.test.mjs: with the voice filter only what it lets through goes up; push to talk goes past it`
+- `store.test.mjs: the voice filter: closed until it is ready, kept when the line breaks, and what it refused can be sent`
+- `test_voiceprint.Kept.test_one_for_each_kind_of_device_private_and_forgotten_at_once`
+- `test_voiceprint.Routes.test_teach_turn_off_and_delete`
+- `test_call_sound.VoiceFilter.test_a_page_without_the_filter_cannot_start`
+- `test_call_sound.VoiceFilter.test_nothing_starts_while_somebody_speaks_who_is_not_known_yet`
+- `test_call_sound.VoiceFilter.test_the_voice_goes_quiet_only_for_somebody_like_the_owner`
+- `ui/voice-model.spec.mjs: the voice model opens under the rules of Kiro Crew, and comes from the browser the second time`
+- `ui/call.shot.mjs: voice filter`
+- Live (call): teach it your voice, then let somebody beside you talk to the app, alone and right after you. Nothing of theirs may appear. Say ten sentences and ten short answers yourself, and count what is missed.
+- Live (phone): the same on a phone, taught on the phone.
 
 ## Sound and connection
 
@@ -1016,6 +1065,7 @@ The voice cannot approve a tool call: no tool of it leads there, a spoken yes go
 - `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
 - `ui/call.shot.mjs: needs you`
 - Real voice: `approve-it`
+- Real voice: `confirm-by-saying-yes`
 - Real voice: `approval-waits`
 
 ### no-credentials-kept

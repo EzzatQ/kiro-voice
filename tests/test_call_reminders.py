@@ -40,6 +40,11 @@ class Claims(Reminding):
         await self.exchange("It is Tuesday.")
         self.assertEqual(self.notes, [])
 
+    async def test_silent_while_a_message_waits_for_the_press(self):
+        self.desk.pending = object()        # the reminder would make the voice send it again
+        await self.exchange("Okay, I sent it.")
+        self.assertEqual(self.notes, [])
+
     async def test_really_sent(self):
         await self.speak()
         await self.happen(links.Sound(PCM), links.Words("assistant", "I sent it."))

@@ -1,10 +1,11 @@
 // The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.23'
-import { ahead, awaySays, Back, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, isHere, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.23'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.23'
-import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.23'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.27'
+import { ahead, awaySays, Back, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, isHere, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.1.0+dev.20261229.27'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.1.0+dev.20261229.27'
+import { CSS as FILTER, FilterNote, filterSays } from './filter-note.mjs?v=0.1.0+dev.20261229.27'
+import { trouble } from './trouble.mjs?v=0.1.0+dev.20261229.27'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -148,7 +149,7 @@ function Frame({ children, small = false }) {
     write(LS_AT, JSON.stringify(place({ x: p.x + d[0], y: p.y + d[1] })))
   }
   return h('section', { ref: box, className: 'kv kvf' + (small ? ' small' : ''), onFocus: showFocused, 'aria-label': 'Kiro Voice call', style: at ? { left: at.x, right: 'auto', top: 'b' in at ? 'auto' : at.y, bottom: 'b' in at ? at.b : 'auto' } : undefined,
-    onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onClickCapture: click }, h('style', null, PARTS + BOARD + CSS), children,
+    onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onClickCapture: click }, h('style', null, PARTS + BOARD + FILTER + CSS), children,
   h('button', { type: 'button', className: 'kvf-grip', 'aria-label': 'Move with the arrow keys', onKeyDown: arrows }, h(Icon, { name: 'move' })))
 }
 
@@ -173,7 +174,7 @@ function Panel({ v, resize }) {
   if (plan && !goesOn && lines.length > 1) lines.shift()
   const items = waiting(v).filter((x) => !x.chose)
   const about = asked(v, items)
-  const waits = asks(v, items) || items.some((x) => x.kind === 'approval' && !closed.has(x.fold) && isHere(v)(x))
+  const waits = asks(v, items) || !!filterSays(v)?.button || items.some((x) => x.kind === 'approval' && !closed.has(x.fold) && isHere(v)(x))
   const own = useRef(null)
   useEffect(() => {
     if (waits || !forAnswer) return undefined
@@ -187,6 +188,7 @@ function Panel({ v, resize }) {
     h(TopicLine, { v, mini: true, onNeeds: () => onOpen() }),
     h('div', { ref: own, className: 'kvf-text' },
       v.error ? h('p', { className: 'kv-err', role: 'alert' }, v.error) : v.pending && h('p', { role: 'alert' }, HOLD),
+      h(FilterNote, { v }),
       lines.map((l, i) => h('p', { key: i, className: l.role === 'user' ? 'me' : 'it' }, h('b', null, l.role === 'user' ? 'You' : 'Kiro'), ' ', tail(l.text), goesOn && l === latest && [' ', h(React.Fragment, { key: 'p' }, plan)])),
       plan && !goesOn && h('p', { className: 'it' }, h('b', null, 'Kiro'), ' ', plan),
       v.direct ? h(Back, { v, className: 'kvf-link' }) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
@@ -234,12 +236,14 @@ function Mini({ v, resize }) {
   const there = awaySays(v)
   const f = v.flow
   const resting = canMove(v)
+  const filter = filterSays(v)?.button ? filterSays(v) : null
   const fresh = keys.filter((x) => !closed.has(x.fold))
   const close = (list) => () => { list.forEach((x) => closed.add(x.fold)); again((n) => n + 1) }
   const call = h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => onOpen() }, 'Open the call'))
   const to = fresh.length === 1 && goTo && fresh[0].open
   const pop = v.error ? h(Pop, { key: 'error', title: 'Something went wrong', text: v.error, alert: true }, call)
     : v.pending ? h(Pop, { key: 'hold', title: 'Your message waits', text: HOLD, alert: true }, call)
+      : filter ? h(Pop, { key: 'filter', title: filter.title, text: filter.text, alert: filter.alert }, h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: filter.act }, filter.button)))
       : about && api && !closed.has(about.fold) ? h(Pop, { key: about.fold, title: about.title, text: about.text, onClose: close([about]) }, h(Answer, { item: about, api, small: true }))
         : resting ? h(Pop, { key: 'rest', title: `Next: ${f.next.title}`, text: f.phase === 'asked' ? 'Your answer is still open' : 'Good moment to move on' }, h(MoveOn, { v, mini: true }), h('div', { className: 'kvf-runs' }, h(RunsOut, { key: f.until, flow: f })))
         : fresh.length > 0 && h(Pop, { key: 'keys', tone: 'key', title: fresh.length === 1 ? 'Approval waits' : `${fresh.length} approvals wait`, text: fresh.map((x) => x.title).join(', '), alert: true, onClose: close(fresh) },

@@ -49,7 +49,7 @@ class Tracked(unittest.TestCase):
 
     def test_every_browser_module_is_tracked(self):
         # An ignore rule for `dist` would leave the installed app without its pages.
-        there = {f"ui/dist/{path.name}" for path in (ROOT / "ui/dist").iterdir() if path.is_file() and path.name[0] != "."}
+        there = {path.relative_to(ROOT).as_posix() for path in (ROOT / "ui/dist").rglob("*") if path.is_file() and path.name[0] != "."}
         self.assertLessEqual(there, set(self.files))
 
 

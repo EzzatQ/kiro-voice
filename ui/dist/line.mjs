@@ -1,8 +1,8 @@
 // One call, from the page's side: the connection, the microphone and the speaker, and what passes between them.
-import { openLink } from './link.mjs?v=0.1.0+dev.20261229.23'
-import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.23'
-import { device } from './device.mjs?v=0.1.0+dev.20261229.23'
-import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.23'
+import { openLink } from './link.mjs?v=0.1.0+dev.20261229.27'
+import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.27'
+import { device } from './device.mjs?v=0.1.0+dev.20261229.27'
+import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.27'
 
 const SPEECH = 600   // RMS of a frame somebody speaks in
 const FULL = 6000    // RMS that fills the level
@@ -34,6 +34,8 @@ export class Line {
   #speakers = ''    // the microphone hears the voice
   #gate = null
   #through = false  // push to talk, or a pause: nothing to hold back
+  #filter = null    // lets only the owner's voice through
+  #pressed = false  // push to talk: whoever holds the key is the owner
   #awake = 0
   #listen = 0
 
@@ -42,9 +44,11 @@ export class Line {
   #emit(event) { try { this.#tell(event) } catch (_) { /* what the page does with it must not disturb the sound */ } }
   #check() { if (this.over) throw ended() }
 
-  async start({ provider, sessionKey, speakers = '', audio, mic = true, again = false }) {
+  async start({ provider, sessionKey, speakers = '', audio, mic = true, again = false, filter = null }) {
     this.#audio = audio || {}
     this.#speakers = speakers
+    this.#filter = filter
+    if (filter) filter.onto((frames) => { if (this.over || this.muted) return; if (!this.#sounding) this.#spokeAt = Date.now(); frames.forEach((one) => this.#up(one)) })
     try {
       this.#check()
       if (mic) declareAudio('play-and-record')
@@ -57,7 +61,7 @@ export class Line {
       this.#check()
       if (mic) { await this.startMic(this.#audio); speaker.run() } // some phones allow sound only once the microphone is on
       this.#check()
-      this.sendJson({ t: 'start', again, provider, sessionKey, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, device: device(this.#opened && { ...this.#opened, speakers: this.#speakers }) })
+      this.sendJson({ t: 'start', again, provider, sessionKey, ...(filter && { filter: true }), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, device: device(this.#opened && { ...this.#opened, speakers: this.#speakers }) })
     } catch (e) { this.close(); throw coded(e, 'connect') }
   }
 
@@ -96,15 +100,21 @@ export class Line {
     if (now < this.#deafUntil) return
     const loud = this.muted ? 0 : Math.sqrt(sum / samples.length)
     this.#emit({ t: 'level', in: Math.min(1, loud / FULL) })
-    if (!this.#link || this.#link.waiting > this.#link.limit) return
-    // While the voice speaks, sound that comes belongs to what it already says, not to an answer.
-    if (loud > SPEECH && !this.#sounding) this.#spokeAt = now
+    if (!this.#link) return
     const frame = this.muted ? new ArrayBuffer(buffer.byteLength) : buffer
-    if (!this.#gate || this.#through) { this.#link.send(frame); return }
+    if (!this.#gate || this.#through) { this.#pass(frame, loud, now); return }
     const before = this.#gate.opened
-    this.#gate.hear(frame).forEach((one) => this.#link.send(one))
+    this.#gate.hear(frame).forEach((one) => this.#pass(one, loud, now))
     if (this.#gate.opened > before) this.sendJson({ t: 'over', ...this.#gate.why })
   }
+
+  #pass(frame, loud, now) {
+    const out = this.#filter && !this.#pressed ? this.#filter.hear(frame, this.#sounding) : frame
+    // While the voice speaks, sound that comes belongs to what it already says, not to an answer.
+    if (loud > SPEECH && !this.#sounding && out === frame) this.#spokeAt = now
+    this.#up(out)
+  }
+  #up(frame) { if (this.#link && this.#link.waiting <= this.#link.limit) this.#link.send(frame) }
 
   // `keep` decides once the browser has opened it.
   async #openMic(keep = () => true) {
@@ -134,7 +144,7 @@ export class Line {
   muteUplink(ms) { this.#deafUntil = Date.now() + ms }
   hold(on) { this.#letThrough(on); return this.#speaker ? this.#speaker.hold(on) : Promise.resolve() }
   setOutput(id) { this.#output = id || ''; return this.#speaker && !this.over ? this.#speaker.use(this.#output) : Promise.resolve() }
-  ptt(down) { this.#letThrough(down); this.sendJson({ t: 'ptt', down: !!down }) }
+  ptt(down) { this.#letThrough(down); this.#pressed = !!down; if (this.#filter) this.#filter.reset(); this.sendJson({ t: 'ptt', down: !!down }) }
   tone() { this.sendJson({ t: 'tone' }) }
 
   confirm(pending, event) {

@@ -151,6 +151,7 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "greeting": (True, _yes_no),
     "improvePrompts": (True, _yes_no),
     "confirmBeforeSending": (False, _yes_no),
+    "onlyMyVoice": (False, _yes_no),
     "allowOtherSessions": (False, _yes_no),
     "audioOutput": ("headset", _one_of("headset", "speakers", "speakers-only")),
     "voice": ("", _text(r"[A-Za-z0-9_\-]{1,64}", "is not a valid voice name")),

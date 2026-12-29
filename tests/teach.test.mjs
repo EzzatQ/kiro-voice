@@ -1,0 +1,80 @@
+import test, { beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { makeApi } from './stubs/pages-setup.mjs'
+const { createElement: h, render, settle } = await import('./stubs/react-tree.mjs')
+const { calls, host, reset, said } = await import('./stubs/pages-host.mjs')
+const { Teach } = await import('../ui/dist/teach.mjs?v=dev')
+const { FilterNote, filterSays } = await import('../ui/dist/filter-note.mjs?v=dev')
+
+beforeEach(reset)
+const loud = (level = 4000) => Int16Array.from({ length: 1600 }, (_, i) => (i % 2 ? level : -level)).buffer
+const quiet = () => new ArrayBuffer(3200)
+async function hears(buffer, times) { for (let i = 0; i < times; i++) { host.mic.hear(buffer()); await settle() } }
+async function open(print) {
+  host.answers = { openModel: async () => print }
+  const done = []
+  const api = makeApi({ 'PUT /voice': { config: { onlyMyVoice: true }, voice: { computer: 5 } } })
+  const ui = render(h(Teach, { api, onDone: (view) => done.push(view) }))
+  ui.button('Teach it my voice').props.onClick()
+  await settle()
+  return { ui, api, done }
+}
+
+const talks = async () => { for (let i = 0; i < 3; i++) { await hears(loud, 40); await hears(quiet, 6) } }
+
+test('it listens to 12 seconds, tries itself with one more sentence, and keeps only the print', async () => {
+  const { ui, api, done } = await open(async () => Float32Array.of(0.6, 0.8))
+  assert.match(ui.text(), /Read this aloud/)
+  await hears(quiet, 5)
+  await hears(loud, 40); await hears(quiet, 6); await hears(loud, 40); await hears(quiet, 6); await hears(loud, 39)
+  assert.match(ui.text(), /Read this aloud/)
+  await hears(loud, 1)
+  assert.match(ui.text(), /one more sentence/)
+  assert.deepEqual(api.wrote(), [], 'nothing is kept before it was tried')
+  await hears(quiet, 6); await hears(loud, 20); await hears(quiet, 7)
+  const [[method, path, body]] = api.wrote()
+  assert.deepEqual([method, path, body.kind, body.model, body.print.length], ['PUT', '/voice', 'computer', 'stub-1', 2])
+  assert.equal(done.length, 1)
+  assert.match(ui.text(), /It knows your voice now/)
+  assert.ok(calls.some((c) => c[0] === 'Mic.close'))
+})
+test('two voices, or a try that does not fit, save nothing', async () => {
+  let n = 0
+  const mixed = await open(async () => (n++ % 2 ? Float32Array.of(1, 0) : Float32Array.of(-1, 0.01)))
+  await hears(quiet, 5); await talks()
+  assert.match(mixed.ui.text(), /one voice/)
+  n = 0
+  const wrong = await open(async () => (n++ < 4 ? Float32Array.of(1, 0) : Float32Array.of(0, 1)))
+  await hears(quiet, 5); await talks(); await hears(loud, 20); await hears(quiet, 7)
+  assert.match(wrong.ui.text(), /not recognise you well enough/)
+  assert.deepEqual([...mixed.api.wrote(), ...wrong.api.wrote()], [])
+})
+test('cancelling lets go of the microphone; a silent one is named', async () => {
+  const { ui } = await open(async () => Float32Array.of(1, 0))
+  await hears(quiet, 85)
+  assert.match(ui.text(), /right microphone/)
+  ui.button('Cancel').props.onClick()
+  await settle()
+  assert.equal(said('Mic.close').length, 1)
+  assert.ok(ui.button('Teach it my voice'))
+})
+test('what a call says about the filter', () => {
+  const on = { filter: { state: 'on' } }
+  assert.equal(filterSays({}), null)
+  assert.equal(filterSays(on), null)
+  assert.match(filterSays({ filter: { state: 'loading' } }).title, /loading/)
+  const failed = filterSays({ filter: { state: 'failed', why: 'No room.' } })
+  assert.deepEqual([failed.alert, failed.button], [true, 'Talk without it in this call'])
+  assert.match(failed.text, /stays closed.*No room\./)
+  assert.match(filterSays({ filter: { state: 'off' } }).text, /Anybody near/)
+  assert.equal(filterSays({ ...on, missed: { id: 1, seconds: 2.4 } }).button, 'That was me')
+  assert.equal(filterSays({ ...on, muted: true, missed: { id: 1, seconds: 2 } }), null)
+})
+test('its buttons', () => {
+  const ui = render(h(FilterNote, { v: { filter: { state: 'on' }, missed: { id: 1, seconds: 2 } } }))
+  ui.button('That was me').props.onClick()
+  assert.equal(said('wasMe').length, 1)
+  const failed = render(h(FilterNote, { v: { filter: { state: 'failed' } } }))
+  failed.button('Talk without it in this call').props.onClick()
+  assert.equal(said('talkWithoutFilter').length, 1)
+})

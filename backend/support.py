@@ -33,6 +33,7 @@ SHARED_SETTINGS = (
     "transcriptionLanguages",
     "followSpokenLanguage",
     "confirmBeforeSending",
+    "onlyMyVoice",
     "allowOtherSessions",
     "audioOutput",
     "voiceName",

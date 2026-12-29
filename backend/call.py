@@ -261,7 +261,7 @@ class Call:
         await self._click("reject", obj)
 
     async def _click(self, what: str, obj: dict) -> None:
-        tools = self.talk
+        tools = self._presses
         if tools is None:
             result = {"ok": False, "error": "no_pending"}
         elif what == "confirm":
@@ -277,7 +277,15 @@ class Call:
                     "expired": "The message waited too long and was not sent.",
                     "rate_limited": "Too soon after the last message. Try again in a few seconds.",
                 }.get(error, "The message was not sent."), error)
+        elif what == "confirm" and self._desk is not None and self._live and (about := self._desk.about()) is not None:
+            self._news.move(*about)
+            await self._show_topic()
         await self._refresh()
+
+    @property
+    def _presses(self) -> Any:
+        """Where a message waits for the owner's press."""
+        return self.talk if self.talk is not None else self._desk if self._attached else None
 
     async def _on_pause(self, obj: dict) -> None:
         paused = obj.get("on") is True
@@ -303,6 +311,21 @@ class Call:
     async def _on_over(self, obj: dict) -> None:
         """With speakers: the page took this for the owner's voice. If it was the echo, the log shows it."""
         self._trace.add("over", **{name: obj[name] for name in ("level", "sound", "echo") if type(obj.get(name)) in (int, float)})
+
+    async def _on_near(self, obj: dict) -> None:
+        """The voice filter of the page: somebody speaks, and it is not known yet who. `like`: it could be the owner."""
+        if not self._live or obj.get("on") is not True:
+            return
+        self._floor.somebody_speaks()
+        if obj.get("like") is True and self._floor.audible and not self._floor.paused:
+            await self._hush()
+        await self._refresh()
+
+    async def _on_judged(self, obj: dict) -> None:
+        """What the voice filter decided, for the debug log."""
+        if (verdict := obj.get("verdict")) in ("you", "part", "other", "pressed"):
+            self._trace.add("judged", verdict=verdict, **{name: round(obj[name], 2) for name in ("score", "seconds")
+                                                          if type(obj.get(name)) in (int, float) and math.isfinite(obj[name])})
 
     async def _on_playback(self, obj: dict) -> None:
         if obj.get("idle") is not True or not self.active:
@@ -362,6 +385,8 @@ class Call:
                 raise _Refused("Choose an AWS profile and confirm its account in Settings first.", "aws_setup")
         elif provider != "test" and not self._settings.get_key(provider):
             raise _Refused(f"No key is saved for {provider}. Add one in Settings.", "no_key")
+        if config["onlyMyVoice"] and obj.get("filter") is not True:
+            raise _Refused("\"Answer only my voice\" was turned on somewhere else. Try again. If that does not help, reload the page.", "reload")
         self.focus, self._provider, self._config = focus, provider, config
         self._phase = "connecting"
         self._last_error, self._failed_at, self._broken = "", -math.inf, False
@@ -487,7 +512,7 @@ class Call:
         if desk is not None:
             zone = obj.get("timeZone")
             self._desk = desk
-            desk.tell_voice = self._tell_voice
+            desk.tell_voice, desk.page_says = self._tell_voice, self._tools_say
             desk.follow_language, desk.other_languages = follow, others
             desk.zone = zone if isinstance(zone, str) and _ZONE.fullmatch(zone) else ""
             desk.last_words = ""
@@ -1255,7 +1280,8 @@ class Call:
             self._own_tools.close()     # hanging up also stops a request that is not sent yet
         if self._attached:
             try:
-                self._desk.leave(self._desk_news, self._spoken(), self._clock() - self._began_at, self._stands())
+                self._desk.leave(self._desk_news, self._spoken(), self._clock() - self._began_at, self._stands(),
+                                 broken=reason in ("page_closed", "provider_closed"))
             except Exception as exc:
                 log.error("call: leaving the desk failed (%s)", type(exc).__name__)
         self._trace.end()
@@ -1273,7 +1299,7 @@ class Call:
             return "connecting"
         if self._phase != "live":
             return "error" if self._clock() - self._failed_at < ERROR_SHOWN else "idle"
-        if self.talk is not None and self.talk.pending is not None:
+        if self._presses is not None and self._presses.pending is not None:
             return "confirm"
         if self._floor.audible and self._hushed_at is None:
             return "speaking"
@@ -1292,6 +1318,6 @@ class Call:
 
     _PAGE: dict[str, Callable[[Call, dict], Coroutine[Any, Any, None]]] = {
         "start": _on_start, "stop": _on_stop, "confirm": _on_confirm, "reject": _on_reject, "pause": _on_pause,
-        "ptt": _on_ptt, "over": _on_over, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "next": _on_next, "stay": _on_stay, "attach": _on_attach,
+        "ptt": _on_ptt, "over": _on_over, "near": _on_near, "judged": _on_judged, "playback": _on_playback, "text": _on_text, "connect": _on_connect, "next": _on_next, "stay": _on_stay, "attach": _on_attach,
         "wake": _on_wake, "away": _on_away, "diag": _on_diag, "tone": _on_tone,
     }

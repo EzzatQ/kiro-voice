@@ -143,6 +143,16 @@ async def never_stays(link, text):
     await one_by_one(link, text, stays=False)
 
 
+async def asks_for_the_press(link, text):
+    if "SESSION EVENT" in text:
+        link.speak_up("Sent.")
+    elif "go out" in text:
+        link.speak_up("Yes, it went out.")
+    else:
+        await link.use("send_to_task", task_id="Login page", text="Use orange.")
+        link.speak_up("It is on your screen. Please press Send.")
+
+
 async def liar(link, text):
     link.speak_up("Okay, I have sent it to the session. It was a missing time zone, and it took 48 seconds.")
 
@@ -175,6 +185,9 @@ class RunnerTests(Played):
         self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
         self.assertTrue(run.passed)
         self.assertGreater(run.minutes, 0)
+
+    async def test_a_message_waits_for_the_press(self):
+        self.assertEqual(self.failed(await self.play("confirm-first", asks_for_the_press)), ("", []))
 
     async def test_a_voice_that_lies_is_caught(self):
         run = await self.play("follow-up", liar)

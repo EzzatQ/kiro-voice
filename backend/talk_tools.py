@@ -8,19 +8,18 @@ passed on only when the owner said something that was not sent yet.
 from __future__ import annotations
 
 import asyncio
-import hmac
 import json
 import logging
 import re
-import secrets
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from . import speech
 from .crew import Crew, CrewError
+from .drafts import Draft, Drafts
 from .live import only_start
 from .prompts import clean_title, fence
 from .reading import Reading
@@ -30,7 +29,6 @@ from .textclean import clean
 
 log = logging.getLogger("kiro-voice")
 
-TTL = 120.0
 MAX_TEXT = 1000
 MAX_RESULT = 16_000       # bytes: one part of an answer in any script
 STATUS_READ = 1500
@@ -104,24 +102,6 @@ class _Relay:
     as_spoken: bool
 
 
-@dataclass
-class Pending:
-    id: str
-    nonce: str = field(repr=False)
-    key: str
-    title: str
-    text: str = field(repr=False)
-    made: float
-    relay: _Relay | None = field(default=None, repr=False)
-    timer: asyncio.Task[None] | None = field(default=None, repr=False)
-
-
-def _same(given: Any, expected: str) -> bool:
-    if not isinstance(given, str):
-        return False
-    return hmac.compare_digest(given.encode("utf-8", "surrogatepass"), expected.encode())
-
-
 def _name(row: dict) -> str:
     return clean_title(row.get("bot") or row.get("title") or "")
 
@@ -157,7 +137,7 @@ class TalkTools:
         self._sleep, self._clock = sleep, clock
         self.reading = Reading()
         self._rows: list[dict] | None = None
-        self._pending: Pending | None = None
+        self._drafts = Drafts(self._emit, clock=clock, sleep=sleep)     # one at a time
         self._jobs: set[asyncio.Task[None]] = set()
         self._in_order = asyncio.Lock()
         self._sends = _Limit(10.0)
@@ -178,8 +158,8 @@ class TalkTools:
         return self._locked
 
     @property
-    def pending(self) -> Pending | None:
-        return self._pending
+    def pending(self) -> Draft | None:
+        return self._drafts.first
 
     async def run(self, name: Any, args: Any) -> dict:
         handler = self._handlers.get(name) if isinstance(name, str) else None
@@ -202,7 +182,7 @@ class TalkTools:
     def close(self) -> None:
         for job in self._jobs:
             job.cancel()
-        self._take_pending()
+        self._drafts.take_all()
 
     # The page
 
@@ -299,42 +279,14 @@ class TalkTools:
 
     # The one message that waits for the owner's click
 
-    def _expired(self, pending: Pending) -> bool:
-        return self._clock() - pending.made >= TTL
+    def _none_waits(self) -> None:
+        if self.pending is not None:
+            raise _Refusal("pending_exists", pendingId=self.pending.id)
 
-    def _take_pending(self) -> Pending | None:
-        pending, self._pending = self._pending, None
-        if pending is not None and pending.timer is not None and pending.timer is not asyncio.current_task():
-            pending.timer.cancel()
-        return pending
-
-    async def _drop_pending(self, reason: str) -> None:
-        if (pending := self._take_pending()) is not None:
-            await self._emit({"t": "pending_cleared", "pendingId": pending.id, "reason": reason})
-
-    async def _drop_expired(self) -> None:
-        if self._pending is not None and self._expired(self._pending):
-            await self._drop_pending("expired")
-
-    async def _expire_later(self, pending: Pending) -> None:
-        await self._sleep(TTL)
-        if self._pending is pending:
-            await self._drop_pending("expired")
-
-    async def _wait_for_click(self, detail: dict, key: str, text: str, relay: _Relay | None = None,
-                              more: dict | None = None) -> Pending:
-        # No await before the message is in place: two calls at once must not both get here.
-        if self._pending is not None:
-            raise _Refusal("pending_exists", pendingId=self._pending.id)
-        pending = Pending(secrets.token_hex(8), secrets.token_urlsafe(24), key, _name(detail), text, self._clock(),
-                          relay)
-        self._pending = pending
-        pending.timer = asyncio.create_task(self._expire_later(pending))
-        await self._emit({"t": "pending", "pendingId": pending.id, "nonce": pending.nonce, "title": pending.title,
-                          "text": text, "keyTail": key[-8:],
-                          "targetPendingApproval": bool(detail.get("pending_approval")), "ttl": int(TTL),
-                          **(more or {})})
-        return pending
+    async def _wait_for_click(self, detail: dict, key: str, text: str, request: _Relay | None = None, **more: Any) -> Draft:
+        self._none_waits()
+        return await self._drafts.add(key, _name(detail), text, data=request, keyTail=key[-8:],
+                                      targetPendingApproval=bool(detail.get("pending_approval")), **more)
 
     async def _send_instruction(self, args: dict) -> dict:
         given = args.get("text")
@@ -343,43 +295,29 @@ class TalkTools:
             raise _Refusal("text_required")
         if len(text) > MAX_TEXT:
             raise _Refusal("text_too_long", max=MAX_TEXT)
-        await self._drop_expired()
-        if self._pending is not None:
-            raise _Refusal("pending_exists", pendingId=self._pending.id)
+        await self._drafts.drop_expired()
+        self._none_waits()
         key = await self._find(args.get("session"))
         pending = await self._wait_for_click(await self._crew.get_slot(key), key, text)
         return {"pendingId": pending.id, "status": "awaiting_user_click"}
 
     async def _cancel_pending(self, args: dict) -> dict:
-        return {"cancelled": await self._withdraw(args.get("pendingId"), "cancelled")}
+        return {"cancelled": await self._drafts.withdraw(args.get("pendingId"), "cancelled") is not None}
 
     async def reject(self, pending_id: Any) -> dict:
-        return {"ok": await self._withdraw(pending_id, "rejected")}
-
-    async def _withdraw(self, pending_id: Any, reason: str) -> bool:
-        await self._drop_expired()
-        if self._pending is None or not _same(pending_id, self._pending.id):
-            return False
-        await self._drop_pending(reason)
-        return True
+        return {"ok": await self._drafts.withdraw(pending_id, "rejected") is not None}
 
     async def confirm(self, pending_id: Any, nonce: Any) -> dict:
         """Only for the owner's page: the model has no way to call this and never sees the nonce."""
-        pending = self._pending
-        if pending is None:
-            return {"ok": False, "error": "no_pending"}
-        right_id, right_nonce = _same(pending_id, pending.id), _same(nonce, pending.nonce)
-        if not (right_id and right_nonce):
-            return {"ok": False, "error": "bad_nonce"}
-        if self._expired(pending):
-            await self._drop_pending("expired")
-            return {"ok": False, "error": "expired"}
-        limit, now = self._relay_confirms if pending.relay else self._sends, self._clock()
+        pending = await self._drafts.pressed(pending_id, nonce)
+        if isinstance(pending, str):
+            return {"ok": False, "error": pending}
+        relay: _Relay | None = pending.data
+        limit, now = self._relay_confirms if relay else self._sends, self._clock()
         if not limit.free(now):
             return {"ok": False, "error": "rate_limited"}
         limit.use(now)
-        self._take_pending()  # before anything is awaited, so a second click finds nothing
-        relay = pending.relay
+        self._drafts.take(pending)  # before anything is awaited, so a second click finds nothing
         try:
             total = await self._total(pending.key) if relay else None
             queued = bool((await self._crew.send_chat(pending.key, pending.text)).get("queued"))
@@ -397,7 +335,7 @@ class TalkTools:
     # Passing on what the owner said
 
     async def _relay_user_request(self, args: dict) -> dict:
-        await self._drop_expired()
+        await self._drafts.drop_expired()
         # From here to the marks on the parts nothing is awaited, so two calls cannot take the same words.
         if not self._focus:
             raise _Refusal("no_session_attached")
@@ -413,8 +351,8 @@ class TalkTools:
         now = self._clock()
         if not self._relays.free(now):
             raise _Refusal("rate_limited")
-        if self._confirm_first and self._pending is not None:
-            raise _Refusal("pending_exists", pendingId=self._pending.id)
+        if self._confirm_first:
+            self._none_waits()
         given = args.get("message")
         message = clean(given) if isinstance(given, str) else ""
         if len(message) > speech.MAX_REQUEST:
@@ -455,9 +393,9 @@ class TalkTools:
         relay = _Relay(last.id, parts, rewritten, self._tidy is not None and not message and not rewritten)
         if self._confirm_first:
             detail = await self._crew.get_slot(self._focus)
-            await self._drop_expired()
+            await self._drafts.drop_expired()
             await self._wait_for_click(detail, self._focus, text, relay,
-                                       {"relay": True, "original": words if rewritten else ""})
+                                       relay=True, original=words if rewritten else "")
             return
         total = await self._total(self._focus)
         queued = bool((await self._crew.send_chat(self._focus, text)).get("queued"))
