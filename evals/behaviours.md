@@ -62,6 +62,19 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `others-wait-while-on-the-line`
 - Real voice: `put-me-through`
 
+### back-once
+"Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name.
+
+- `test_line.Persona.test_the_words_that_led_back_are_not_done_again`
+- Real voice: `news-after-coming-back`
+- Real voice: `back-and-on`
+
+### no-made-up-opinion
+Asked on the line what it would choose, what it recommends or why it did something, the voice tells only what that session or Bot wrote. If that is not there, the question goes to it, as a question about its opinion and not the owner's. The voice never makes up a choice or a reason.
+
+- `test_line.Persona.test_an_opinion_is_asked_for_not_made_up`
+- Real voice: `asked-for-an-opinion`
+
 ### quiet-while-put-through
 Put through to a session or Bot, nothing about the others comes by itself: no update, question or approval by voice, no "Next" and no "good moment to move on", nothing that opens or pops up on the page. This also holds after the owner asked what else is new, and for a question that was put before. The page only counts what waits, on "Back to Kiro Voice" and on the minimized control. Back in Kiro Voice, the voice says that it is back and then tells what waited, without another rest.
 

@@ -1,5 +1,5 @@
 // What a developer needs to know of the browser and the device. Nothing here says who the owner is or where.
-import { BUILD } from './build.mjs?v=0.1.0+dev.20261229.20'
+import { BUILD } from './build.mjs?v=0.1.0+dev.20261229.23'
 
 // Four numbers in a row look like a network address and would be hidden: the first one says enough.
 const versions = (text) => String(text || '').replace(/(\d+)(?:\.\d+){3}/g, '$1')
