@@ -27,6 +27,7 @@
 - A single "Needs you" card is no longer cut off in a low window.
 - The time of the call no longer covers "Listening" in a call without a microphone, and who you talk to stays on one line, on a phone and in a window of medium width.
 - When the connection drops, what was said stays on the screen, also in the small control.
+- With Amazon Nova, the words of the voice show as soon as it starts to speak. Before, it could speak for ten seconds without a caption. Words that it did not get to say disappear.
 - One answer of the voice shows as one line, also when it puts something on the screen in the middle of a sentence.
 - A picture that you send along shows in the conversation. Before, only its file name was listed.
 - A widget of a session on a card shows its title, with the code folded away.
@@ -44,7 +45,7 @@
 - After a question of the voice it is your turn: an update on the same subject no longer follows at once, and "Good moment to move on" no longer shows while you wait for an answer.
 - A session whose name ends with the name of a Bot is no longer mistaken for that Bot.
 - Asked for more work while a task waits for your approval, the voice sends it on or says that it did not.
-- "On this now" shows the name of the Bot or session, no longer the start of your message to it, and it goes away when you go back to Kiro Voice or ask about all sessions.
+- "Talking about" shows the name of the Bot or session, no longer the start of your message to it, and it goes away when you go back to Kiro Voice or ask about all sessions.
 - A question for one of your Bots goes to that Bot. The voice could start an ordinary session and still say that it had asked the Bot.
 - The voice is told the dates of the coming days: it could give a task the wrong date for "tomorrow".
 - Asked how your sessions stand, the voice is told to begin with the one that waits for you.
