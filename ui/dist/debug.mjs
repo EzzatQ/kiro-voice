@@ -1,10 +1,10 @@
 // Debug mode: the logs of calls, and in each one what happened and what the voice knew at that moment.
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.28'
-import { Chevron, Ghost, clock, errText, useBeforePaint } from './parts.mjs?v=0.1.0+dev.20261229.28'
-import { Tabs } from './board.mjs?v=0.1.0+dev.20261229.28'
-import { CSS as SHARE, Share, ShareCalls } from './share.mjs?v=0.1.0+dev.20261229.28'
-import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, speakers, stepsTitle, storyOf, when } from './debug-log.mjs?v=0.1.0+dev.20261229.28'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.2'
+import { Chevron, Ghost, clock, errText, useBeforePaint } from './parts.mjs?v=0.2.0+dev.20261229.2'
+import { Tabs } from './board.mjs?v=0.2.0+dev.20261229.2'
+import { CSS as SHARE, Share, ShareCalls } from './share.mjs?v=0.2.0+dev.20261229.2'
+import { GROUPS, callName, contextAt, contextSize, describe, lengthOf, named, rowsOf, serviceName, sizeOf, speakers, stepsTitle, storyOf, when } from './debug-log.mjs?v=0.2.0+dev.20261229.2'
 
 const h = React.createElement
 const LIVE_MS = 1000

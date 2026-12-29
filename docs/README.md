@@ -43,6 +43,7 @@ private chats or documents. If the reason for a decision is not known, write tha
 | [Speaking as the session or Bot](specs/speaking-as-the-line.md) | In main, later steps open | 32 |
 | [Page layout](specs/page-layout.md) | In main | 29, 31, 36 |
 | [Approve from the page](specs/approve-from-the-page.md) | In main | 33 |
+| [Feedback and diagnostics from testers](specs/feedback.md) | In review | |
 | [Real voice results on pull requests](specs/voice-results.md) | In review | 38 |
 | [Opening the repository to contributors](specs/contributing.md) | In review | 38 |
 | [Only my voice](specs/only-my-voice.md) | In review | 42 |

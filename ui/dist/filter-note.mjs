@@ -1,6 +1,6 @@
 // What the voice filter has to say during a call: that it is not ready, that it cannot run, or that it held something back.
 import React from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.28'
+import * as store from './store.mjs?v=0.2.0+dev.20261229.2'
 
 const h = React.createElement
 

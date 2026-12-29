@@ -3,7 +3,7 @@
 // voice service keeps its sense of time.
 //
 // `hear` never waits: comparisons are answered later, in the order in which they were asked.
-import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.1.0+dev.20261229.28'
+import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.2.0+dev.20261229.2'
 
 export const FRAME = 0.1         // seconds of a frame of the microphone
 export const O = {

@@ -1,6 +1,6 @@
 // The voice model, away from the page's drawing. Started from a `blob:` address, see voice-model.mjs.
 import * as ort from './voice/ort.mjs'
-import { BANDS, features, unit } from './voiceprint.mjs?v=0.1.0+dev.20261229.28'
+import { BANDS, features, unit } from './voiceprint.mjs?v=0.2.0+dev.20261229.2'
 
 let session = null
 const work = {

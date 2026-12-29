@@ -1,6 +1,6 @@
 {
   "name": "kiro-voice",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Kiro Voice",
   "description": "Do your work on the go, hands-free: call Kiro Crew, and it starts sessions, asks your Bots and follows every task. It tells you when something is done or needs you, and it can never approve a tool call. Runs on Amazon Nova 2.5 Sonic with your AWS profile, or on Gemini, Grok or OpenAI with an API key.",
   "repo": "kiro-voice",

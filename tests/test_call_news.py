@@ -240,6 +240,20 @@ class TheRest(Updates):
         await self.time.advance(2)
         self.assertEqual((len(self.notes), self.desk.told), (2, []))
 
+    async def test_a_late_caption_of_what_was_cut_off_is_not_the_rest(self):
+        plain = self.desk.news_text
+
+        def news_text(key, **how):
+            text, ids = plain(key, **how)
+            return f"{text} {self.NEWS}", ids
+        self.desk.news_text = news_text
+        await self.news()
+        await self.happen(links.Sound(SPOKEN), links.Cut(), links.Words("assistant", self.NEWS), links.TurnDone())
+        await self.time.advance(1)
+        await self.says("What day is it?", "Today is Tuesday.")
+        await self.time.advance(3)
+        self.assertEqual((len(self.notes), self.desk.told), (2, []))
+
     async def test_the_rest_cut_off_as_well_is_told_once_more(self):
         await self.cut_off()
         await self.happen(links.Words("user", "go on", final=True), links.Sound(SPOKEN * 5), links.Words("assistant", "beside the wooden bench, or behind the greenhouse"),
