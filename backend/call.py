@@ -49,6 +49,7 @@ END_WITHIN = 2.0
 LONG_WORDS = 5.0                        # speech over the voice that no service answers to for so much longer is noise
 ECHO_EVERY = 10
 CARD_WAIT = 1.0
+CARD_WAIT_TALKING = 4.0                 # while the voice still speaks, the wait is not heard
 ANSWER_DUE = 10.0                       # seconds in which the voice begins to answer, if it answers at all
 SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
 EVENT = "[SESSION EVENT]"
@@ -165,7 +166,7 @@ class Call:
     def _new_queue(self) -> NewsQueue:
         return NewsQueue(self._floor, give=self._give, blocked=lambda: self._between, spawn=self._spawn,
                          clock=self._clock, sleep=self._sleep, busy=lambda: bool(self._tool_jobs) or self._owes_answer(), asked=self._voice_asked,
-                         cue=self._held_back, changed=self._show_topic, on_line=lambda: bool(self._desk and self._desk.direct))
+                         cue=self._held_back, changed=self._show_topic, on_line=lambda: self._desk.line_key() if self._desk else "")
 
     def _voice_asked(self) -> bool:
         """Did the last thing said come from the voice, and is it the owner's turn now?"""
@@ -784,8 +785,8 @@ class Call:
             await self._send({**known, "status": "done", "ok": not error, "target": target})
             return
         if call.name in _SHOWS and self._desk is not None:
-            until = self._clock() + CARD_WAIT       # "it is on your screen" is often on its way, and its words come after the call
-            while "screen" not in self._turn.text and self._clock() < until and self._live:
+            asked = self._clock()       # "it is on your screen" is often on its way, and its words come after the call
+            while "screen" not in self._turn.text and self._live and self._clock() - asked < (CARD_WAIT_TALKING if self._floor.audible else CARD_WAIT):
                 await self._sleep(0.1)
         if self._desk is not None and isinstance(result, dict) and not self._turn.over and (said := self._turn.text):
             result = {**result, "already_said": said[-SAID_BEFORE:], "go_on": _ALREADY}
@@ -978,7 +979,7 @@ class Call:
 
     async def _held_back(self, items: list[Item], again: bool) -> None:
         announce = items[0].announce or {}
-        kind = "approval" if items[0].approval() else announce.get("kind", "")
+        kind = announce.get("kind", "") if self._desk.line_key() else "approval" if items[0].approval() else announce.get("kind", "")
         await self._send({"t": "held", "kind": kind, "title": items[0].title, "count": len(items), "again": again})
 
     async def _show_topic(self) -> None:
@@ -988,7 +989,7 @@ class Call:
         news = self._news
         left = news.rest_left()
         ends = 0.0 if math.isinf(left) else self._clock() + left
-        view = {"topic": {"key": news.topic or "", "title": news.title}, "phase": news.phase, **self._desk.updates_view()}
+        view = {"topic": {"key": news.topic or "", "title": news.title}, "line": self._desk.line_key(), "phase": news.phase, **self._desk.updates_view()}
         if self._topic_shown[0] != view or abs(self._topic_shown[1] - ends) > 1:
             self._topic_shown = (view, ends)
             await self._send({"t": "topic", **view, "left": None if math.isinf(left) else math.ceil(left)})
@@ -1095,6 +1096,10 @@ class Call:
             self._start_renewal("the owner is put through" if key else "the owner is back", to=key)
             if greet:
                 await self._note(desk.connected_note(words, left, talk))
+                if not key:
+                    for update in desk.untold():
+                        self._put_update(update)
+                    self._news.came_back()
 
     # Trouble
 

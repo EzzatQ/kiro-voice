@@ -1,15 +1,15 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.19'
-import { Approvals, CSS as APPROVAL } from './approval.mjs?v=0.1.0+dev.20261229.19'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.19'
-import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.19'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.19'
-import { Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.19'
-import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.19'
-import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.19'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.19'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.23'
+import { Approvals, CSS as APPROVAL } from './approval.mjs?v=0.1.0+dev.20261229.23'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.23'
+import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.23'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.23'
+import { Back, Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, isHere, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.23'
+import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.23'
+import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.23'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.23'
 
 const h = React.createElement
 const POLL_MS = 5000
@@ -179,9 +179,10 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
   const talkTo = (key) => { const on = active && v.directKey === key; return { on, off: !settings.ready || v.starting, go: () => go(on ? '' : key) } }
   const away = useDismiss(api, refresh)
   const items = waiting(v).filter((x) => !away.gone.some((y) => y.fold === x.fold))
-  const side = useSide(v, items, away.gone)
+  const here = active ? isHere(v) : () => true
+  const side = useSide(v, items, away.gone, here)
   const shown = active ? v : { ...v, about: '' }
-  const about = active && v.about ? items.find((x) => x.task === v.about && !x.chose) : null
+  const about = active && v.about ? items.find((x) => x.task === v.about && !x.chose && here(x)) : null
   const keys = items.filter((x) => x.kind === 'approval')
   const showKey = (id) => { setLook(id); if (phone) closeSide() }
   const waits = items.filter((x) => !x.chose).length
@@ -196,7 +197,7 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
       v.error && h('div', { className: 'kv-between kv-err', role: 'alert' }, v.error),
       (v.awake === 'refused' || v.awake === 'unsupported') && h('div', { className: 'kv-between' }, h('small', null, 'This phone does not let the page keep the screen on. If it locks, the call may stop until you unlock it.')),
       left >= 0 && h('div', { className: 'kv-between' }, h('small', null, left === 1 ? '1 minute left today' : `${left} minutes left today`)),
-      v.direct && h('div', { className: 'kv-between' }, h('button', { type: 'button', className: 'kv-b', onClick: () => store.connect('') }, 'Back to Kiro Voice')),
+      v.direct && h('div', { className: 'kv-between' }, h(Back, { v })),
       v.pending && h(ConfirmCard, { pending: v.pending }),
       asksHere && h('div', { className: 'kv-about' }, h('strong', null, about.title), h(Answer, { item: about, api, small: true, onSent: refresh })))
   }
@@ -223,10 +224,10 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
     h('b', null, `Needs you ${waits}`), h('span', null, cards.length ? cards[0].title : workOf(v).length ? `Working ${workOf(v).length}` : ''), h('em', null, side.open ? 'Hide' : 'Show'))
 
   const reading = !(phone && side.open) && keys.some((x) => x.id === look)
-  const asked = () => h(Approvals, { items: keys, open: keys.some((x) => x.id === look) ? look : '', onOpen: setLook, api, navigate, away, onSent: refresh })
+  const asked = () => h(Approvals, { items: keys.filter((x) => here(x) || x.id === look), open: keys.some((x) => x.id === look) ? look : '', onOpen: setLook, api, navigate, away, onSent: refresh })
   const instead = phone && side.open && full // opened by the owner on a phone, it takes the place of the conversation
   const typing = !v.sessionKey && !(phone && side.open)
-  const pane = active ? h('section', { className: 'kv-pane', 'aria-label': 'Call' }, h(CallBand, { v, who: h(Who, { v, go }) }), h(TopicLine, { v, onNeeds: () => (v.flow && v.flow.approval && keys.length ? showKey(keys[0].id) : openSide()) }),
+  const pane = active ? h('section', { className: 'kv-pane', 'aria-label': 'Call' }, h(CallBand, { v, who: h(Who, { v, go }) }), h(TopicLine, { v, onNeeds: () => (v.flow && v.flow.approval && keys.some(here) ? showKey(keys.find(here).id) : openSide()) }),
     !instead && inner(), phone && side.open && sheet(), !instead && asked(), phone && !reading && bar(), h(MoveOn, { v }),
     h('div', { className: 'kv-foot' }, typing && h(TextBox, { api, v, listed: captions && !(phone && logging) }), h(Keys, { v, captions, onCaptions: toggleCaptions })))
     : h('section', { className: 'kv-pane', 'aria-label': 'Call' },

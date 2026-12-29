@@ -59,7 +59,10 @@ PAGE_CLIP = 4000                 # characters of an answer on its card
 ONLY_START = ("Only the start of the last message is available, cut off where it ends here; reading it again brings nothing more. Tell only what stands here. "
               "Never guess the rest: say that you have only its start, and offer to ask the session itself for all of it, with send_to_task and its name.")
 KIRO_VOICE = ("kirovoice", "kirovoiceagent", "kirovoicebot", "thekirovoiceagent", "yourself", "assistant", "theassistant")
-_LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}\b(?:kiro|kyro|kira|caro|karo|carol|cairo|cara|chiro) ?voice\b")   # as it is heard
+_ITS_NAME = r"\b(?:kiro|kyro|kira|caro|karo|carol|cairo|cara|chiro) ?voice\b"      # as it is heard
+_LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}" + _ITS_NAME)
+_AROUND_BACK = frozenset("a again alright and back can connect could d forward go hey i just let like me now of ok okay on over pass please put return s so switch take talk "
+                         "thank thanks the then through to transfer uh um us want will with would you".split())
 MAX_PASTE = 60_000
 MAX_OTHERS = 30                  # other sessions named in one answer
 BOTS_FRESH_SECONDS = 15.0
@@ -298,6 +301,17 @@ def norm(name: Any) -> str:
     return re.sub(r"[\W_]+", "", str(name or "")).lower()
 
 
+def only_back(words: str) -> bool:
+    """Do these words ask for Kiro Voice, or to go back, and for nothing else?"""
+    rest, named = re.subn(_ITS_NAME + r"|\bback to (?:the )?\w+ voice\b", " ", words.lower())    # whatever its name was heard as
+    said = re.findall(r"[^\W_]+", rest)
+    return (named > 0 or "back" in said) and all(word in _AROUND_BACK for word in said)
+
+
+def is_kiro_voice(name: str) -> bool:
+    return norm(name) in KIRO_VOICE or re.fullmatch(_ITS_NAME, name.strip().lower()) is not None
+
+
 def ago(seconds: float) -> str:
     if seconds < 90:
         return "just now"
@@ -331,6 +345,7 @@ class Orchestrator(QueueTools):
         self.cards: list[Card] = []
         self._shown_cards = 0
         self._line_latest = self._talk_before = ""      # for whoever is on the line: their latest message, and what was said before
+        self._came_with = ""             # the owner's words that led back to Kiro Voice
         self._asked_to_leave = ""        # the owner's words that sounded like going back when they were to be sent
         self._asked: dict[str, tuple[str, str]] = {}    # sessions without a task here that wait for the owner, and with what
         self._held_back: dict[str, int] = {}     # the news of a waiting approval to which a message was held back once
@@ -343,6 +358,7 @@ class Orchestrator(QueueTools):
         self.zone = ""                   # the time zone of the browser the owner calls from
         self._listener: Listener | None = None
         self._changed: Changed | None = None
+        self._meanwhile: list[str] = []     # what the owner did on the screen about others while put through to somebody
         self.tell_voice: Callable[[str], Awaitable[None]] | None = None   # set by the call: a note for the voice about something done on screen
         self._watch: asyncio.Task[None] | None = None
         self._bot_turns: dict[str, asyncio.Task[None]] = {}
@@ -391,6 +407,7 @@ class Orchestrator(QueueTools):
         if self._listener != listener:  # a bound method is a new object each time it is read: compare, never "is"
             return  # a newer call already took over
         self._listener = self._changed = self.tell_voice = None
+        self._meanwhile = []
         self._connect("")
         self._hold(recent, seconds, stood)
         self.ledger.call_over()
@@ -694,7 +711,9 @@ class Orchestrator(QueueTools):
         """What the voice is told once the line has changed. *talk*: what was said on the line that the owner left."""
         if self.direct:
             return line.came(self.line_name(), words)
-        return line.went(left, self._end_of(as_talk(talk), line.TALK_CLIP - 200) if talk else "", words)
+        done, self._meanwhile = "".join(f"{x}\n" for x in self._meanwhile), []
+        return line.went(left, self._end_of(as_talk(talk), line.TALK_CLIP - 200) if talk else "", "" if only_back(words) else words,
+                         f"Meanwhile, on the screen:\n{done}Do not ask about that again.\n" if done else "", bool(self.untold()))
 
     async def search(self, text: str) -> dict[str, Any]:
         await self.refresh_board()
@@ -730,10 +749,12 @@ class Orchestrator(QueueTools):
         self.updates.dismiss(target, away)
         self.ledger.save()
         await self._push()
-        if away and self.tell_voice is not None:
-            await self.tell_voice(f"[SESSION EVENT] The owner dismissed the question of '{safe_line(title, 60)}' on the screen. It was not answered, and nothing "
-                                  "was sent to the session. Do not ask about it again and do not bring it up by yourself. If you were just asking about it, "
-                                  "say 'okay' and go on; otherwise say nothing.")
+        if away:
+            name = safe_line(title, 60)
+            await self._tell(target, f"The owner dismissed the question of '{name}'. It was not answered.",
+                             f"[SESSION EVENT] The owner dismissed the question of '{name}' on the screen. It was not answered, and nothing "
+                             "was sent to the session. Do not ask about it again and do not bring it up by yourself. If you were just asking about it, "
+                             "say 'okay' and go on; otherwise say nothing.")
         return {"status": "ok"}
 
     def tool_target(self, name: str, args: Any, result: dict[str, Any]) -> str:
@@ -1413,12 +1434,20 @@ class Orchestrator(QueueTools):
             self._set(task, WORKING, "", told=True)
         return dict(HAS_TO_WAIT) if queued else {"status": "sent"}
 
-    async def _answered(self, title: str, text: str) -> None:
+    async def _tell(self, key: str, briefly: str, text: str) -> None:
+        """For the voice, about something the owner did on the screen. With somebody else on the line it is for Kiro Voice, later."""
+        if self.direct and key != self.line_key():
+            self._meanwhile = [*self._meanwhile, briefly][-10:]
+        elif self.tell_voice is not None:
+            await self.tell_voice(text)
+
+    async def _answered(self, key: str, title: str, text: str) -> None:
         """The voice must not go on asking what the owner just answered with a button."""
-        if self.tell_voice is not None:
-            await self.tell_voice(f"[SESSION EVENT] The owner answered '{safe_line(title, 60)}' on the screen and the answer was sent. "
-                                  "Do not ask about it again and do not send it. If you were just asking about it, say 'got it' and go on; otherwise say nothing.\n"
-                                  + fence(text, 300))
+        name = safe_line(title, 60)
+        await self._tell(key, f"The owner answered '{name}', and the answer was sent.",
+                         f"[SESSION EVENT] The owner answered '{name}' on the screen and the answer was sent. "
+                         "Do not ask about it again and do not send it. If you were just asking about it, say 'got it' and go on; otherwise say nothing.\n"
+                         + fence(text, 300))
 
     async def reply(self, task_id: str, text: str, stamp: float | None = None) -> dict[str, Any]:
         """The owner typed on the card: their own text, so no transcript is added. *stamp* is the question they saw:
@@ -1432,7 +1461,7 @@ class Orchestrator(QueueTools):
         finally:
             self.last_words = words
         if "error" not in out and task is not None:
-            await self._answered(task.title, text)
+            await self._answered(task.target, task.title, text)
         return out
 
     async def reply_session(self, key: str, text: str, stamp: float | None = None) -> dict[str, Any]:
@@ -1455,7 +1484,7 @@ class Orchestrator(QueueTools):
             self.last_words = words
         await self._push()
         if "error" not in out:
-            await self._answered(row["title"], text)
+            await self._answered(row["key"], row["title"], text)
         return out
 
     async def _t_show_card(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -1607,11 +1636,21 @@ class Orchestrator(QueueTools):
         hits = await self._crew.search_memory(query)
         return {"found": fence("\n".join(f"- {safe_line(h, 400)}" for h in hits), 2500) if hits else "nothing"}
 
+    def _names(self, target: str) -> bool:
+        """Did the owner just say this name, or a word of it?"""
+        said = set(re.findall(r"[^\W_]+", self.last_words.lower()))
+        return any(word in said for word in re.findall(r"[^\W_]{3,}", target.lower()))
+
     async def _t_put_through(self, args: dict[str, Any]) -> dict[str, Any]:
         target = str(args.get("target") or "").strip()
-        if target.lower() in ("back", "you", "end", "") or (self.direct and norm(target) in KIRO_VOICE):
+        if target.lower() in ("back", "you", "end", "") or (self.direct and is_kiro_voice(target)):
+            if self.direct:
+                self._came_with = self.last_words
             self._connect("")
             return {"status": "you are talking to the owner yourself again"}
+        same = not self.direct and bool(self._came_with) and self.last_words.startswith(self._came_with)
+        if same and (only_back(self.last_words) or not self._names(target)):
+            return dict(line.HERE)      # the words that led here do not lead away again, unless they name somebody as well
         task, peer, hits = await self._target(target)
         if hits:
             return self._which(hits)
@@ -1619,6 +1658,8 @@ class Orchestrator(QueueTools):
             self._connect(task.id)
         elif peer is not None:
             self._connect(f"{'session' if peer.get('session') else 'bot'}:{peer['name']}", peer)
+        elif same or is_kiro_voice(target):
+            return dict(line.HERE)
         else:
             rows = self._by_urgency(await self._crew.list_slots())
             return {"error": "no such task, Bot or session; use a name from these lists if one fits", "bots": [b["name"] for b in self.bots],

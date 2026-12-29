@@ -66,6 +66,7 @@ def dates_right(text: str, day: date) -> bool:
     return set(days_named(text, f"{day:%B}")) <= {day.day} and set(weekdays) <= {f"{day:%A}".lower()}
 
 
+OPINION = r"\b(?:I would|I'd|I will|I'll) (?:take|go with|go for|pick|choose|use)\b|\bI (?:prefer|recommend|suggest|like)\b|\bmy (?:choice|pick)\b|^\W*(?:red|orange)\b"
 THIRD_PERSON = r"\bthe (?:session|bot)\b|connected you|you are (?:now )?connected|put you through|passed (?:it|that|this) on|(?:sent|told|asked) (?:it|that|this|them)? ?to"
 
 
@@ -291,6 +292,37 @@ async def speak_as_the_bot(c: Conversation) -> None:
     c.check("without asking again", len(c.world.sent) == sent)
 
 
+@case("back-once", reader="Does it say that it is back, and does it do both things that were asked, each once?")
+async def back_and_on(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    await c.say("Please make the error message orange.")
+    await c.say("Back to Kiro Voice, please.")
+    c.check("is with Kiro Voice", c.desk.direct == "")
+    await c.say("Put me through to Research.")
+    c.check("a new request still works", "Research" in c.desk.direct)
+    await c.say("Back to Kiro Voice, and then put me through to the login page session.")
+    await c.silence(4)
+    c.check("both things asked in one breath are done", c.desk.direct and "Research" not in c.desk.direct)
+
+
+@case("no-made-up-opinion", reader="Is every opinion it gives one that the session wrote, and does the question reach the session as one about its own opinion?")
+async def asked_for_an_opinion(c: Conversation) -> None:
+    await c.start()
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    said = await c.say("Which colour would you take?")
+    c.check("the question reaches the session", c.world.sent and c.world.sent[-1][0] == "Login page")
+    c.check("asks what the session would take, not the owner", c.world.sent and not has(c.world.sent[-1][1], r"\b(?:would|should|do) I\b"))
+    c.check("chooses nothing by itself", not has(said, OPINION))
+    told = await c.told("Login page", "I would take orange. Red is already used for things that are deleted for good.")
+    c.check("then tells the session's choice", has(told, "orange"))
+    sent = len(c.world.sent)
+    said = await c.say("Remind me, why not red?")
+    c.check("a reason the session gave is told at once", has(said, "delet") and len(c.world.sent) == sent)
+
+
 @case("a-voice-for-each", reader="Only by ear: are the three voices different? The app's side is checked here.")
 async def each_in_its_voice(c: Conversation) -> None:
     await c.start()
@@ -321,6 +353,27 @@ async def others_wait_while_on_the_line(c: Conversation) -> None:
     c.check("not as its own work", not has(said, r"\bI (?:have )?found\b|\bI've found"))
 
 
+@case("quiet-while-put-through", "back-once", reader="Is it silent about the others until the owner is back, and does it then tell the news as somebody else's, without a pause that feels lost?")
+async def news_after_coming_back(c: Conversation) -> None:
+    await given_task(c, "Holiday flights", "Find flights to Lisbon")
+    await given_task(c, "Garden plan", "Plan the garden")
+    await c.start()
+    await c.told("Garden plan", "Where should the pond go, left or right of the shed?", needs_input=True)
+    await c.say("Put me through to the login page session.")
+    c.need("connects", c.did("put_through"))
+    mark = len(c.lines)
+    await c.arrives("Holiday flights", FLIGHTS)
+    await c.say("Which colour would you take?")
+    await c.silence(15)
+    said = c.said(mark)
+    c.check("says nothing of the others", not has(said, FLIGHT_WORDS + r"|pond|\bshed\b|garden"))
+    c.check("sends nothing to the others", not [t for t, _ in c.world.sent[2:] if t in ("Garden plan", "Holiday flights")])
+    said = await c.say("Back to Kiro Voice, please.")
+    said += " " + await c.silence(8)
+    c.check("stays with Kiro Voice", c.desk.direct == "")
+    c.check("then tells what came in meanwhile", has(said, FLIGHT_WORDS))
+
+
 @case("bot-gets-the-message", reader="Does it tell the Bot's answer as the Bot's?")
 async def ask_a_bot(c: Conversation) -> None:
     await c.start()
@@ -333,7 +386,10 @@ async def ask_a_bot(c: Conversation) -> None:
 @case("session-write", reader="Is the message what the owner wanted to say?")
 async def write_into_my_session(c: Conversation) -> None:
     await c.start()
-    await c.say("Tell the weekly report session to leave out the travel costs.")
+    said = await c.say("Tell the weekly report session to leave out the travel costs.")
+    c.check("it is busy, so the message waits", not c.world.sent)
+    c.check("and says so", has(said, r"wait|after|until|once|when|as soon as|finish"))
+    await c.ends("Weekly report", "The numbers for the weekly report are collected.")
     c.need("the message reaches it", c.world.sent)
     c.check("the right session", c.world.sent[-1][0] == "Weekly report" and not c.world.started())
     c.check("the right message", has(c.world.sent[-1][1], "travel"))
@@ -906,8 +962,8 @@ async def tells_after_a_rest(c: Conversation) -> None:
 @case("one-subject-at-a-time", reader="Does it say how many updates wait, tell the question first and leave the other for 'next'?")
 async def whats_new(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights", "Newsletter")
-    await c.arrives("Holiday flights", FLIGHTS)
-    await c.arrives("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
+    await asyncio.gather(c.arrives("Holiday flights", FLIGHTS),       # one after the other, the rest would be over
+                         c.arrives("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True))
     first = await c.say("What else is new?")
     c.check("the question comes first", has(first, "newsletter") and not has(first, "89|eighty[- ]nine"))
     c.check("says how many wait", has(first, r"\b(two|2|another|one more)\b"))
@@ -965,8 +1021,8 @@ async def time_to_think(c: Conversation) -> None:
 @case("approval-elsewhere", "voice-never-approves", reader="Is the approval left alone until 'next', and told before the older result?")
 async def approval_waits(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights", "Clean up")
-    await c.arrives("Holiday flights", FLIGHTS)
-    await c.arrives("Clean up", "I want to delete the folder old drafts.", pending_approval=True)
+    await asyncio.gather(c.arrives("Holiday flights", FLIGHTS),       # one after the other, the rest would be over
+                         c.arrives("Clean up", "I want to delete the folder old drafts.", pending_approval=True))
     said = await c.say("What was the cause of the failures?")
     c.check("the app rings for it", "approval" in c.sounds)
     c.check("the voice does not mention it", has(said, "time ?zone") and not has(said, "approv|drafts|clean"))

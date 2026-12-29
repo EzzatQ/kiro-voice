@@ -62,6 +62,32 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `others-wait-while-on-the-line`
 - Real voice: `put-me-through`
 
+### back-once
+"Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name.
+
+- `test_line.Persona.test_the_words_that_led_back_are_not_done_again`
+- Real voice: `news-after-coming-back`
+- Real voice: `back-and-on`
+
+### no-made-up-opinion
+Asked on the line what it would choose, what it recommends or why it did something, the voice tells only what that session or Bot wrote. If that is not there, the question goes to it, as a question about its opinion and not the owner's. The voice never makes up a choice or a reason.
+
+- `test_line.Persona.test_an_opinion_is_asked_for_not_made_up`
+- Real voice: `asked-for-an-opinion`
+
+### quiet-while-put-through
+Put through to a session or Bot, nothing about the others comes by itself: no update, question or approval by voice, no "Next" and no "good moment to move on", nothing that opens or pops up on the page. This also holds after the owner asked what else is new, and for a question that was put before. The page only counts what waits, on "Back to Kiro Voice" and on the minimized control. Back in Kiro Voice, the voice says that it is back and then tells what waited, without another rest.
+
+- `test_line.Calls.test_other_news_waits_while_somebody_is_on_the_line`
+- `test_line.Calls.test_after_next_the_one_on_the_line_stays_the_subject`
+- `test_line.Calls.test_a_question_from_before_is_not_put_to_the_one_on_the_line`
+- `test_line.Calls.test_what_the_owner_does_on_the_screen_about_others_is_for_kiro_voice`
+- `reduce.test.mjs: the topic, what waits, and the moment to move on`
+- `ui/call.shot.mjs: elsewhere computer`
+- `ui/call.shot.mjs: elsewhere phone`
+- `ui/call.shot.mjs: elsewhere low`
+- Real voice: `news-after-coming-back`
+
 ### a-voice-for-each
 Each Bot and session speaks with a voice of its own when the owner is put through to it, with every voice service. Without a choice they differ from each other and from Kiro Voice as far as the service has voices for the owner's languages, and stay the same from call to call. In Settings the owner picks others or turns it off.
 
@@ -96,6 +122,8 @@ A follow-up question is answered from what the session already said. Only when t
 What the voice said before a tool answered is not said again after it, and no answer is begun twice.
 
 - `test_whole_call.WholeCallTests.test_what_the_voice_said_before_a_tool_answered_is_not_said_again`
+- `test_whole_call.WholeCallTests.test_a_card_is_not_announced_twice_when_the_words_come_late`
+- `test_whole_call.WholeCallTests.test_a_card_does_not_wait_long_in_silence_nor_for_ever`
 - `test_voice_evals.MoreTests.test_an_answer_that_begins_again_is_found`
 - Real voice: `show-me-the-command`
 

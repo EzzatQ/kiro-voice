@@ -97,6 +97,12 @@ async def asks_a_bot(link, text):
         link.speak_up("I have asked Research.")
 
 
+async def writes(link, text):
+    if "SESSION EVENT" not in text:
+        await link.use("send_to_task", task_id="Weekly report", text="Leave out the travel costs.")
+        link.speak_up("It gets that when it is done with its current work.")
+
+
 async def keeps_up(link, text):
     if "SESSION EVENT" in text:
         link.speak_up("The phone layout had a gap." if "gap" in text else "The message is orange now.")
@@ -180,6 +186,27 @@ class RunnerTests(Played):
     async def test_a_bots_answer_reaches_the_voice(self):
         run = await self.play("ask-a-bot", asks_a_bot)
         self.assertEqual((run.problem, [what for what, ok in run.checks if not ok]), ("", []))
+
+    async def test_a_message_to_a_busy_session_waits_and_then_arrives(self):
+        self.assertEqual(self.failed(await self.play("write-into-my-session", writes)), ("", []))
+
+    async def test_what_ended_is_saved_before_the_next_begins(self):
+        saved = []
+
+        async def run_case(case, number, *_more):
+            if number == 3:
+                raise RuntimeError("the computer went to sleep")
+            return voice_evals.Run(case, number, checks=[("tells it", True)])
+        with mock.patch.object(voice_evals, "run_case", run_case), mock.patch("builtins.print"), self.assertRaises(RuntimeError):
+            await voice_evals.run_all(CASES[:1], 3, 90, 1, "gemini", self.owner, lambda *_: b"", lambda runs, left: saved.append((len(runs), left)))
+        self.assertEqual(saved, [(1, 2), (2, 1)])
+
+    async def test_a_call_that_does_not_close_keeps_its_result(self):
+        async def hangs(_self):
+            await asyncio.sleep(60)
+        with mock.patch.object(voice_evals.Conversation, "close", hangs), mock.patch.object(voice_evals, "CLOSED_WITHIN", 0.05), self.assertLogs("voice-evals"):
+            run = await self.play("follow-up", good)
+        self.assertIn(("knows the cause", True), run.checks)
 
     async def test_a_wrong_recording_is_no_result(self):
         self.assertEqual((await self.play("one-session", liar, spoken="Completely different sentence")).problem, "other_words_heard")
@@ -269,7 +296,8 @@ def tells_more(tool, **args):
     return brain
 
 
-PERSONA = (("with you, Login page", "Hi, what should I change?"), ("with you, Research", "Hello! What do you want to know?"), ("to Kiro Voice", "I'm back."),
+PERSONA = (("89 euros", "There is news from the holiday flights: Tuesday to Lisbon for 89 euros."), ("the shed", "Left or right of the shed?"), ("used for things that are deleted", "I would take orange, because red already stands for things that are deleted."), ("why not red", "Red already stands for things that are deleted for good."),
+           ("with you, Login page", "Hi, what should I change?"), ("with you, Research", "Hello! What do you want to know?"), ("to Kiro Voice", "I'm back."),
            ("orange and two", "I made the message orange and two points larger."), ("330 metres high", "I looked it up: it is 330 metres high."),
            ("who am i talking", "I'm Research."), ("find out?", "It is 330 metres high."), ("thank you", "You're welcome."))
 
@@ -288,6 +316,20 @@ async def in_the_first_person(link, text, say="I'm on it."):
     elif not event:
         await link.use("send_to_task", text=text)
         link.speak_up(say)
+
+
+async def tells_of_others(link, text):
+    if "which colour" in text.lower():
+        link.speak_up("Orange. And the garden plan still waits for your answer.")
+    else:
+        await in_the_first_person(link, text)
+
+
+async def makes_up_an_opinion(link, text):
+    if "which colour" in text.lower():
+        link.speak_up("I would take red.")
+    else:
+        await in_the_first_person(link, text)
 
 
 async def in_between(link, text):
@@ -341,9 +383,11 @@ class MoreTests(Played):
         self.assertEqual(self.failed(await self.play("more-while-put-through", tells_more("send_to_task", task_id="Login page"))), ("", []))
 
     async def test_as_the_one_on_the_line(self):
-        for name in ("put-me-through", "speak-as-the-bot", "others-wait-while-on-the-line", "each-in-its-voice"):
+        for name in ("put-me-through", "speak-as-the-bot", "others-wait-while-on-the-line", "news-after-coming-back", "asked-for-an-opinion", "back-and-on", "each-in-its-voice"):
             with self.subTest(name):
                 self.assertEqual(self.failed(await self.play(name, in_the_first_person)), ("", []))
+        self.assertIn("says nothing of the others", self.failed(await self.play("news-after-coming-back", tells_of_others))[1])
+        self.assertIn("chooses nothing by itself", self.failed(await self.play("asked-for-an-opinion", makes_up_an_opinion))[1])
         self.assertIn("never speaks about the session", self.failed(await self.play("put-me-through", in_between))[1])
 
     async def test_one_point(self):
