@@ -1,6 +1,7 @@
 // One call, from the page's side: the connection, the microphone and the speaker, and what passes between them.
-import { openLink } from './link.mjs?v=0.1.0+dev.20261229.34'
-import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.34'
+import { openLink } from './link.mjs?v=0.1.0+dev.20261229.13'
+import { Mic, Speaker, declareAudio } from './call-audio.mjs?v=0.1.0+dev.20261229.13'
+import { Gate } from './gate.mjs?v=0.1.0+dev.20261229.13'
 
 const SPEECH = 600   // RMS of a frame somebody speaks in
 const FULL = 6000    // RMS that fills the level
@@ -28,6 +29,9 @@ export class Line {
   #soundAt = 0      // when the microphone last gave anything but zeros
   #sounds = 0
   #wakes = 0
+  #speakers = ''    // the microphone hears the voice
+  #gate = null
+  #through = false  // push to talk, or a pause: nothing to hold back
   #awake = 0
   #listen = 0
 
@@ -36,20 +40,22 @@ export class Line {
   #emit(event) { try { this.#tell(event) } catch (_) { /* what the page does with it must not disturb the sound */ } }
   #check() { if (this.over) throw ended() }
 
-  async start({ provider, sessionKey, halfDuplex, audio, mic = true, again = false }) {
+  async start({ provider, sessionKey, speakers = '', audio, mic = true, again = false }) {
     this.#audio = audio || {}
+    this.#speakers = speakers
     try {
       this.#check()
       if (mic) declareAudio('play-and-record')
       const speaker = this.#speaker = new Speaker({
         onIdle: () => { this.#sounding = false; this.#emit({ t: 'level', out: 0 }); this.sendJson({ t: 'playback', idle: true }) },
         onLevel: (out) => this.#emit({ t: 'level', out }),
+        onWave: (wave) => { if (this.#gate) this.#gate.played(wave) },
         onSink: (result) => this.#emit({ t: 'sink', result }) })
       await Promise.all([speaker.open(this.#output), openLink(this.#api).then((link) => this.#adopt(link))])
       this.#check()
       if (mic) { await this.startMic(this.#audio); speaker.run() } // some phones allow sound only once the microphone is on
       this.#check()
-      this.sendJson({ t: 'start', again, provider, sessionKey, halfDuplex: !!halfDuplex, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+      this.sendJson({ t: 'start', again, provider, sessionKey, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     } catch (e) { this.close(); throw coded(e, 'connect') }
   }
 
@@ -65,6 +71,7 @@ export class Line {
     let event = null
     try { event = JSON.parse(text) } catch (_) { return }
     if (event.t === 'interrupted') this.#speaker.flush()
+    if (event.t === 'hush') { this.#speaker.hush(event.on); return }
     if (event.t === 'closed') { this.#closeMic(); this.#speaker.flush() }
     if (event.t === 'awake') clearTimeout(this.#awake)
     this.#emit(event)
@@ -90,7 +97,11 @@ export class Line {
     if (!this.#link || this.#link.waiting > this.#link.limit) return
     // While the voice speaks, sound that comes belongs to what it already says, not to an answer.
     if (loud > SPEECH && !this.#sounding) this.#spokeAt = now
-    this.#link.send(this.muted ? new ArrayBuffer(buffer.byteLength) : buffer)
+    const frame = this.muted ? new ArrayBuffer(buffer.byteLength) : buffer
+    if (!this.#gate || this.#through) { this.#link.send(frame); return }
+    const before = this.#gate.opened
+    this.#gate.hear(frame).forEach((one) => this.#link.send(one))
+    if (this.#gate.opened > before) this.sendJson({ t: 'over', ...this.#gate.why })
   }
 
   // `keep` decides once the browser has opened it.
@@ -101,6 +112,7 @@ export class Line {
     try {
       const got = await mic.open(this.#audio)
       if (this.over || this.#mic !== mic) throw ended()
+      this.#gate = this.#speakers ? new Gate({ cancels: got.echoCancellation !== false, shut: this.#speakers === 'speakers-only' }) : null
       if (keep()) this.#emit({ t: 'mic', ...got }); else this.#closeMic()
     } catch (e) { mic.close(); if (this.#mic === mic) this.#mic = null; throw e }
   }
@@ -115,10 +127,11 @@ export class Line {
   #closeMic() { if (this.#mic) this.#mic.close(); this.#mic = null }
 
   sendJson(message) { if (this.#link && this.#link.open) this.#link.send(JSON.stringify(message)) }
+  #letThrough(on) { this.#through = !!on; if (this.#gate) this.#gate.reset() }
   muteUplink(ms) { this.#deafUntil = Date.now() + ms }
-  hold(on) { return this.#speaker ? this.#speaker.hold(on) : Promise.resolve() }
+  hold(on) { this.#letThrough(on); return this.#speaker ? this.#speaker.hold(on) : Promise.resolve() }
   setOutput(id) { this.#output = id || ''; return this.#speaker && !this.over ? this.#speaker.use(this.#output) : Promise.resolve() }
-  ptt(down) { this.sendJson({ t: 'ptt', down: !!down }) }
+  ptt(down) { this.#letThrough(down); this.sendJson({ t: 'ptt', down: !!down }) }
   tone() { this.sendJson({ t: 'tone' }) }
 
   confirm(pending, event) {

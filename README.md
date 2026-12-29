@@ -203,11 +203,13 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `backend/briefing.py` | What the voice knows about your earlier work |
 | `backend/aws.py`, `backend/settings.py` | The chosen profile, settings and keys |
 | `ui/dist/call.mjs`, `ui/dist/board.mjs` | The call page: the call, Needs you, Working, Find and History |
+| `ui/dist/side.mjs`, `ui/dist/follow.mjs` | What stands beside the conversation, and when it opens by itself |
 | `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
 | `ui/dist/debug.mjs`, `ui/dist/debug-log.mjs` | The debug logs, and what the voice knew at any moment |
 | `backend/personal.py`, `ui/dist/share.mjs` | A debug log to give away, without personal details |
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
+| `ui/dist/gate.mjs` | Tells the owner from the echo of the voice when it plays from speakers |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |
 
 </details>

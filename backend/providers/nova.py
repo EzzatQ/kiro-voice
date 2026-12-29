@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import math
 import logging
 import re
 import time
@@ -200,8 +201,13 @@ class _Conn:
                 self.trace.sent(self.number, *events, failed=failed)
 
 
+LEFTOVER_FOR = 5.0      # seconds after an interruption, at most, in which sound still belongs to the old answer
+WORDS_BEFORE_CUT = 2.0  # the words that interrupted came before the interruption: what follows is the new answer
+
+
 class NovaLink(Link):
     name = "nova"
+    cut_within = 12.0       # 5 to 7 s are usual while it still sends an answer, 11 s were seen
 
     def __init__(self, setup: Setup, *, opener: StreamOpener | None = None,
                  clock: Callable[[], float] = time.monotonic, tick: float = 0.1) -> None:
@@ -218,6 +224,8 @@ class NovaLink(Link):
         self._keeper: asyncio.Task[None] | None = None
         self._last_audio = 0.0
         self._answering = False      # the model has started an answer that has not ended
+        self._cut_at = self._user_at = -math.inf
+        self._leftover = 0.0         # seconds of the old answer that came after an interruption
         self._renew_asked = False
         self._renewing = False
         self._plays_until = 0.0      # when the speech received so far will have been played
@@ -392,6 +400,7 @@ class NovaLink(Link):
 
     async def note(self, text: str) -> None:
         await self._renewed()
+        self._new_turn()
         self._remember("USER", text[:NOTE_CLIP])  # without it, the next connection knows no session's answer
         self._busy_until = max(self._busy_until, self._clock() + SETTLE_SECONDS)
         if self._conn is not None:
@@ -450,6 +459,19 @@ class NovaLink(Link):
                 self._events.put_nowait(Fault(f"Nova connection ended: {error}"))
             self._events.put_nowait(Ended())
 
+    def _was_cut(self) -> None:
+        """Nova goes on for a moment with the old answer. A new one comes only after the owner's words, or after a note."""
+        self._answering = False
+        self._plays_until = self._busy_until = 0.0
+        if self._clock() - self._user_at > WORDS_BEFORE_CUT:
+            self._cut_at = self._clock()
+
+    def _new_turn(self) -> None:
+        self._cut_at = -math.inf
+        if self._leftover:
+            self._setup.trace.add("leftover", seconds=round(self._leftover, 1))
+            self._leftover = 0.0
+
     def _handle(self, conn: _Conn, event: dict[str, Any]) -> None:
         emit = self._events.put_nowait
         if start := event.get("contentStart"):
@@ -464,24 +486,28 @@ class NovaLink(Link):
             content = str(text.get("content") or "")
             role = block.get("role") or text.get("role")
             if role == "ASSISTANT" and content.replace(" ", "") == '{"interrupted":true}':
-                self._answering = False
-                self._plays_until = self._busy_until = 0.0
+                self._was_cut()
                 emit(Cut())
             elif role == "USER":
                 self._remember("USER", content)
+                self._user_at = self._clock()
+                self._new_turn()
                 emit(Words("user", content + " ", final=False))
             elif role == "ASSISTANT" and block.get("stage") == "FINAL":
                 # FINAL is what was spoken; SPECULATIVE may never be heard, so it reaches neither captions nor history.
                 self._remember("ASSISTANT", content)
                 emit(Words("assistant", content + " ", final=False))
-            elif role == "ASSISTANT" and block.get("stage") == "SPECULATIVE":
+            elif role == "ASSISTANT" and block.get("stage") == "SPECULATIVE" and self._clock() - self._cut_at >= LEFTOVER_FOR:
                 emit(Planned(content))
         elif audio := event.get("audioOutput"):
-            self._answering = True
             try:
                 pcm = base64.b64decode(audio.get("content") or "")
             except ValueError:
                 return
+            if self._clock() - self._cut_at < LEFTOVER_FOR:
+                self._leftover += len(pcm) / 2 / VOICE_RATE
+                return
+            self._answering = True
             # Speech comes faster than it plays, and its caption only once it was played.
             self._plays_until = max(self._plays_until, self._clock()) + len(pcm) / 2 / VOICE_RATE
             self._busy_until = max(self._busy_until, self._plays_until + 1.0)
@@ -496,8 +522,7 @@ class NovaLink(Link):
         elif end := event.get("contentEnd"):
             block = conn.blocks.pop(end.get("contentId", ""), {})
             if end.get("stopReason") == "INTERRUPTED":
-                self._answering = False
-                self._plays_until = self._busy_until = 0.0
+                self._was_cut()
                 emit(Cut())
             elif end.get("stopReason") == "END_TURN" and (end.get("type") or block.get("type")) == "AUDIO":
                 self._answering = False

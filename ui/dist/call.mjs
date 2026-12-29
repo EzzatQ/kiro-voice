@@ -1,51 +1,19 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
-import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.34'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.34'
-import { Band, CallBand, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.34'
-import { Answer, Needs, Side, Tabs, Working, waiting } from './board.mjs?v=0.1.0+dev.20261229.34'
-import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.34'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.13'
+import { ConfirmCard } from './session-panel.mjs?v=0.1.0+dev.20261229.13'
+import { heardAloud } from './gate.mjs?v=0.1.0+dev.20261229.13'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.13'
+import { Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.1.0+dev.20261229.13'
+import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.1.0+dev.20261229.13'
+import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.1.0+dev.20261229.13'
+import { Trouble, trouble } from './trouble.mjs?v=0.1.0+dev.20261229.13'
 
 const h = React.createElement
 const POLL_MS = 5000
 const DAY = 86400
 const LOW = 0.8 // of the daily limit: from here on the page says how much is left
-
-// What the voice put on the screen. The newest is open; the others stay one press away.
-function Shown({ cards }) {
-  const [id, setId] = useState('')
-  const [gone, setGone] = useState('')
-  const [note, setNote] = useState('')
-  const newest = cards[0].id
-  useEffect(() => { setId(''); setNote('') }, [newest])
-  const card = cards.find((c) => c.id === id) || cards[0]
-  if (gone === newest && !id) return h('div', { className: 'kv-between' }, h('button', { type: 'button', className: 'kv-b', onClick: () => setGone('') }, `Show ${cards[0].title}`))
-  const copy = async () => { try { await navigator.clipboard.writeText(card.text); setNote('Copied') } catch (_) { setNote('Copying is blocked here. Select the text instead.') } }
-  return h('section', { className: 'kv-shown', 'aria-label': 'On your screen' },
-    h('div', { className: 'kv-shown-top' }, h('h3', null, card.title), h('small', { role: 'status' }, note),
-      h('button', { type: 'button', className: 'kv-b text', onClick: copy }, 'Copy'),
-      h('button', { type: 'button', className: 'kv-b text', onClick: () => { setGone(newest); setId('') } }, 'Hide')),
-    card.kind === 'link' ? h('a', { href: card.text, target: '_blank', rel: 'noopener noreferrer' }, card.text)
-      : h(card.kind === 'code' ? 'pre' : 'div', { className: 'kv-shown-text', tabIndex: 0, role: 'region', 'aria-label': card.title }, card.kind === 'code' ? card.text : pieces(card.text).map((x, i) => h(Piece, { key: i, ...x }))),
-    cards.length > 1 && h('div', { className: 'kv-acts' }, cards.map((c) => h('button', { key: c.id, type: 'button', className: 'kv-b text', 'aria-pressed': c === card, onClick: () => { setId(c.id); setNote('') } }, c.title))))
-}
-
-// A widget is made for its own chat. Here its title stands, and its code only for who wants it.
-const WIDGET = /<mcwidget\b([^>]*)>([\s\S]*?)(?:<\/mcwidget>|$)/g
-export function pieces(text) {
-  const out = []
-  let from = 0
-  for (const m of text.matchAll(WIDGET)) {
-    if (text.slice(from, m.index).trim()) out.push({ text: text.slice(from, m.index).trim() })
-    out.push({ widget: (/\btitle="([^"]*)"/.exec(m[1]) || [])[1] || 'Widget', text: m[2].trim() })
-    from = m.index + m[0].length
-  }
-  if (text.slice(from).trim() || !out.length) out.push({ text: from ? text.slice(from).trim() : text })
-  return out
-}
-const Piece = ({ widget, text }) => (widget === undefined ? h('div', null, text) : h('div', { className: 'kv-widget' }, h('strong', null, widget), h('small', null, 'A widget. It works in the chat it was made in.'), h('details', null, h('summary', null, 'Code'), h('pre', null, text))))
 
 // `@` offers tasks, Bots and sessions. The name goes into the text as typed, so the voice reads it like any other word.
 export function mentions(text, caret, v) {
@@ -156,7 +124,7 @@ export function StartButtons({ label, disabled, onStart }) {
 }
 
 // How a call starts, from any surface.
-export const startOptions = (api, settings) => ({ api, provider: settings.config.provider, stay: true, halfDuplex: settings.config.audioOutput === 'speakers', audio: { deviceId: read(LS_MIC, ''), echoCancellation: true } })
+export const startOptions = (api, settings) => ({ api, provider: settings.config.provider, stay: true, speakers: heardAloud(settings.config.audioOutput), audio: { deviceId: read(LS_MIC, ''), echoCancellation: true } })
 
 function useWidth() {
   const ref = useRef(null)
@@ -171,15 +139,31 @@ function useWidth() {
   return [ref, width]
 }
 
+// The words stay this wide whether or not something stands beside them, so opening the side breaks no line anew.
+const wordsOf = (width) => Math.min(760, Math.round((width - 48) * 0.55) - 44)
+const PHONE = 760
+function useLow() {
+  const [low, setLow] = useState(false)
+  useBeforePaint(() => {
+    if (!globalThis.matchMedia) return undefined
+    const q = matchMedia('(max-height:760px)')
+    const look = () => setLow(q.matches)
+    look()
+    q.addEventListener('change', look)
+    return () => q.removeEventListener('change', look)
+  }, [])
+  return low
+}
+
 // `live`: the log of this call, while it is open.
 export function Call({ api, settings, navigate, openSettings, live: logging = null }) {
   const v = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const [box, width] = useWidth()
+  const low = useLow()
   const [captions, toggleCaptions] = useCaptions()
-  const [tab, setTab] = useState('call')
+  const [all, setAll] = useState(false) // in a low window: the whole list, over what is on the screen
   const active = inCall(v)
-  useEffect(() => { if (logging) setTab('call') }, [!!logging])
-  const layout = width >= 1360 ? 'wide' : width >= 760 || !width ? 'two' : 'phone'
+  const phone = width > 0 && width < PHONE
   const refresh = () => api.get(`${apiBase}/tasks`).then(store.setTasks).catch(() => { /* the next poll tries again */ })
   useEffect(() => {
     if (active && !v.sessionKey) return undefined // the call brings its own news
@@ -191,88 +175,90 @@ export function Call({ api, settings, navigate, openSettings, live: logging = nu
   // Who the call talks to. A call goes on; without one, it starts with them on the line.
   const go = (key) => { if (active && !v.sessionKey) store.connect(key); else { if (active) store.stop('ended'); start({ to: key }) } }
   const talkTo = (key) => { const on = active && v.directKey === key; return { on, off: !settings.ready || v.starting, go: () => go(on ? '' : key) } }
-  const items = waiting(v)
-  const waits = items.filter((x) => !x.chose).length
+  const away = useDismiss(api, refresh)
+  const items = waiting(v).filter((x) => !away.gone.some((y) => y.fold === x.fold))
+  const side = useSide(v, items, away.gone)
+  const shown = active ? v : { ...v, about: '' }
   const about = active && v.about ? items.find((x) => x.task === v.about && !x.chose) : null
+  const waits = items.filter((x) => !x.chose).length
   const lines = talk(v, active)
-  const needs = h(Needs, { v: active ? v : { ...v, about: '' }, items, api, navigate, onSent: refresh })
-  const working = h(Working, { v, navigate, talk: talkTo })
-  const side = h(Side, { v, api, navigate, talk: talkTo })
+  const open = side.open || (!!logging && !phone)
+  const asksHere = !side.open && about && about.choices.length > 0 // the side is shut: the answers stand in the conversation
   const log = (live) => (captions || !live ? lines.length > 0 && h(Transcript, { lines, live, planned: live ? v.planned : '' }) : h('div', { className: 'kv-gap' }, h('small', null, 'Captions are hidden.')))
   const inner = () => {
     const left = v.meter && v.meter.capMinutes > 0 && v.meter.minutesToday >= v.meter.capMinutes * LOW ? Math.max(0, Math.round(v.meter.capMinutes - v.meter.minutesToday)) : -1
     return h('div', { className: 'kv-in' },
-      (layout === 'phone' && logging) || log(true) || h('div', { className: 'kv-gap' }),
+      (phone && logging) || log(true) || h('div', { className: 'kv-gap' }),
       v.error && h('div', { className: 'kv-between kv-err', role: 'alert' }, v.error),
       (v.awake === 'refused' || v.awake === 'unsupported') && h('div', { className: 'kv-between' }, h('small', null, 'This phone does not let the page keep the screen on. If it locks, the call may stop until you unlock it.')),
       left >= 0 && h('div', { className: 'kv-between' }, h('small', null, left === 1 ? '1 minute left today' : `${left} minutes left today`)),
       v.direct && h('div', { className: 'kv-between' }, h('button', { type: 'button', className: 'kv-b', onClick: () => store.connect('') }, 'Back to Kiro Voice')),
-      v.cards.length > 0 && h(Shown, { cards: v.cards }),
       v.pending && h(ConfirmCard, { pending: v.pending }),
-      layout === 'phone' && about && about.choices.length > 0 && h('div', { className: 'kv-about' }, h('strong', null, about.title), h(Answer, { item: about, api, small: true, onSent: refresh })))
-  }
-  const foot = (typing) => h('div', { className: 'kv-foot' }, typing && !v.sessionKey && h(TextBox, { api, v, listed: captions && !(layout === 'phone' && logging) }), h(Keys, { v, captions, onCaptions: toggleCaptions }))
-  const band = h(CallBand, { v, who: h(Who, { v, go }) })
-
-  if (active && layout === 'phone') {
-    const panel = { id: 'kv-phone-panel', className: 'kv-phone-in', role: 'tabpanel', 'aria-labelledby': `kv-phone-panel-${tab}` }
-    return h('div', { ref: box, className: 'kv-body phone live' }, h('section', { className: 'kv-pane', 'aria-label': 'Call' }, band,
-      h(TopicLine, { v, onNeeds: tab === 'call' ? () => setTab('needs') : undefined }),
-      h(Tabs, { label: 'Call', className: 'kv-seg wide', list: [['call', 'Call'], ['needs', `Needs you ${waits}`]], value: tab, onChange: setTab, panel: 'kv-phone-panel' }),
-      tab === 'call' ? h('div', panel, inner()) : h('div', { ...panel, className: 'kv-work' }, needs, working, side),
-      h(MoveOn, { v }), foot(tab === 'call')))
+      asksHere && h('div', { className: 'kv-about' }, h('strong', null, about.title), h(Answer, { item: about, api, small: true, onSent: refresh })))
   }
   const wrong = trouble(v, settings.config)
   const goingOn = v.past.lines.length > 0 && Date.now() / 1000 - v.past.at < DAY
   const clear = () => api.del(`${apiBase}/talk`).then(store.forgetTalk).catch(() => store.showError('The conversation could not be cleared. Try again.'))
-  const pane = active ? h('section', { className: 'kv-pane', 'aria-label': 'Call' }, band, h(TopicLine, { v }), inner(), h(MoveOn, { v }), foot(true))
+
+  const cards = cardsOf(v, side)
+  const full = side.by.includes('owner') // on a phone what opened by itself shows only itself
+  const over = side.by.length > 0 && side.by.every((x) => away.gone.some((y) => y.fold === x)) // what opened it was just dismissed: only its Undo is left
+  const stage = !(phone && over) && (!logging || phone || side.sel || cards.length > 0) && h(Stage, { v: shown, items, sel: side.sel, api, navigate, onSent: refresh, away, since: phone ? null : h(Since, { v, active }) })
+  const working = h(WorkLine, { v, navigate, talk: talkTo })
+  const find = h(Side, { v, api, navigate, talk: talkTo })
+  const needs = h(Needs, { v: shown, items, away, sel: side.sel, onPick: (id) => { pick(id); setAll(false) } })
+  const beside = () => {
+    const slim = low || !!logging
+    const work = workOf(v)
+    return h('div', { className: 'kv-right' }, stage, logging, slim && !all && h(Undo, { away }),
+      slim && h('div', { className: 'kv-slim' }, h('button', { type: 'button', className: 'kv-b', 'aria-expanded': all, onClick: () => setAll(!all) }, h('b', null, `Needs you ${waits}`), h('span', null, [...items.map((x) => x.title), ...(work.length ? [`Working ${work.length}`] : [])].join(', ')), h(Chevron))),
+      (!slim || all) && h('div', { className: 'kv-under' + (slim ? ' over' : ''), onKeyDown: (e) => { if (e.key === 'Escape') setAll(false) } }, needs, h(cards.length ? WorkLine : Working, { v, navigate, talk: talkTo })))
+  }
+  const sheet = () => h('div', { className: 'kv-sheet' + (full ? ' full' : ''), role: 'region', 'aria-label': 'Beside the call' }, stage, !full && h(Undo, { away }), full && [h(React.Fragment, { key: 'n' }, needs), h(React.Fragment, { key: 'w' }, working), h(React.Fragment, { key: 's' }, find)])
+    const bar = () => h('button', { type: 'button', className: 'kv-pull' + (items.some((x) => !x.isNew && !x.chose) ? ' waits' : ''), 'aria-expanded': side.open, onClick: () => (side.open ? closeSide() : openSide()) },
+    h('b', null, `Needs you ${waits}`), h('span', null, cards.length ? cards[0].title : workOf(v).length ? `Working ${workOf(v).length}` : ''), h('em', null, side.open ? 'Hide' : 'Show'))
+
+  const instead = phone && side.open && full // opened by the owner on a phone, it takes the place of the conversation
+  const typing = !v.sessionKey && !(phone && side.open)
+  const pane = active ? h('section', { className: 'kv-pane', 'aria-label': 'Call' }, h(CallBand, { v, who: h(Who, { v, go }) }), h(TopicLine, { v, onNeeds: () => openSide(((v.flow && v.flow.approval && items.find((x) => x.kind === 'approval')) || {}).id) }),
+    !instead && inner(), phone && side.open && sheet(), phone && bar(), h(MoveOn, { v }),
+    h('div', { className: 'kv-foot' }, typing && h(TextBox, { api, v, listed: captions && !(phone && logging) }), h(Keys, { v, captions, onCaptions: toggleCaptions })))
     : h('section', { className: 'kv-pane', 'aria-label': 'Call' },
       h(Band, { name: 'idle', tone: wrong ? wrong.tone : undefined }, h('h2', { className: 'kv-state' + (wrong ? ' small' : ''), role: 'status' }, wrong ? wrong.title : 'Ready when you are'), h('span'),
         h('div', { className: 'kv-sub' }, wrong ? '' : v.past.seconds > 0 ? `Last call: ${minutes(v.past.seconds)}.` : v.past.at > 0 ? '' : 'Ask for something, or let it go through what needs you.')),
-      wrong && h(Trouble, { what: wrong, config: settings.config, onAgain: () => start(), onType: () => start({ mic: false }), onSettings: openSettings }),
-      log(false) || h('div', { className: 'kv-gap' }),
-      v.cards.length > 0 && h(Shown, { cards: v.cards }),
+      !instead && h('div', { className: 'kv-in' }, wrong && h(Trouble, { what: wrong, config: settings.config, onAgain: () => start(), onType: () => start({ mic: false }), onSettings: openSettings }), log(false) || h('div', { className: 'kv-gap' })),
+      phone && side.open && sheet(), phone && bar(),
       h('div', { className: 'kv-foot' },
-        !wrong && h('div', { className: 'kv-acts', role: 'group', 'aria-label': 'Start with a question' }, (v.past.at > 0 ? ASKS : FIRST_ASKS).map((q) => h('button', { key: q, type: 'button', className: 'kv-b', disabled: !settings.ready, onClick: () => start({ first: q }) }, q))),
+        !wrong && !instead && h('div', { className: 'kv-acts', role: 'group', 'aria-label': 'Start with a question' }, (v.past.at > 0 ? ASKS : FIRST_ASKS).map((q) => h('button', { key: q, type: 'button', className: 'kv-b', disabled: !settings.ready, onClick: () => start({ first: q }) }, q))),
         h(StartButtons, { label: goingOn ? 'Continue call' : 'Start call', disabled: !settings.ready, onStart: start }),
-        v.past.lines.length > 0 && h('button', { type: 'button', className: 'kv-b text kv-clear', onClick: clear }, 'Clear conversation')))
-  return h('div', { ref: box, className: `kv-body ${layout}${logging ? ' logging' : ''}` }, pane,
-    h('div', { className: 'kv-work' }, needs, working, layout !== 'wide' && side), layout === 'wide' && side, logging)
+        !instead && v.past.lines.length > 0 && h('button', { type: 'button', className: 'kv-b text kv-clear', onClick: clear }, 'Clear conversation')))
+  if (phone) return h('div', { ref: box, className: 'kv-body phone' }, pane)
+  const words = width ? wordsOf(width) : 0
+  const split = open || side.drawer
+  return h('div', { ref: box, className: `kv-body ${split ? 'open' : 'shut'}${low ? ' low' : ''}`,
+    style: words ? { '--pad': (split ? 21 : Math.round((width - 50 - words) / 2)) + 'px', gridTemplateColumns: split ? `${words + 44}px minmax(0,1fr)` : undefined } : undefined },
+  pane, split && h('div', { className: 'kv-beside' }, open && beside(), side.drawer && h(Drawer, null, find)))
 }
 
-export const CSS = `
-.kv-body{flex:1;min-height:0;display:grid;gap:28px;padding:0 24px 24px}
-.kv-body.two{grid-template-columns:clamp(340px,36%,420px) minmax(0,1fr)}
-.kv-body.wide{grid-template-columns:clamp(400px,28%,480px) minmax(0,1fr) 330px;gap:32px}
-.kv-body.phone{display:flex;flex-direction:column;gap:20px;padding:0 12px 12px;overflow-y:auto}
-.kv-body.phone>*{flex:none}
-.kv-body.phone .kv-log{max-height:240px}
-.kv-body.live{overflow:hidden;padding-top:12px}
-.kv-body.live>.kv-pane{flex:1;min-height:0}
-.kv-body.live .kv-log{max-height:none}
-.kv-work{display:flex;flex-direction:column;gap:28px;min-height:0;min-width:0;overflow-y:auto;padding:3px;margin:-3px;scrollbar-width:thin}
-.kv-work>*{flex:none}
-.kv-work>.kv-needs{flex:0 1 auto}
-.phone .kv-work{overflow:visible}
-.kv-body.live .kv-work{flex:1;margin:0;padding:8px 12px 12px;overflow-y:auto}
-.kv-phone-in{flex:1;min-height:0;display:flex;flex-direction:column}
-.kv-seg.wide{display:grid;grid-template-columns:1fr 1fr;flex:none;margin:26px 12px 4px}
-.kv-seg.wide button{min-height:36px}
+export const CSS = BESIDE + `
+.kv-body{--pad:20px;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px;padding:0 24px 24px}
+.kv-body.phone{padding:0 12px 12px}
+.kv-body .kv-pane>.kv-band{height:104px}
+.kv-body:not(.phone) .kv-band-in{padding:14px var(--pad) 0 calc(var(--pad) + 72px)}
+.kv-body:not(.phone) .kv-band .face{transform:translateX(calc(var(--pad) - 14px))}
+.kv-body:not(.phone) .kv-pane>.kv-topic{margin-left:calc(var(--pad) - 10px);margin-right:calc(var(--pad) - 10px)}
+.kv-body:not(.phone) :is(.kv-log,.kv-gap,.kv-trouble){padding-left:var(--pad);padding-right:var(--pad)}
+.kv-body:not(.phone) .kv-foot,.kv-body:not(.phone) .kv-between{padding-left:calc(var(--pad) - 6px);padding-right:calc(var(--pad) - 6px)}
+.kv-body:not(.phone) :is(.kv-moveon,.kv-about,.kv-in>:is(.kv-confirm,.kv-note)){margin-left:calc(var(--pad) - 6px);margin-right:calc(var(--pad) - 6px)}
+.kv-body:not(.phone) .kv-keys{width:100%;max-width:460px;margin:0 auto}
+.kv-body.phone .kv-pane>.kv-band{height:92px}
+.kv-body.phone .kv-band-in{padding-top:10px}
+.kv-body.phone .kv-topic{margin-top:18px}
 .kv-in{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
 .kv-in>*{flex:none}
 .kv-in>.kv-log-box{flex:1 1 0}
 .kv-gap{flex:1 1 0;min-height:36px;padding:28px 20px 0}
 .kv-between{padding:0 16px 10px}
-.kv-shown{flex:none;margin:0 16px 10px;padding:8px 14px 10px;border:1px solid var(--border-strong,var(--border,#888));border-radius:12px;background:var(--bg-elevated,transparent);overflow-wrap:anywhere}
-.kv-shown-top{display:flex;align-items:center;gap:4px}
-.kv-shown h3{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--text-strong,inherit)}
-.kv-shown a{color:var(--accent-ink,inherit)}
-.kv-shown-text{max-height:220px;margin:4px 0 2px;overflow-y:auto;white-space:pre-wrap}
-.kv-widget{display:grid;gap:2px;margin:8px 0;padding:8px 12px;border:1px solid var(--border-strong,var(--border,#888));border-radius:8px}
-.kv-widget summary{cursor:pointer}
-.kv-widget pre{max-width:100%;margin:4px 0 0;white-space:pre-wrap}
-.kv-shown pre{font:13px/20px ui-monospace,monospace}
-.kv .kv-shown .kv-b[aria-pressed=true]{background:var(--bg-hover,rgba(128,128,128,.2))}
 .kv-about{margin:0 12px 8px;padding:12px;display:grid;gap:10px;border-radius:12px;background:var(--accent-subtle,transparent)}
 .kv-write{position:relative;display:grid;gap:6px}
 .kv-field.big{min-height:48px;padding:0 6px;border-radius:24px}
@@ -286,4 +272,15 @@ export const CSS = `
 .kv .kv-start .kv-b{min-height:48px;padding:0 20px;border-radius:24px;font-size:15px}
 .kv-start .main{flex:1 0 auto}
 .kv .kv-clear{align-self:center;margin:-6px 0;min-height:28px}
+/* A low window: the keys of the call stand beside the text box. */
+.kv-body.low{padding-bottom:12px}
+.kv-body.low .kv-pane>.kv-band{height:86px}
+.kv-body.low:not(.phone) .kv-band-in{padding-top:6px}
+.kv-body.low .kv-state{font-size:20px;line-height:26px}
+.kv-body.low .kv-pane>.kv-topic{min-height:44px;margin-top:16px;padding-top:4px;padding-bottom:4px}
+.kv-body.low .kv-write+.kv-keys{display:grid;grid-template-columns:repeat(4,42px);gap:4px;width:auto;margin:0}
+.kv-body.low .kv-foot:has(>.kv-write){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding-top:6px;padding-bottom:10px}
+.kv-body.low .kv-write{grid-template-columns:minmax(0,1fr);min-width:0}
+.kv .low .kv-write+.kv-keys .kv-key{width:42px;min-width:0;font-size:0;line-height:0;gap:0}
+.low .kv-write+.kv-keys .kv-disc{width:42px;height:42px}
 `
