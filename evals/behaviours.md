@@ -570,16 +570,34 @@ What the call does, its length, who hears you and the microphone stay apart, eac
 - `ui/call.shot.mjs: top of a typed call`
 
 ### readable-conversation
-The conversation of a call stays readable. A dropped connection does not empty it, one answer is one line, a picture that is sent along can be seen, code of a widget is folded away, and nothing runs under the line with the topic. The control goes back to the button after the answer to what popped up out of it; opened for another reason, it stays open. Moved near an edge, it grows away from it for a question and goes back after the answer. The page scrolls no further than its content.
+The conversation of a call stays readable. A dropped connection does not empty it, one answer is one line, and two sentences keep a space between them. A picture that is sent along can be seen, and the code of a widget is folded away. Nothing runs under the line with the topic, and the page scrolls no further than its content. A card that the voice takes off the screen leaves a line that says so.
 
 - `ui/call.shot.mjs: a real call computer`
 - `ui/call.shot.mjs: a real call phone`
 - `store.test.mjs: after a broken line the conversation is still there, once, and the topic does not run on`
 - `store.test.mjs: a picture that is sent along shows in the conversation, each under its own`
 - `reduce.test.mjs: two sentences keep a space, and a task is named without its number`
-- `link.test.mjs: a lost connection says which way broke`
 - `reduce.test.mjs: a tool in the middle of a sentence does not break the line, and silence makes none`
 - Live (Kiro Crew): in a call, paste a picture, then cut the network for a few seconds and see that the conversation is still there.
+
+### control-goes-back
+The small control goes back after a question, also when the answer is spoken. Opened from the button for what popped up, it becomes the button again; opened for another reason, it stays open. Moved near an edge, it grows away from it and returns to its place. In a call with a session or Bot it shows the name alone, in full.
+
+- `ui/call.shot.mjs: a real call computer`
+- `ui/call.shot.mjs: a real call phone`
+- Live (Kiro Crew): on another page, let a session ask something, answer by voice, and watch the control.
+
+### plain-topic-words
+The line with the topic says "Talking about". Without a topic it says that updates wait, or is not there. While put through to a session or Bot it does not claim that the owner asked to stay.
+
+- `ui/call.shot.mjs: a real call computer`
+- `ui/call.shot.mjs: a real call phone`
+
+### dropped-call-reason
+The log of a dropped connection says whether the incoming stream or the outgoing sound broke, and with which answer.
+
+- `link.test.mjs: a lost connection says which way broke`
+- `line.test.mjs: a lost connection releases the sound and is told once`
 
 ### topic-line
 During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
