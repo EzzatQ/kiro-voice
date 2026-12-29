@@ -133,7 +133,7 @@ class Reminders:
         if (asked is not None and asked.checks < ANSWER_CHECKS and not is_asking(answer)
                 and 0 <= self._began - asked.at <= ANSWER_WINDOW):
             task = self._desk.task(asked.task)
-            if task is None or task.status != "question" or task.news != asked.news:
+            if task is None or task.status != "question" or task.news != asked.news or task.dismissed:
                 return ""
             asked.checks += 1
             return NOT_ANSWERED.format(id=asked.task)

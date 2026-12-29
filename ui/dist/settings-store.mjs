@@ -1,5 +1,5 @@
 // The settings of the app, asked for once and kept until something changed them.
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.8'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.33'
 
 let asked = null
 let known = null

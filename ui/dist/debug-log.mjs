@@ -1,7 +1,7 @@
 // Reads the debug log of a call: a title for each event, and what the voice knew at any moment. No page here.
-import { clock } from './parts.mjs?v=0.1.0+dev.20261229.8'
+import { clock } from './parts.mjs?v=0.1.0+dev.20261229.33'
 
-export const GROUPS = [['all', 'Everything'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
+export const GROUPS = [['story', 'Conversation'], ['all', 'Every event'], ['sent', 'Sent to the voice'], ['talk', 'Heard and said'], ['work', 'Tools, updates and sessions'], ['link', 'Connection'], ['trouble', 'Problems']]
 const SERVICE = { nova: 'Amazon Nova', gemini: 'Gemini', grok: 'Grok', openai: 'OpenAI', test: 'Test tone' }
 const TARGET = { session: 'session', bot: 'Bot', conductor: 'conductor chat' }
 
@@ -113,10 +113,64 @@ export const contextSize = (c) => (c.instructions ? c.instructions.text.length :
 
 export const when = (at) => new Date(at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
 export function asText(head, events, note = 'Keys, e-mail addresses, network addresses and user names in paths are hidden.') {
+  const by = speakers(storyOf(head, events))
   const top = [`Kiro Voice debug log`, `Call: ${callName(head)}`, `Started: ${new Date(head.at * 1000).toISOString()}`, `Voice service: ${serviceName(head)} ${head.model || ''}`.trim(), `Language: ${head.language || ''}`,
     '', 'Each event has a number and the time since the start. "Because of" names the event that led to it.', '"To the voice" is the text that was sent.', note]
   return [...top, ...events.map((e) => {
-    const { title, text } = describe(e)
+    const { title: plain, text } = describe(e)
+    const title = e.kind === 'said' ? by.get(e.n).name + (by.get(e.n).who === 'other' ? ' (the voice speaks as it)' : '') : plain
     return `\n#${e.n}  ${clock(e.t * 1000)}  ${title}${e.conn ? `  [connection ${e.conn}]` : ''}${e.because ? `  (because of #${e.because})` : ''}${text ? '\n' + text.split('\n').map((l) => '    ' + l).join('\n') : ''}`
   })].join('\n') + '\n'
+}
+
+// Who is who. A name such as "the session Login page" or "the task t2 (Login page)" is how the app tells the voice about it.
+export function lineOf(name) {
+  const m = /^the (session|Bot|conductor chat|task)\s+(.+)$/s.exec(name || '')
+  if (!m) return { name: name || '', kind: '' }
+  const task = m[1] === 'task' && /^\S+ \((.+)\)$/s.exec(m[2])
+  return { name: task ? task[1] : m[2], kind: m[1] === 'task' ? 'session' : m[1] }
+}
+const SAYS = { done: 'finished', question: 'has a question', approval: 'waits for your approval', failed: 'did not work' }
+const PLAIN = new Set(['cut', 'pause', 'language', 'attached', 'renew', 'stop'])
+
+// The log as a conversation: who spoke, who was on the line, and the technical steps between two lines folded into one row.
+export function storyOf(head, events) {
+  const story = []
+  const direct = head && head.type === 'direct'
+  let line = direct ? { name: head.name || head.key || '', kind: TARGET[head.target] || '', as: !!head.as } : null
+  if (line) story.push({ type: 'line', n: 0, t: 0, line })
+  let ended = [] // the end of a turn waits for the next steps: alone it says little
+  let steps = null // what belongs together stays together, also past the line it changed
+  const say = (e, who, name, text, more = {}) => {
+    if (who !== 'app') steps = null
+    const last = story[story.length - 1]
+    story.push({ type: 'say', n: e.n, t: e.t, who, name, text: String(text || ''), again: !!last && last.type === 'say' && last.who === who && last.name === name && !more.tag, ...more })
+  }
+  for (const e of events) {
+    const { group, title, text } = describe(e)
+    if (group === 'trouble') { steps = null; story.push({ type: 'trouble', n: e.n, t: e.t, title, text }) } else if (e.kind === 'heard') say(e, 'you', 'You', e.text)
+    else if (e.kind === 'typed') say(e, 'you', 'You', e.text, { tag: 'typed' })
+    else if (e.kind === 'said') say(e, line && line.as ? 'other' : 'voice', line && line.as ? line.name : 'Kiro Voice', e.text)
+    else if (e.kind === 'update') say(e, 'other', e.name || e.key || 'The session', e.text, { tag: `update: ${SAYS[e.status] || e.status}`, kind: e.source === 'bot' ? 'Bot' : 'session', update: true })
+    else if (e.kind === 'to_session' || e.kind === 'relayed') say(e, 'app', `Sent to ${e.to || (line && line.name) || 'the session'}`, e.text)
+    else if (e.kind === 'draft') say(e, 'app', `Waits for your yes: to ${e.title || 'the session'}`, e.text)
+    else if (e.kind === 'line') {
+      const to = e.name || e.key ? { ...lineOf(e.name || e.key), as: !!e.as } : null
+      if (to || line) story.push({ type: 'line', n: e.n, t: e.t, line: to })
+      line = to
+    } else if (PLAIN.has(e.kind)) { steps = null; story.push({ type: 'plain', n: e.n, t: e.t, title }) }
+    else {
+      if (e.kind === 'turn' && !steps) { ended.push(e); continue }
+      if (!steps) { story.push(steps = { type: 'steps', n: e.n, t: e.t, events: ended }); ended = [] }
+      steps.events.push(e)
+    }
+  }
+  if (ended.length) story.push({ type: 'steps', n: ended[0].n, t: ended[0].t, events: ended })
+  return story
+}
+export const speakers = (story) => new Map(story.filter((x) => x.type === 'say').map((x) => [x.n, x]))
+export function stepsTitle(events) {
+  const tools = [...new Set(events.filter((e) => e.kind === 'tool').map((e) => e.name))]
+  const count = `${events.length} ${events.length === 1 ? 'step' : 'steps'}`
+  return tools.length ? `${tools.join(', ')} · ${count}` : events.some((e) => e.kind === 'connection') ? `Connection · ${count}` : count
 }

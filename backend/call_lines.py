@@ -41,6 +41,47 @@ class Pieces:
         return " ".join(f"{self._before} {self._open}".split())[-LINE_LIMIT:]
 
 
+class Turn:
+    """What the voice says in one turn. A caption can come only after the sound was played, but some vendors tell the words before."""
+
+    def __init__(self) -> None:
+        self.said, self.planned = Pieces(), ""
+        self.over = False
+        self._began: float | None = None
+        self._seconds = 0.0
+
+    def sound(self, seconds: float, now: float) -> None:
+        self._began = now if self._began is None else self._began
+        self._seconds += seconds
+
+    @property
+    def text(self) -> str:
+        return max(self.said.text, " ".join(self.planned.split()), key=len)
+
+    def heard_since(self, now: float) -> str:
+        """The words that were played by now and have no caption yet, as well as the length of the sound tells it."""
+        words, reached = self._reached(now)
+        return words[len(self.said.text):reached].strip()
+
+    @property
+    def left(self) -> str:
+        """What is planned and has no caption yet."""
+        return " ".join(self.planned.split())[len(self.said.text):].strip()
+
+    def unsaid(self, now: float) -> str:
+        words, reached = self._reached(now)
+        return words[max(reached, len(self.said.text)):].strip()
+
+    def _reached(self, now: float) -> tuple[str, int]:
+        words = " ".join(self.planned.split())
+        if self._began is None or not words:
+            return words, 0
+        reached = int(len(words) * min(1.0, (now - self._began) / max(self._seconds, 0.1)))
+        if reached < len(words):
+            reached = words.rfind(" ", 0, reached + 1)
+        return words, max(0, reached)
+
+
 @dataclass
 class Line:
     who: Who

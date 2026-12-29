@@ -29,7 +29,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any, Protocol
 
-from .link import Call, Cut, Ended, Event, Fault, Leaving, Link, Setup, Sound, Trace, TurnDone, Used, Words
+from .link import Call, Cut, Ended, Event, Fault, Leaving, Link, Planned, Setup, Sound, Trace, TurnDone, Used, Words
 
 log = logging.getLogger("kiro-voice")
 
@@ -474,6 +474,8 @@ class NovaLink(Link):
                 # FINAL is what was spoken; SPECULATIVE may never be heard, so it reaches neither captions nor history.
                 self._remember("ASSISTANT", content)
                 emit(Words("assistant", content + " ", final=False))
+            elif role == "ASSISTANT" and block.get("stage") == "SPECULATIVE":
+                emit(Planned(content))
         elif audio := event.get("audioOutput"):
             self._answering = True
             try:
