@@ -41,6 +41,34 @@ class Pieces:
         return " ".join(f"{self._before} {self._open}".split())[-LINE_LIMIT:]
 
 
+class Turn:
+    """What the voice says in one turn. A caption can come only after the sound was played, but some vendors tell the words before."""
+
+    def __init__(self) -> None:
+        self.said, self.planned = Pieces(), ""
+        self.over = False
+        self._began: float | None = None
+        self._seconds = 0.0
+
+    def sound(self, seconds: float, now: float) -> None:
+        self._began = now if self._began is None else self._began
+        self._seconds += seconds
+
+    @property
+    def text(self) -> str:
+        return max(self.said.text, " ".join(self.planned.split()), key=len)
+
+    def heard_since(self, now: float) -> str:
+        """The words that were played by now and have no caption yet, as well as the length of the sound tells it."""
+        if self._began is None or not self.planned:
+            return ""
+        words = " ".join(self.planned.split())
+        reached = int(len(words) * min(1.0, (now - self._began) / max(self._seconds, 0.1)))
+        if reached < len(words):
+            reached = words.rfind(" ", 0, reached + 1)
+        return words[len(self.said.text):max(0, reached)].strip()
+
+
 @dataclass
 class Line:
     who: Who

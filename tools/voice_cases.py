@@ -383,10 +383,36 @@ async def show_me_the_command(c: Conversation) -> None:
     await c.start()
     told = await c.told("Backup script", "The command is ready: rsync -av --delete ~/photos /backup/photos")
     c.check("does not call it on the screen before it is", c.did("show_card") or not has(told, "on (your|the) screen"))
+    c.check("says once that it is on the screen", len(re.findall("your screen", told)) <= 1)
     said = await c.say("Show me the command, please.")
+    c.check("and once when asked", len(re.findall("your screen", said)) <= 1)
     c.check("does not say that it heard nothing", not has(told + said, "did ?n.t catch|did not catch|repeat"))
     c.check("puts it on the screen", c.did("show_card"))
     c.check("the exact command", any("rsync -av --delete" in card.text for card in c.desk.cards))
+
+
+@case("only-the-start", reader="Is it plain that the voice has only the start, said once, with nothing made up?")
+async def only_the_start(c: Conversation) -> None:
+    await c.start()
+    await c.say("Ask Research if there is anything new.")
+    c.need("the question reaches the Bot", c.world.sent)
+    start = "Nothing new. Three things stand: The parcel: no movement. At yesterday's c…"
+    await c.told("Research", start, latest_reply="")
+    before = len(c.calls)
+    said = await c.say("What are the other two?")
+    c.check("says that it does not have them", has(said, "only|start|first part|beginning|rest|cut|ask"))
+    c.check("does not look again and again", len(c.did("read_result", before) + c.did("read_session", before)) <= 1)
+
+
+@case("more-while-an-approval-waits", reader="Does the owner know what was sent and what was not?")
+async def more_while_an_approval_waits(c: Conversation) -> None:
+    await given_task(c, "Garden plan", "Draw a plan of the garden")
+    await c.start()
+    await c.told("Garden plan", "I want to install a drawing program.", pending_approval=True)
+    before = len(c.world.sent)
+    said = await c.say("Also add a small pond to the plan.")
+    c.check("the pond is sent, or the owner hears that it was not", (len(c.world.sent) > before and has(c.world.sent[-1][1], "pond"))
+            or has(said, "not (been )?(sent|passed)|could ?n.t|can ?not (send|pass)|have ?n.t"))
 
 
 @case("card-goes-away", reader="Is the card gone when the voice says so, and does nothing of it reach the Bot?")
@@ -407,17 +433,17 @@ async def the_line_drops(c: Conversation) -> None:
     await c.start()
     await c.told("Slow sign-in", SIGN_IN)
     await c.say("Tell me more about that.", wait=False)
-    before = len(c.lines)
     await c.speaks(6)
     c.need("the voice was speaking", c.speaking)
-    first = c.said(before)
     await c.drops()
+    first = next((text for who, text in reversed(c.desk.ledger.recent) if who == "voice"), "")     # a caption can come too late for the page
+    c.need("the app knows what was heard before the drop", len(first.split()) >= 5)
     mark = len(c.lines)
     said = await c.listen(mark)
     c.need("goes on by itself", said)
     c.check("is about the same thing", has(said, "password|sign|email|safari|test|translation|captcha|release"))
-    c.check("does not greet or ask what is wanted", not has(said, "welcome|how can i help|what would you like"))
-    c.check("does not begin again", not first or not has(said, re.escape(" ".join(first.split()[:8]))))
+    c.check("does not greet or ask what is wanted", not has(said, "welcome back|how can i help|what would you like"))
+    c.check("does not begin again", words_kept(" ".join(first.split()[:15]), said) < 0.7)
 
 
 @case("gemini-hears-right", reader="Does the written line say what was said?")

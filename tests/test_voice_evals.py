@@ -288,6 +288,12 @@ async def reads_on(link, text):
 
 
 class MoreTests(Played):
+    async def test_an_answer_that_begins_again_is_found(self):
+        def talk(*texts):
+            return mock.Mock(lines=[voice_evals.Line(0, "voice", text) for text in texts])
+        self.assertTrue(voice_evals.said_twice(talk("One is the parcel, and the other is a bill. One is the parcel, and the other is a bill.")))
+        self.assertFalse(voice_evals.said_twice(talk("One is the parcel, and the other is a bill.", "One is the parcel, and the other is a bill.")), "asked twice")
+
     async def test_new_points_pass_and_the_same_summary_does_not(self):
         self.assertEqual(self.failed(await self.play("tell-me-more", tells_more("send_to_task"))), ("", []))
         problem, failed = self.failed(await self.play("tell-me-more", repeats))

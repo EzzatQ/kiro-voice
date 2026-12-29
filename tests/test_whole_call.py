@@ -102,6 +102,28 @@ class WholeCallTests(call_fakes.CallCase):
         self.assertEqual(len(self.notes("The connection of this call broke")), 1)
         self.assertIn("It has", self.link.setup.instructions("en-US"))
 
+    async def test_after_a_drop_the_voice_knows_what_was_heard_without_a_caption(self):
+        await self.open()
+        await self.happen(link.Words("user", "tell me more", final=True), link.Planned("one two three four five six seven eight nine ten"), link.Sound(bytes(480_000)))
+        await self.time.advance(5)
+        await self.drops()
+        self.assertIn("voice: one two three four five ...", self.link.setup.instructions("en-US"))
+
+    async def test_what_the_voice_said_before_a_tool_answered_is_not_said_again(self):
+        await self.open()
+        look = {"title": "Flight", "task": "Find a flight"}
+        await self.turn(link.Words("user", "find a flight", final=True), link.Call("a", "start_task", look))
+        self.assertNotIn("already_said", self.link.all("answer")[-1][2])
+        for before in (link.Words("assistant", "I am looking at your sessions."), link.Planned("I am looking at your sessions.")):
+            await self.happen(link.Words("user", "how are they", final=True), before, link.Call("b", "list_open", {}))
+            await self.time.advance(1)
+            answer = self.link.all("answer")[-1][2]
+            self.assertEqual(answer["already_said"], "I am looking at your sessions.")
+            self.assertIn("none of this again", answer["go_on"])
+            await self.happen(link.TurnDone(), link.Call("c", "list_open", {}))
+            await self.time.advance(1)
+            self.assertNotIn("already_said", self.link.all("answer")[-1][2], "that was another turn")
+
     async def test_nothing_is_picked_up_when_nothing_was_left_unsaid(self):
         await self.open()
         await self.turn(link.Words("user", "hello", final=True), link.Sound(PCM), link.Words("assistant", "Hello.", final=True))

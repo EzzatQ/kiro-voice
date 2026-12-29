@@ -120,6 +120,12 @@ class Updates:
         """The owner read that chat."""
         return [u for u in self.all if u.key == key and (u.state == WAITING or not u.sure) and self._hear(u)]
 
+    def answered(self, key: str) -> None:
+        """The owner wrote to it after the voice had begun to tell these: telling them again would be out of date."""
+        for u in self.waiting(key):
+            if u.given:
+                self._hear(u)
+
     def settle(self, key: str, decided: str = "") -> None:
         """Its questions and approvals are answered or out of date. Results that were not told stay."""
         for u in self.all:

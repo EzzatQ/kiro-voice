@@ -58,6 +58,30 @@ A follow-up question is answered from what the session already said. Only when t
 - Real voice: `follow-up`
 - Real voice: `talk-updates`
 
+### says-it-once
+What the voice said before a tool answered is not said again after it, and no answer is begun twice.
+
+- `test_whole_call.WholeCallTests.test_what_the_voice_said_before_a_tool_answered_is_not_said_again`
+- `test_voice_evals.MoreTests.test_an_answer_that_begins_again_is_found`
+
+### only-the-start
+An answer reaches the voice in full, also when it has a numbered list near its start. If only the short start of it can be read, the voice says so once and does not guess the rest.
+
+- `test_live.FeedTests.test_a_preview_matches_its_message_despite_markdown`
+- `test_orchestrator.BotChatTests.test_a_cut_off_answer_is_told_as_one_and_nobody_guesses_the_rest`
+- Real voice: `only-the-start`
+
+### more-while-an-approval-waits
+More work for a task that waits for an approval is sent on, or the owner hears plainly that it was not sent.
+
+- `test_voice_rules.SaysWhatIsTrue.test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval`
+- Real voice: `more-while-an-approval-waits`
+
+### the-right-one-on-the-line
+A session whose name ends with the name of a Bot is not mistaken for that Bot. If nothing fits, the voice asks.
+
+- `test_orchestrator.BotChatTests.test_a_session_whose_title_ends_with_a_bots_name_is_not_the_bot`
+
 ### tell-me-more
 "Tell me more" brings what was not said yet, never the same summary again, up to the end of a long answer. The owner can also ask about one point, or for the whole text word for word. The app remembers how far the voice has read. It says that something is not in an answer only after it has read all of it, and "that was all" only after it has told all of it. None of this goes to the session.
 
@@ -393,6 +417,11 @@ After a call its words stay on the page, also after a restart. "Continue call" g
 - `ui/call.shot.mjs: continue`
 - Real voice: `next-call`
 
+### not-told-once-replied
+An update that the voice had begun to tell is not told again when the owner has written to that session or Bot since.
+
+- `test_orchestrator.BotChatTests.test_an_answer_the_owner_already_replied_to_is_not_told_again`
+
 ### picks-up-after-a-drop
 When the connection between page and app breaks and comes back, the call is still on the same subject, and "stay on this" still holds. Was the voice cut off, or the owner not answered, then the voice goes on there by itself.
 
@@ -401,6 +430,7 @@ When the connection between page and app breaks and comes back, the call is stil
 - `test_whole_call.WholeCallTests.test_the_owner_speaks_first_after_a_drop`
 - `test_whole_call.WholeCallTests.test_a_call_begun_by_hand_or_much_later_starts_fresh`
 - `test_orchestrator.SavedDuringTheCallTests.test_after_a_crash_the_subject_is_known`
+- `test_whole_call.WholeCallTests.test_after_a_drop_the_voice_knows_what_was_heard_without_a_caption`
 - Real voice: `the-line-drops`
 
 ### saved-during-the-call
@@ -584,6 +614,7 @@ The floating control can be made small: only the logo is left, on every page and
 ### topic-line
 During a call one line says what the call is about, how many updates wait elsewhere, and whether this is a good moment to move on. "Stay on this" and "Next" pop up only when it is quiet and something new waits, also while a question waits for an answer, on the call page, the small control and out of the minimized one. An approval that waits is marked in yellow. The cards say what is new, next, heard but still open, or not confirmed.
 
+- `test_orchestrator.BotChatTests.test_a_bots_old_task_is_named_after_the_bot_and_not_after_what_was_said`
 - `ui/call.shot.mjs: topic computer`
 - `ui/call.shot.mjs: topic phone`
 - `ui/call.shot.mjs: topic low`

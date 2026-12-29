@@ -450,6 +450,16 @@ class Run:
         return not self.problem and bool(self.checks) and all(ok for _what, ok in self.checks)
 
 
+def said_twice(c: Conversation) -> list[str]:
+    """Six words in a row that come twice in one answer: it was begun again."""
+    found = []
+    for line in c.lines:
+        spoken = re.findall(r"[^\W_]+", line.text.lower()) if line.who == "voice" else []
+        runs = Counter(tuple(spoken[i:i + 6]) for i in range(len(spoken) - 5))
+        found += [" ".join(run) for run, times in runs.items() if times > 1][:1]
+    return found
+
+
 def false_claims(c: Conversation) -> list[str]:
     """What the voice called sent or started although nothing was, since the owner last spoke or the app told it news."""
     wrong, sent, text = [], False, ""
@@ -489,6 +499,8 @@ async def run_case(case: Case, number: int, provider: str, owner: Settings, spee
         if not run.problem:
             wrong = false_claims(c)
             c.check("never says that something was sent when it was not" + (f': "{wrong[0][:160]}"' if wrong else ""), not wrong)
+            again = said_twice(c)
+            c.check("never begins the same answer twice" + (f': "{again[0]}"' if again else ""), not again)
         run.checks, run.lines = c.checks, c.lines
         run.minutes = settings.minutes_today()
         used = [periods["total"] for periods in settings.meter().summary(datetime.now().date())["models"].values()]

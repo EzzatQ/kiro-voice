@@ -13,8 +13,8 @@ from typing import Any
 
 from . import aws, call_chip, prompts
 from .call_floor import Floor, is_speech
-from .call_lines import Lines
-from .call_news import Item, NewsQueue
+from .call_lines import Lines, Turn
+from .call_news import VOICE_BYTES, Item, NewsQueue
 from .call_reminders import Reminders
 from .call_stall import Traffic
 from .call_usage import Usage
@@ -46,6 +46,7 @@ REST_AFTER, REST_ANYWAY = 5.0, 60.0     # seconds of a pause until the connectio
 HELD_SOUND = 320_000                    # 10 s of the owner's words while a new connection opens
 END_WITHIN = 2.0
 ECHO_EVERY = 10
+SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
 EVENT = "[SESSION EVENT]"
 
 _SESSION_KEY = re.compile(r"[A-Za-z0-9:_.\-]{1,200}")
@@ -56,6 +57,8 @@ _OWN_TOOLS = {"set_language", "stop_listening"}
 _CALL_TOOLS = {*_OWN_TOOLS, "next_update", "stay_on_this"}
 _READS = {"read_result", "read_session"}
 _NO_SUBJECT = {"list_open", "put_through"}      # all of them at once, or back to the voice itself
+_ALREADY = ("You said this aloud before this answer came, and the owner heard it. Go on from there: say only what is new in the answer, and none of this again, "
+            "not in other words either. If the answer shows that it was wrong, put it right in one sentence. If nothing is new, end your turn.")
 _STAYS = {"status": "you stay on this; what is new waits", "say": "Say in at most five words that you stay on it. Then wait for the owner."}
 
 
@@ -137,6 +140,7 @@ class Call:
         self._traffic = Traffic(clock)
         self._utterances = Utterances(clock)
         self._lines = Lines(2)
+        self._turn = Turn()
         self._usage = Usage(settings, "", "", clock)
         self._watch = SessionWatch(crew, tell=self._session_news, sleep=sleep, clock=clock)
         self._news = self._new_queue()
@@ -547,9 +551,13 @@ class Call:
                 self._voice_began()
                 self._trace.heard(pcm)
                 self._news.voice_sound(len(pcm))
+                self._new_turn().sound(len(pcm) / VOICE_BYTES, self._clock())
                 await self._page.send_bytes(pcm)
             case links.Words():
                 await self._words(event)
+            case links.Planned(text):
+                turn = self._new_turn()
+                turn.planned = f"{turn.planned} {text}"
             case links.Cut():
                 await self._cut()
             case links.TurnDone():
@@ -573,6 +581,12 @@ class Call:
                 await self._error(outbound(message), aws.trouble(message) if "connection ended" in message else "")
         await self._refresh()
 
+    def _new_turn(self) -> Turn:
+        """The one that goes on, or the next one if that is over."""
+        if self._turn.over:
+            self._turn = Turn()
+        return self._turn
+
     def _voice_began(self) -> None:
         self._news.voice_began()
         if self._reminders is not None:
@@ -586,6 +600,7 @@ class Call:
                                item=words.item)
         if owner:
             if words.text.strip():
+                self._turn = Turn()
                 self._floor.owner_words()
                 self._news.owner_words()
             if self._desk is None:
@@ -593,6 +608,9 @@ class Call:
             else:
                 self._desk.last_words = line
         else:
+            if self._turn.over and not self._turn.planned:
+                self._turn = Turn()
+            self._turn.said.add(words.text, whole=words.whole, final=words.final, item=words.item)
             self._news.voice_words(words.text, whole=words.whole, final=words.final, item=words.item)
         if self._reminders is not None:
             if owner:
@@ -604,6 +622,7 @@ class Call:
 
     async def _cut(self) -> None:
         self._trace.add("cut")
+        self._turn = Turn()
         self._floor.answering = self._floor.audible = False
         self._utterances.cut()
         self._news.cut()
@@ -614,6 +633,7 @@ class Call:
     async def _turn_done(self) -> None:
         self._traffic.turns += 1
         self._trace.turn()
+        self._turn.over = True
         self._floor.answering = False
         self._utterances.cut()
         self._usage.turn_over()
@@ -673,6 +693,8 @@ class Call:
         await self._ready.wait()
         if link is None or not self._live:
             return
+        if self._desk is not None and isinstance(result, dict) and not self._turn.over and (said := self._turn.text):
+            result = {**result, "already_said": said[-SAID_BEFORE:], "go_on": _ALREADY}
         if not await self._to_link(link.answer(call.id, call.name, result,
                                                when_idle=call.name in self._background_tools)):
             return
@@ -1051,11 +1073,19 @@ class Call:
         return Stood(self._news.topic or "", self._news.title, self._news.staying,
                      cut=self._floor.answering or self._floor.audible or (line is not None and line.who == "owner"))
 
+    def _spoken(self) -> list[tuple[str, str]]:
+        """The conversation, with what the owner has just heard of an answer that has no caption yet."""
+        lines = self._lines.spoken()
+        if (self._floor.answering or self._floor.audible) and (more := self._turn.heard_since(self._clock())):
+            before = lines.pop()[1] + " " if lines and lines[-1][0] == "voice" else ""
+            lines.append(("voice", f"{before}{more} ..."))
+        return lines
+
     def _save_talk(self) -> None:
         if not self._attached:
             return
         try:
-            self._desk.keep(self._desk_news, self._lines.spoken(), self._clock() - self._began_at, self._stands())
+            self._desk.keep(self._desk_news, self._spoken(), self._clock() - self._began_at, self._stands())
         except Exception as exc:  # a full disk must not end the call, nor its limits
             log.warning("call: the conversation was not saved (%s)", type(exc).__name__)
 
@@ -1098,7 +1128,7 @@ class Call:
             self._own_tools.close()     # hanging up also stops a request that is not sent yet
         if self._attached:
             try:
-                self._desk.leave(self._desk_news, self._lines.spoken(), self._clock() - self._began_at, self._stands())
+                self._desk.leave(self._desk_news, self._spoken(), self._clock() - self._began_at, self._stands())
             except Exception as exc:
                 log.error("call: leaving the desk failed (%s)", type(exc).__name__)
         self._trace.end()

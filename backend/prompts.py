@@ -136,7 +136,7 @@ def talk_instructions(language: str, *, attached: bool, locked: bool, follow: bo
 
 def picking_up() -> str:
     return ("[SESSION EVENT] The connection of this call broke and is back. You were cut off, or the owner's last words were not answered: the end of "
-            "the conversation above shows where. Say in two or three words that you are back, then go on exactly there and finish it. Do not start "
+            "the conversation above shows where. Say in two or three words that you are back, then go on with the words that come after your last ones there, and finish it. What stands there was heard: tell none of it again. Do not start "
             "again from the beginning, do not greet, and do not ask what they want. If you need facts for it that you do not have, call the tool again.")
 
 

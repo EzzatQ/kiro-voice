@@ -815,6 +815,45 @@ class BotChatTests(Base):
         self.assertEqual(self.news, [("t1", "done")] * 2)
         self.assertEqual(list(self.o.ledger.tasks), ["t1"])
 
+    async def test_a_cut_off_answer_is_told_as_one_and_nobody_guesses_the_rest(self):
+        await self.call()
+        await self.o.execute("put_through", {"target": "Code Reviewer"})
+        await self.o.execute("send_to_task", {"task_id": "Code Reviewer", "text": "Do you have any updates?"})
+        self.answer("Nothing new. Two things stand: The parcel: no movement since the last…")
+        await self.o.poll()
+        self.assertIn("Never guess the rest", self.told_text("t1"))
+        self.assertIn("brings nothing more", (await self.o.execute("read_result", {"task_id": "t1", "next": True}))["note"])
+
+    async def test_a_bots_old_task_is_named_after_the_bot_and_not_after_what_was_said(self):
+        await self.call()
+        for said, title in (("Do you have any updates?", "Code Reviewer"), ("By the way, I updated the garden app and", "Code Reviewer"), ("Garden app", "Garden app")):
+            task = self.o._new(said, "bot", self.row["key"])
+            self.o.updates.add(task.target, said, "done", "Yes.", 1.0, task=task.id)
+            await self.o.refresh_bots()
+            self.assertEqual((task.title, self.o.updates.all[-1].title), (title, title))
+
+    async def test_a_session_whose_title_ends_with_a_bots_name_is_not_the_bot(self):
+        self.other["title"] = "Garden lights: voice control for Code Reviewer"
+        await self.call()
+        for said in ("Garden lights voice control for Code Reviewer", "garden lights control for the code reviewer session"):
+            await self.o.execute("put_through", {"target": said})
+            self.assertEqual(self.o.view()["direct"], f"the session {self.other['title'][:60]}", said)
+        out = await self.o.execute("put_through", {"target": "Kitchen lamp dimmer for Code Reviewer"})
+        self.assertIn("no such", out["error"], "better to ask than to connect to someone else")
+        await self.o.execute("put_through", {"target": "the Code Reviewer bot please"})
+        self.assertEqual(self.o.view()["direct"], "the Bot Code Reviewer")
+
+    async def test_an_answer_the_owner_already_replied_to_is_not_told_again(self):
+        await self.call()
+        await self.start("Lamp", "Switch the lamp", bot="Code Reviewer")
+        self.answer("The lamp is off.")
+        await self.o.poll()
+        text, ids = self.o.news_text(self.row["key"], moves=False, others=0)
+        self.assertIn("The lamp is off", text)
+        await self.o.execute("send_to_task", {"task_id": "t1", "text": "No, keep it on"})
+        self.assertFalse(self.o.doubted(ids))
+        self.assertEqual(self.o.untold(), [])
+
     async def test_a_later_answer_in_the_owners_chat_is_told_and_their_own_talk_is_not(self):
         await self.call()
         await self.o.execute("send_to_task", {"task_id": "Login test", "text": "Is it deployed?"})

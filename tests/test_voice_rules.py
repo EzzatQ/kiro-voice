@@ -86,6 +86,8 @@ class SaysWhatIsTrue(Base):
         first = await self.o.execute("send_to_task", {"task_id": "t1", "text": "yes, approve that"})
         self.assertIn("words cannot give one", first["error"])
         self.assertIn("tap the card", first["next"])
+        self.assertIn("not sent", first["error"])
+        self.assertIn("same text", first["next"], "more work is sent on, or the owner hears that it was not")
         self.assertEqual((len(self.gw.sent), task.status), (sent, "approval"))
         self.assertEqual((await self.o.execute("send_to_task", {"task_id": "t1", "text": "Keep the folder of 2024."}))["status"], "sent")
 

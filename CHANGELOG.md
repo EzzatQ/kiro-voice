@@ -28,6 +28,11 @@
 - Asked for a story, the voice is told to tell one.
 - When the connection to the page breaks during a call and comes back, the call is still on the same subject, and the voice goes on where it was cut off.
 - The voice can take a card off your screen. It used to say so without doing it.
+- An answer with a numbered list near its start reaches the voice in full. It got only the first 80 characters, and went round in circles when you asked for the rest.
+- The voice is told not to repeat what it said while it was still looking something up.
+- An update that you already replied to is not told again.
+- A session whose name ends with the name of a Bot is no longer mistaken for that Bot.
+- Asked for more work while a task waits for your approval, the voice sends it on or says that it did not.
 - "On this now" shows the name of the Bot or session, no longer the start of your message to it, and it goes away when you go back to Kiro Voice or ask about all sessions.
 - A question for one of your Bots goes to that Bot. The voice could start an ordinary session and still say that it had asked the Bot.
 - The voice is told the dates of the coming days: it could give a task the wrong date for "tomorrow".
