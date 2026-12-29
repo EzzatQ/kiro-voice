@@ -902,6 +902,25 @@ A log can be shared with a label in place of each personal detail, or without al
 - `ui/debug.spec.mjs: a check that fails or is cancelled gives no file`
 - Live (Kiro Crew): share the log of a real call with **Hide personal details** and read the file. After a change of the request, also score a model's answer with `tools/personal_cases.py`.
 
+### share-says-where-it-ran
+Each log names the versions of Kiro Voice and Kiro Crew and the browser of that call. The diagnostics add the computer, its packages, the settings and the browser that made the file. The name of the computer stays out.
+
+- `test_support.Report.test_the_computer_without_its_name`
+- `test_support.Report.test_updated_but_not_restarted`
+- `test_trace.InACall.test_the_header_names_the_browser_and_nothing_the_page_makes_up`
+- `share.test.mjs: a log says which versions and which browser it came from, also without what was said`
+- `ui/debug.spec.mjs: share the chosen calls as a zip file`
+
+### share-several-calls
+Share stands on the list of logs. The owner chooses which calls go in, with or without personal details, and gets one zip file. The same detail has the same label in every call, and no session name is in a file name.
+
+- `share.test.mjs: what two searches found under the same text is one thing`
+- `share.test.mjs: each line is checked once, and what does not fit stays out`
+- `share.test.mjs: the zip file opens elsewhere, with every file whole`
+- `ui/debug.spec.mjs: share the chosen calls as a zip file`
+- `ui/debug.spec.mjs: a check that fails gives no zip file`
+- Live (Kiro Crew): share two real calls with **Hide personal details** and open the zip file.
+
 ## On the phone
 
 ### screen-stays-on

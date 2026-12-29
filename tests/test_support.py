@@ -127,6 +127,20 @@ class Report(Folder):
         self.assertEqual(text.count("all good"), 1)
         self.assertEqual(result["logPath"], str(self.root / "logs" / "backend.log"))
 
+    def test_the_computer_without_its_name(self):
+        self.write("debug/20261229-101010-abcdef.jsonl", "x" * 1_500_000)
+        with mock.patch("platform.node", return_value="my-own-machine"), mock.patch("os.getloadavg", side_effect=OSError):
+            text = report(self.settings(patience="quick"), Scrubber())["text"]
+        for part in ("App: v=", "Kiro Crew: ", "Python: 3.", "  memory: ", " GB free of ", "  debug logs: 1, 1.5 MB", "  aiohttp: 3.",
+                     '  patience: "quick"', "  load: unknown", "  clock: 20"):
+            self.assertIn(part, text)
+        self.assertNotIn("my-own-machine", text)
+
+    def test_updated_but_not_restarted(self):
+        self.assertNotIn("not restarted", report(self.settings(), Scrubber())["text"])
+        with mock.patch.object(support, "started_as", return_value={"app": "v=0.0.9 build=old"}):
+            self.assertIn("not restarted since the update: v=0.0.9 build=old", report(self.settings(), Scrubber())["text"])
+
     def test_every_line_is_scrubbed(self):
         self.write("logs/backend.log", "one\ntwo")
         scrubber = mock.Mock(scrub=mock.Mock(return_value="S"))
