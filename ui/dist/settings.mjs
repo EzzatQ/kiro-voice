@@ -1,20 +1,20 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.2.0+dev.20261229.2'
-import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.2'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.2.0+dev.20261229.2'
-import { BUILD, VERSION } from './build.mjs?v=0.2.0+dev.20261229.2'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.2.0+dev.20261229.2'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.2.0+dev.20261229.2'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.2.0+dev.20261229.2'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0+dev.20261229.2'
-import { CSS as TEACH, Teach } from './teach.mjs?v=0.2.0+dev.20261229.2'
-import { kind, taught } from './voice-filter.mjs?v=0.2.0+dev.20261229.2'
-import { SoundCheck } from './sound.mjs?v=0.2.0+dev.20261229.2'
-import { useBriefing } from './briefing.mjs?v=0.2.0+dev.20261229.2'
-import { ago } from './board.mjs?v=0.2.0+dev.20261229.2'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.2.0+dev.20261229.2'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.2.0+dev.20261229.2'
+import * as store from './store.mjs?v=0.2.0+dev.20261229.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.2.0+dev.20261229.4'
+import { BUILD, VERSION } from './build.mjs?v=0.2.0+dev.20261229.4'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.2.0+dev.20261229.4'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.2.0+dev.20261229.4'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as TEACH, Teach } from './teach.mjs?v=0.2.0+dev.20261229.4'
+import { kind, taught } from './voice-filter.mjs?v=0.2.0+dev.20261229.4'
+import { SoundCheck } from './sound.mjs?v=0.2.0+dev.20261229.4'
+import { useBriefing } from './briefing.mjs?v=0.2.0+dev.20261229.4'
+import { ago } from './board.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.2.0+dev.20261229.4'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.2.0+dev.20261229.4'
 
 export { KeyField }
 const h = React.createElement
@@ -167,7 +167,7 @@ function Who({ api, settings, c, id, saver, reload }) {
       on: !!c.onlyMyVoice, onChange: (onlyMyVoice) => { if (onlyMyVoice && !known) setOpen(true); else saver.set({ onlyMyVoice }) } }),
     h(Row, { id: id('voice-print'), group: true, stack: true, label: 'Your voice', help: (mine ? `Taught for ${here} on ${DAY_OF(mine)}.` : known ? `Taught on another kind of device. Teach it here too, because ${here} hear you differently.` : 'It does not know your voice yet.')
       + ' It takes about half a minute. The recording is thrown away. Only numbers that describe your voice are kept, on the computer that runs Kiro Crew.' },
-    open || known ? h(Teach, { api, again: !!mine, busy: inCall, onDone: done }) : h('button', { type: 'button', className: 'kv-b', disabled: inCall, onClick: () => setOpen(true) }, 'Teach it my voice'),
+    open || known ? h(Teach, { key: known ? 'again' : 'first', api, begin: !known, again: !!mine, busy: inCall, onDone: done, onCancel: () => setOpen(false) }) : h('button', { type: 'button', className: 'kv-b', disabled: inCall, onClick: () => setOpen(true) }, 'Teach it my voice'),
     inCall && h('small', null, 'End the call first.'),
     known && h('button', { type: 'button', className: 'kv-b text', onClick: () => saver.run(() => api.del(`${apiBase}/voice`)) }, 'Delete my voice')),
     h(Switch, { id: id('confirm'), label: 'Confirm before sending', help: 'Nothing goes to a session or Bot before you press Send on the screen, in every call. Asking, reading aloud and stopping work need no press.', on: c.confirmBeforeSending, onChange: (confirmBeforeSending) => saver.set({ confirmBeforeSending }) }))

@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Answer only my voice.** Teach the app your voice, at set-up or under **Settings, Who it listens to**, and what others say near the microphone no longer reaches the voice service. It runs on your own device. It is a filter, not a lock, and it is off until you teach it. The first use loads about 12 MB, once for each browser.
+- **Answer only my voice.** Set-up now asks if you want this, and learns your voice while you read a short text aloud. You can also do it later under **Settings, Who it listens to**. After that, what others say near the microphone no longer reaches the voice service. It runs on your own device. It is a filter, not a lock, and it is off until you teach it. The first use loads about 12 MB, once for each browser.
 - **Confirm before sending works in every call.** It was only for Talk; now it also covers calls from the Kiro Voice page. If you had it on, messages from that page wait for your press on **Send** too. The voice cannot press it, also not when you say "yes".
 
 ## [0.2.0] - 2026-12-29

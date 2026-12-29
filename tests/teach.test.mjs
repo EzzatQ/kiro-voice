@@ -15,7 +15,12 @@ async function open(print) {
   const done = []
   const api = makeApi({ 'PUT /voice': { config: { onlyMyVoice: true }, voice: { computer: 5 } } })
   const ui = render(h(Teach, { api, onDone: (view) => done.push(view) }))
+  const opened = said('Mic.open').length
   ui.button('Teach it my voice').props.onClick()
+  await settle()
+  assert.match(ui.text(), /quiet place/)
+  assert.equal(said('Mic.open').length, opened, 'the microphone waits for Start')
+  ui.button('Start').props.onClick()
   await settle()
   return { ui, api, done }
 }
@@ -48,6 +53,19 @@ test('two voices, or a try that does not fit, save nothing', async () => {
   await hears(quiet, 5); await talks(); await hears(loud, 20); await hears(quiet, 7)
   assert.match(wrong.ui.text(), /not recognise you well enough/)
   assert.deepEqual([...mixed.api.wrote(), ...wrong.api.wrote()], [])
+})
+test('after a yes it begins with the quiet place, comes back there when it fails, and lets the owner change their mind', async () => {
+  let n = 0, left = 0
+  host.answers = { openModel: async () => async () => (n++ % 2 ? Float32Array.of(1, 0) : Float32Array.of(-1, 0.01)) }
+  const ui = render(h(Teach, { api: makeApi({}), begin: true, onCancel: () => { left += 1 } }))
+  assert.match(ui.text(), /quiet place.*On most mornings/s)
+  ui.button('Start').props.onClick()
+  await settle()
+  await hears(quiet, 5); await talks()
+  assert.match(ui.text(), /quiet place.*one voice/s)
+  ui.button('Not now').props.onClick()
+  await settle()
+  assert.equal(left, 1)
 })
 test('cancelling lets go of the microphone; a silent one is named', async () => {
   const { ui } = await open(async () => Float32Array.of(1, 0))

@@ -126,7 +126,7 @@ You need Kiro Crew 0.17.0 or newer on macOS or Linux, and a Chromium browser or 
 7. Open **Kiro Voice**. Amazon Nova runs the voice unless you press **Change** and pick another service.
 8. Choose who pays: pick an AWS profile from the machine that runs Kiro Crew, check the account it shows, and press **Use this account**. For another service, paste its API key.
 9. Do the sound check: allow the microphone and say something. A headset works best.
-10. Choose who may talk to it: press **Teach it my voice**, or **Skip**. You can do this later in Settings.
+10. Choose if it should answer only your voice. With **Yes, learn my voice**, go to a quiet place, press **Start** and read the text aloud. With **No, answer everybody**, you can still do this later in Settings.
 11. Optional: under **Tell the voice about your earlier work**, press **Open the chat**. The request is already written; press **Send** there, and the voice knows what you have been working on.
 12. Press **Start call**.
 

@@ -477,7 +477,7 @@ With "Confirm before sending" on, nothing goes to a session or Bot before the ow
 - Real voice: `confirm-on-the-line`
 
 ### only-my-voice
-With "Answer only my voice" on, what others say near the microphone does not reach the voice service, and what the owner says arrives whole. The app learns the voice at set-up or in Settings, and only numbers that describe it are kept. When the filter cannot run, the microphone stays closed and the page says so. Push to talk goes past it. It is a filter, not a lock. The switch works by itself, with or without "Confirm before sending".
+With "Answer only my voice" on, what others say near the microphone does not reach the voice service, and what the owner says arrives whole. Set-up asks whether the owner wants this; after a yes it sends them to a quiet place and has them read a text aloud. Settings can do the same later. Only numbers that describe the voice are kept. When the filter cannot run, the microphone stays closed and the page says so. Push to talk goes past it. It is a filter, not a lock. The switch works by itself, with or without "Confirm before sending".
 
 - `only-me.test.mjs: the features are those the model was made with`
 - `only-me.test.mjs: the owner comes through whole, from the first word on`
@@ -491,6 +491,8 @@ With "Answer only my voice" on, what others say near the microphone does not rea
 - `voice-filter.test.mjs: nobody is heard until it is ready, then only the owner`
 - `voice-filter.test.mjs: without a voice, with one of another model, or when the model does not load, the microphone stays closed`
 - `teach.test.mjs: it listens to 12 seconds, tries itself with one more sentence, and keeps only the print`
+- `teach.test.mjs: after a yes it begins with the quiet place, comes back there when it fails, and lets the owner change their mind`
+- `ui/pages.spec.mjs: set-up`
 - `line.test.mjs: with the voice filter only what it lets through goes up; push to talk goes past it`
 - `store.test.mjs: the voice filter: closed until it is ready, kept when the line breaks, and what it refused can be sent`
 - `test_voiceprint.Kept.test_one_for_each_kind_of_device_private_and_forgotten_at_once`
