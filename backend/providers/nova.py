@@ -373,7 +373,7 @@ class NovaLink(Link):
         while not self._closed:
             await asyncio.sleep(self._tick)
             conn, now = self._conn, self._clock()
-            if conn is None or self._renewing:
+            if conn is None or self._renewing or self.frozen:
                 continue
             if now - self._last_audio >= SILENCE_AFTER:
                 try:
@@ -399,8 +399,12 @@ class NovaLink(Link):
         await conn.send({"audioInput": {"promptName": conn.prompt, "contentName": conn.audio,
                                         "content": base64.b64encode(pcm).decode("ascii")}})
 
+    frozen = False      # TRIAL: while true the service hears nothing at all, so its clock for the end of a turn stands still
+
     async def hear(self, pcm: bytes) -> None:
         self._last_audio = self._clock()
+        if self.frozen:
+            return
         if self._renewing:
             self._held.append(pcm)
             del self._held[:-RENEW_BUFFER]

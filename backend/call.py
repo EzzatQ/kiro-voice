@@ -12,7 +12,7 @@ from array import array
 from collections.abc import Awaitable, Callable, Coroutine
 from typing import Any
 
-from . import aws, call_chip, prompts
+from . import aws, call_chip, prompts, unfinished
 from .call_floor import Floor, is_speech
 from .call_lines import Lines, Turn
 from .call_news import VOICE_BYTES, Item, NewsQueue
@@ -752,7 +752,10 @@ class Call:
         target, result, began, conversation = "", None, self._clock(), self._opened
         await self._send({**known, "status": "start"})
         try:
-            result = await self._result_of(call)
+            if await self._goes_on(call.name):
+                result = dict(unfinished.GOES_ON)
+            else:
+                result = await self._result_of(call)
             if self._desk is not None:
                 target = str(self._desk.tool_target(call.name, call.args, result) or "")
                 if call.name not in _CALL_TOOLS and (about := self._desk.about()) is not None:
@@ -798,6 +801,20 @@ class Call:
             self._spawn(self._quiet_later(self._played))
         else:
             await self._quiet()
+
+    async def _goes_on(self, tool: str) -> bool:
+        """TRIAL: a request whose last word leaves the sentence open waits a little. Does the owner speak on in that time?"""
+        if not unfinished.HOLD or tool not in unfinished.SENDS or self._desk is None:
+            return False
+        if not unfinished.unfinished(self._desk.last_words, self._config["language"][:2]):
+            return False
+        began = self._clock()
+        log.info("trial: a request waits, its sentence is open")
+        while self._live and self._clock() - began < unfinished.HOLD:
+            if self._floor.quiet_for < self._clock() - began:
+                return True
+            await self._sleep(0.1)
+        return False
 
     async def _result_of(self, call: links.Call) -> Any:
         if self._desk is not None and call.name in ("next_update", "stay_on_this"):
