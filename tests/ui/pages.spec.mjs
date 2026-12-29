@@ -33,21 +33,31 @@ everyLook((theme, size, look) => {
 
   test(`call page, ${look}`, async ({ page, open, problems }) => {
     await open({ theme, keys: 'saved' }, { size, call: CALL })
+    await expect(page.getByRole('region', { name: 'Needs you' })).toHaveCount(0)
+    await allRules(page, problems, 'the conversation alone')
+    await page.getByRole('button', { name: /^Needs you 7/ }).click()
     await expect(page.getByRole('region', { name: 'Needs you' }).getByText('Fix the login test')).toBeVisible()
     await allRules(page, problems, 'call page')
+    await page.getByRole('button', { name: /^Working 2/ }).click()
     await test.step('rows and cards', async () => {
       const middle = async (role, name) => { const b = await page.getByRole('region', { name: 'Working' }).getByRole(role, { name }).boundingBox(); return b.y + b.height / 2 }
       expect.soft(Math.abs(await middle('button', 'Talk to Speed up the build') - await middle('button', /^Speed up the build/)), 'a row keeps its Talk button beside the name').toBeLessThan(12)
       const card = (name) => page.getByRole('region', { name: 'On your screen' }).getByRole('button', { name }).evaluate((el) => getComputedStyle(el).backgroundColor)
       expect.soft(await card('The failing test'), 'the open card looks different from the others').not.toBe(await card('Release page'))
     })
+    await page.getByRole('region', { name: 'Needs you' }).getByRole('button', { name: /^Compare the three/ }).click()
+    await expect(page.getByRole('region', { name: 'On your screen' }).getByRole('heading', { name: 'Compare the three queue libraries' })).toBeVisible()
+    for (const rule of [nothingSideways, axe, scrollersReached, readable]) await rule(page, 'a result in full')
+    if (size.width > 760) await page.getByRole('button', { name: 'Sessions', exact: true }).click()
     await page.getByRole('tab', { name: 'History' }).click()
-    await page.getByRole('button', { name: 'Expand all' }).or(page.getByRole('button', { name: 'Collapse all' })).click()
-    for (const rule of [nothingSideways, axe, scrollersReached, readable]) await rule(page, 'history, cards folded')
+    for (const rule of [nothingSideways, axe, scrollersReached, readable]) await rule(page, 'history')
   })
 
   test(`empty call page, ${look}`, async ({ page, open, problems }) => {
     await open({ theme, keys: 'saved' }, { size })
+    await noErrors(problems, 'empty, the conversation alone')
+    for (const rule of [nothingSideways, axe, scrollersReached, readable]) await rule(page, 'empty, the conversation alone')
+    await page.getByRole('button', { name: /^(Show side|Needs you 0)/ }).click()
     await expect(page.getByText('Nothing needs you.')).toBeVisible()
     await noErrors(problems, 'empty call page')
     for (const rule of [nothingSideways, axe, scrollersReached, readable]) await rule(page, 'empty call page')

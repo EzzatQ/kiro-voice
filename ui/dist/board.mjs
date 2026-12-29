@@ -1,14 +1,12 @@
 // Everything next to the call: what needs the owner, what is being worked on, and Find and History.
 // Text from sessions is untrusted: it is only ever rendered as React text. An approval never gets an answer button.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.33'
-import { plain } from './plain.mjs?v=0.1.0+dev.20261229.33'
-import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.33'
-import { Chevron, Choices, Ghost, Icon, read, stillMotion, write } from './parts.mjs?v=0.1.0+dev.20261229.33'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
+import { plain } from './plain.mjs?v=0.1.0+dev.20261229.34'
+import { apiBase } from './link.mjs?v=0.1.0+dev.20261229.34'
+import { Chevron, Choices, Ghost, Icon } from './parts.mjs?v=0.1.0+dev.20261229.34'
 
 const h = React.createElement
-const LS_NEEDS = 'kiro-voice.needsYou'
-const LS_FOLDED = 'kiro-voice.folded'
 
 export const ago = (at, now = Date.now()) => {
   const m = Math.round((now / 1000 - at) / 60)
@@ -22,8 +20,8 @@ const RESULT = { done: ['check', 'Done'], failed: ['cross', 'Did not work'], sto
 
 // -- what needs the owner -----------------------------------------------------------------------------------------
 // One list for tasks and sessions. An item keeps its place while it waits; a new one goes to the end.
-const places = new Map() // id -> [order, open at first]
-const OPEN_FIRST = 3
+const places = new Map() // id -> its order
+const inPlace = (a, b) => places.get(a.id) - places.get(b.id)
 function asking(v, away) {
   const bot = (t) => (t.kind === 'bot' ? (v.bots.find((b) => b.id === t.target) || {}).name || t.target : '')
   const items = []
@@ -52,27 +50,10 @@ export function waiting(v) {
     if (i < 0) items.push({ ...item, chose: text })
     else if (items[i].fold === item.fold) items[i] = { ...items[i], chose: text }
   }
-  const first = places.size === 0
-  let opened = 0
-  for (const x of items) {
-    const was = places.get(x.id)
-    if (was && was.fold === x.fold) continue
-    const asks = !RESULT[x.kind]
-    places.set(x.id, { n: was ? was.n : places.size, fold: x.fold, open: asks && (!first || opened++ < OPEN_FIRST) })
-  }
-  return items.map((x) => ({ ...x, isNew: !!RESULT[x.kind], openFirst: places.get(x.id).open })).sort((a, b) => places.get(a.id).n - places.get(b.id).n)
+  for (const x of items) if (!places.has(x.id)) places.set(x.id, places.size)
+  return items.map((x) => ({ ...x, isNew: !!RESULT[x.kind] })).sort(inPlace)
 }
 export const forgetPlaces = () => places.clear()
-
-// Which cards the owner folded or opened. Remembered with the time of the question, so a new question opens again.
-export function useFolds() {
-  const [folds, setFolds] = useState(() => {
-    try { const x = JSON.parse(read(LS_FOLDED, '{}')); return Array.isArray(x) ? Object.fromEntries(x.map((id) => [id, 0])) : x && typeof x === 'object' ? x : {} } catch (_) { return {} }
-  })
-  const save = (patch) => { const next = Object.fromEntries(Object.entries({ ...folds, ...patch }).slice(-100)); write(LS_FOLDED, JSON.stringify(next)); setFolds(next) }
-  const isOpen = (x) => (x.fold in folds ? folds[x.fold] === 1 : x.openFirst)
-  return { isOpen, toggle: (x) => save({ [x.fold]: isOpen(x) ? 0 : 1 }), all: (items, open) => save(Object.fromEntries(items.map((x) => [x.fold, open ? 1 : 0]))) }
-}
 
 const MARK = { question: ['?', 'wait', 'Question'], approval: ['key', 'wait', 'Approval'], done: ['check', 'done', 'Done'], failed: ['cross', 'bad', 'Did not work'], stopped: ['cross', 'bad', 'Stopped'], working: ['', 'run', 'Working'] }
 export function Mark({ kind }) {
@@ -81,7 +62,7 @@ export function Mark({ kind }) {
 }
 
 // Answers one item: its buttons, and a line to type in.
-export function Answer({ item, api, onSent, navigate, small = false }) {
+export function Answer({ item, api, onSent, small = false }) {
   const [text, setText] = useState(() => store.drafts.get(item.fold) || '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -98,25 +79,13 @@ export function Answer({ item, api, onSent, navigate, small = false }) {
     !small && item.canType && h('form', { className: 'kv-type', onSubmit: (e) => { e.preventDefault(); send(text) } },
       h('div', { className: 'kv-field' },
         h('input', { value: text, 'aria-label': `Answer ${item.title}`, placeholder: item.choices.length ? 'Or type an answer' : 'Type an answer', onChange: (e) => type(e.target.value) }),
-        h('button', { type: 'submit', className: 'kv-go', disabled: busy || !text.trim(), 'aria-label': `Send answer to ${item.title}`, title: 'Send' }, h(Icon, { name: 'send' }))),
-      item.open && navigate && h('button', { type: 'button', className: 'kv-b text', 'aria-label': `Open: ${item.title}`, onClick: () => navigate(item.open) }, 'Open')),
+        h('button', { type: 'submit', className: 'kv-go', disabled: busy || !text.trim(), 'aria-label': `Send answer to ${item.title}`, title: 'Send' }, h(Icon, { name: 'send' })))),
     err && h('div', { role: 'alert', className: 'kv-err' }, err))
-}
-
-const LONG = 200
-function Result({ item, navigate }) {
-  const [all, setAll] = useState(false)
-  const long = item.text.length > LONG || item.text.split('\n').length > 3
-  return h('div', { className: 'kv-it-b' },
-    item.text && h('p', { className: 'kv-text' + (long && !all ? ' clip' : '') }, item.text),
-    h('div', { className: 'kv-acts' },
-      long && h('button', { type: 'button', className: 'kv-b', 'aria-expanded': all, onClick: () => setAll(!all) }, all ? 'Show less' : 'Read it'),
-      item.open && navigate && h('button', { type: 'button', className: 'kv-b' + (long ? ' text' : ''), 'aria-label': `Open: ${item.title}`, onClick: () => navigate(item.open) }, 'Open')))
 }
 
 // What the call has told of an update: '' when nothing is known.
 const HELD = { new: 'New', open: 'Heard, still open', unsure: 'Not confirmed' }
-function heldOf(v, item) {
+export function heldOf(v, item) {
   if (item.chose) return {}
   if (!v.flow) return item.isNew ? { says: HELD.new, fresh: true } : {}
   const mine = v.flow.waiting.filter((x) => (x.task ? x.task === item.task : x.key === item.to.session))
@@ -124,25 +93,30 @@ function heldOf(v, item) {
   return { says: HELD[state] || '', fresh: state === 'new', next: mine.includes(v.flow.next) }
 }
 
-function Item({ item, held = {}, open, onFold, about, api, navigate, onSent, onDismiss, err }) {
+// One item in full, on the screen beside the call.
+export function Focus({ item, held = {}, live, next, api, navigate, onSent, onDismiss, err }) {
   const asks = item.kind === 'question' || item.kind === 'approval'
-  const live = about && !item.chose
-  const body = item.chose ? h('p', { className: 'kv-text' }, `You chose: ${item.chose}`)
-    : !asks ? h(Result, { item, navigate })
-      : h('div', { className: 'kv-it-b' + (item.choices.length || item.canType ? ' two' : '') },
-        h('div', null, live && h('div', { className: 'kv-asks-now' }, h(Ghost), 'The voice is asking about this'),
-          item.text ? h('p', { className: 'kv-text' }, item.text) : item.kind === 'approval' && h('p', null, 'Wants to run a tool.')),
-        item.kind === 'approval' || !item.canType ? h('div', { className: 'kv-acts' }, item.open && navigate && h('button', { type: 'button', className: 'kv-b',
-          'aria-label': `${item.kind === 'approval' ? 'Open to approve' : 'Open to answer'}: ${item.title}`, onClick: () => navigate(item.open) }, item.kind === 'approval' ? 'Open to approve' : 'Open to answer'))
-          : h(Answer, { item, api, navigate, onSent }))
-  return h('li', { className: 'kv-it' + (live ? ' live' : '') }, h(Mark, { kind: item.chose ? 'working' : item.kind }),
-    h('div', { className: 'kv-it-in' },
-      h('button', { type: 'button', className: 'kv-it-t', 'aria-expanded': open, onClick: onFold },
-        h('strong', null, item.title), held.next && h('span', { className: 'kv-tag' }, 'Next'), held.says && h('small', { className: held.fresh ? 'new' : '' }, held.says),
-        h('small', null, item.chose ? 'Working' : RESULT[item.kind] ? RESULT[item.kind][1] : [item.by, ago(item.at)].filter(Boolean).join(', ')), h(Chevron)),
-      !item.chose && h('button', { type: 'button', className: 'kv-it-x', 'aria-label': `Dismiss ${item.title}`, title: 'Dismiss', onClick: onDismiss }, h(Icon, { name: 'cross' })),
-      err && h('div', { role: 'alert', className: 'kv-err' }, err),
-      open && body))
+  const about = [next || held.next ? 'Next' : '', MARK[item.kind][2], item.by, asks ? ago(item.at) : held.says].filter(Boolean).join(' · ')
+  const open = item.kind === 'approval' ? 'Open to approve' : asks && !item.canType ? 'Open to answer' : 'Open'
+  return h('div', { className: 'kv-focus', tabIndex: 0, role: 'group', 'aria-label': item.title },
+    h('div', { className: 'kv-focus-k' }, h(Mark, { kind: item.chose ? 'working' : item.kind }), h('small', null, item.chose ? 'Working' : about)), h('h3', null, item.title),
+    live && !item.chose && h('div', { className: 'kv-asks-now' }, h(Ghost), 'The voice is asking about this'),
+    item.chose ? h('p', { className: 'kv-text' }, `You chose: ${item.chose}`) : [
+      (item.text || item.kind === 'approval') && h('p', { key: 't', className: 'kv-text' }, item.text || 'Wants to run a tool.'),
+      asks && item.kind !== 'approval' && item.canType && h(Answer, { key: item.fold, item, api, onSent }),
+      h('div', { key: 'a', className: 'kv-acts' }, item.open && navigate && h('button', { type: 'button', className: 'kv-b', 'aria-label': `${open}: ${item.title}`, onClick: () => navigate(item.open) }, open),
+        h('button', { type: 'button', className: 'kv-b text', onClick: onDismiss }, 'Dismiss'))],
+    err && h('div', { role: 'alert', className: 'kv-err' }, err))
+}
+
+// One item as one line. A press opens it on the screen above.
+function Line({ item, held, on, live, onPick, onDismiss, err }) {
+  return h('li', { className: 'kv-q' + (on ? ' on' : '') + (live ? ' live' : '') }, h(Mark, { kind: item.chose ? 'working' : item.kind }),
+    h('button', { type: 'button', className: 'kv-q-t', 'aria-expanded': on, onClick: onPick }, h('strong', null, item.title), h('span', null, item.chose ? `You chose: ${item.chose}` : (item.text || (item.kind === 'approval' ? 'Wants to run a tool.' : '')).replace(/\s+/g, ' ').slice(0, 200))),
+    held.next && h('span', { className: 'kv-tag' }, 'Next'), held.says && h('small', { className: held.fresh ? 'new' : '' }, held.says),
+    h('small', null, item.chose ? 'Working' : RESULT[item.kind] ? RESULT[item.kind][1] : ago(item.at)),
+    !item.chose && h('button', { type: 'button', className: 'kv-it-x', 'aria-label': `Dismiss ${item.title}`, title: 'Dismiss', onClick: onDismiss }, h(Icon, { name: 'cross' })),
+    err && h('div', { role: 'alert', className: 'kv-err' }, err))
 }
 
 const UNDO_MS = 8000
@@ -150,9 +124,9 @@ const UNDO_MS = 8000
 function Gone({ item, onBack, err }) {
   const undo = useRef(null)
   useEffect(() => { undo.current.focus({ preventScroll: true }) }, [])
-  return h('li', { className: 'kv-it gone' }, h('span'), h('div', { className: 'kv-gone' },
+  return h('li', { className: 'kv-gone' },
     h('span', { role: 'status' }, h('b', null, item.title), ' dismissed. The session still waits.'), h('button', { ref: undo, type: 'button', className: 'kv-b', 'aria-label': `Undo: ${item.title}`, onClick: onBack }, 'Undo'),
-    err && h('div', { role: 'alert', className: 'kv-err' }, err)))
+    err && h('div', { role: 'alert', className: 'kv-err' }, err))
 }
 // The way back to what was dismissed.
 function Away({ list, onBack }) {
@@ -162,67 +136,35 @@ function Away({ list, onBack }) {
     open && h('ul', { 'aria-label': 'Dismissed' }, list.map((x) => h('li', { key: x.id }, h('span', null, x.title), h('button', { type: 'button', className: 'kv-b text', 'aria-label': `Bring back: ${x.title}`, onClick: () => onBack(x) }, 'Bring back')))))
 }
 
-// The list takes the height that is free beside the call; a line under it says how much is out of sight.
-// `onRows` hears how high all its rows are together.
-function Scroll({ children, count, onRows }) {
-  const ref = useRef(null)
-  const [below, setBelow] = useState(0)
-  const look = () => {
-    const el = ref.current
-    if (!el || !el.getBoundingClientRect) return
-    const bottom = el.getBoundingClientRect().bottom
-    const rows = el.lastElementChild ? el.lastElementChild.getBoundingClientRect().bottom - el.firstElementChild.getBoundingClientRect().top : 0
-    onRows(Math.ceil(rows))
-    // The line takes its room from the rows. Rows that fit without it are never cut for it, or it would keep itself there.
-    setBelow(rows <= el.parentElement.clientHeight + 1 ? 0 : [...el.children].filter((x) => x.getBoundingClientRect().bottom > bottom + 8).length)
-  }
-  useEffect(look)
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined' || !ref.current) return undefined
-    const seen = new ResizeObserver(look)
-    seen.observe(ref.current)
-    return () => seen.disconnect()
-  }, [count])
-  return h('div', { className: 'kv-list' }, h('ul', { ref, className: 'kv-scroll', onScroll: look }, children),
-    // Not a stop of the Tab key: the rows scroll the list by themselves, and this would vanish under the focus.
-    below > 0 && h('button', { type: 'button', tabIndex: -1, className: 'kv-more', onClick: () => ref.current.scrollBy({ top: ref.current.clientHeight - 80, behavior: stillMotion() ? 'auto' : 'smooth' }) }, `${below} more below`))
-}
-
-// However little room there is, this much of the list stays: 470px of rows and the line under them.
-const LEAST = 470
-const MORE_LINE = 33
-const HEADING = 42 // with its gap and the border of the list
-const AWAY = 30 // the line that leads to what was dismissed
-export function Needs({ v, items, api, navigate, onSent }) {
-  const [shown, setShown] = useState(() => read(LS_NEEDS, '1') !== '0')
-  const [rows, setRows] = useState(0)
-  const folds = useFolds()
+// What was dismissed a moment ago, and why a dismissal failed.
+export function useDismiss(api, onSent) {
   const [gone, setGone] = useState([])
   const [errs, setErrs] = useState({})
   const timers = useRef([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const drop = (x) => setGone((all) => all.filter((y) => y.fold !== x.fold))
-  const put = async (x, back) => {
+  const put = async (x, back = false) => {
     const wrong = await store.dismiss(api, x, back)
     setErrs((all) => ({ ...all, [x.fold]: wrong }))
     if (wrong) return
     if (back) drop(x)
-    else if (!x.isNew) { setGone((all) => [...all, x]); timers.current.push(setTimeout(() => drop(x), UNDO_MS)) }
+    else if (!x.isNew) { setGone((all) => [...all.filter((y) => y.fold !== x.fold), x]); timers.current.push(setTimeout(() => drop(x), UNDO_MS)) }
     onSent()
   }
-  const just = new Set(gone.map((x) => x.fold))
-  const list = [...items.filter((x) => !just.has(x.fold)), ...gone].sort((a, b) => places.get(a.id).n - places.get(b.id).n)
-  const away = dismissed(v).filter((x) => !just.has(x.fold))
-  const foot = h(Away, { list: away, onBack: (x) => put(x, true) })
-  const none = !items.some(folds.isOpen)
-  const left = items.filter((x) => !x.chose && !just.has(x.fold)).length
-  if (!list.length) return h('section', { 'aria-label': 'Needs you' }, h('div', { className: 'kv-sec' }, h('h2', { className: 'big' }, 'Needs you')), h('div', { className: 'kv-list kv-none' }, 'Nothing needs you.'), foot)
-  return h('section', { className: 'kv-needs', style: { minHeight: shown ? HEADING + (away.length ? AWAY : 0) + (rows > LEAST ? Math.min(rows, LEAST + MORE_LINE) : rows) : undefined }, 'aria-label': 'Needs you' },
-    h('div', { className: 'kv-sec' },
-      h('h2', { className: 'big' }, h('button', { type: 'button', className: 'kv-fold', 'aria-expanded': shown, onClick: () => { write(LS_NEEDS, shown ? '0' : '1'); setShown(!shown) } },
-        h(Chevron), h('span', null, 'Needs you', h('i', null, ' ', left)))),
-      shown && items.length > 1 && h('button', { type: 'button', className: 'kv-b text', onClick: () => folds.all(items, none) }, none ? 'Expand all' : 'Collapse all')),
-    shown && h(Scroll, { count: list.length, onRows: setRows }, list.map((x) => just.has(x.fold) ? h(Gone, { key: x.id, item: x, err: errs[x.fold], onBack: () => put(x, true) }) : h(Item, { key: x.id, onDismiss: () => put(x), err: errs[x.fold], item: x, held: heldOf(v, x), open: folds.isOpen(x), onFold: () => folds.toggle(x), about: !!v.about && v.about === x.task, api, navigate, onSent }))), shown && foot)
+  return { gone, errs, put }
+}
+
+// The same Undo where the list is not in sight.
+export const Undo = ({ away }) => away.gone.length > 0 && h('ul', { className: 'kv-list kv-undo' }, away.gone.map((x) => h(Gone, { key: x.id, item: x, err: away.errs[x.fold], onBack: () => away.put(x, true) })))
+
+export function Needs({ v, items, away, sel, onPick }) {
+  const just = new Set(away.gone.map((x) => x.fold))
+  const list = [...items.filter((x) => !just.has(x.fold)), ...away.gone].sort(inPlace)
+  const foot = h(Away, { list: dismissed(v).filter((x) => !just.has(x.fold)), onBack: (x) => away.put(x, true) })
+  const left = list.filter((x) => !x.chose && !just.has(x.fold)).length
+  return h('section', { className: 'kv-needs', 'aria-label': 'Needs you' }, h('div', { className: 'kv-sec' }, h('h2', null, 'Needs you', list.length > 0 && h('i', null, ' ', left))),
+    !list.length ? h('div', { className: 'kv-list kv-none' }, 'Nothing needs you.') : h('ul', { className: 'kv-list' }, list.map((x) => (just.has(x.fold) ? h(Gone, { key: x.id, item: x, err: away.errs[x.fold], onBack: () => away.put(x, true) })
+      : h(Line, { key: x.id, item: x, held: heldOf(v, x), on: sel === x.id, live: !!v.about && v.about === x.task && !x.chose, onPick: () => onPick(x.id), onDismiss: () => away.put(x), err: away.errs[x.fold] })))), foot)
 }
 
 // -- rows ---------------------------------------------------------------------------------------------------------
@@ -284,6 +226,15 @@ function Find({ v, api, navigate, talk }) {
       !q && total > sessions.length && h('button', { type: 'button', className: 'kv-more', onClick: () => input.current.focus() }, `${total} sessions. Type to search them all.`)))
 }
 
+// What is worked on, in one line; a press shows the rows.
+export const workOf = (v) => [...v.tasks.filter((t) => t.status === 'working'), ...v.sessions.filter((s) => s.state === 'working')].map((x) => x.title)
+export function WorkLine(props) {
+  const [open, setOpen] = useState(false)
+  const all = workOf(props.v)
+  if (open) return h(Working, props)
+  return all.length > 0 && h('button', { type: 'button', className: 'kv-workline', onClick: () => setOpen(true) }, h('span', { className: 'kv-mk run', 'aria-hidden': 'true' }), h('b', null, `Working ${all.length}`), h('span', null, all.join(', ')), h(Chevron))
+}
+
 // -- what happened ------------------------------------------------------------------------------------------------
 const day = (d) => d.toDateString()
 const hour = (at) => { const d = new Date(at * 1000); return day(d) === day(new Date()) ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) }
@@ -292,6 +243,12 @@ export function happened(v) {
   const told = v.tasks.filter((t) => t.told && RESULT[t.status] && !events.some((e) => e.key === t.target))
     .map((t) => ({ id: t.id, at: t.updated, name: t.title, line: RESULT[t.status][1] + (t.detail ? ': ' + plain(t.detail).replace(/\s+/g, ' ').slice(0, 160) : ''), open: placeOfTask(t) }))
   return [...events, ...told].sort((a, b) => b.at - a.at)
+}
+// The newest of it, where there is nothing else to show.
+export function Since({ v, active }) {
+  const all = happened(v).filter((e) => active || !v.past.at || e.at > v.past.at).slice(0, 6)
+  return all.length > 0 && h('div', { className: 'kv-since', tabIndex: 0, role: 'region', 'aria-label': 'Lately' }, h('h3', { className: 'kv-lab' }, !active && v.past.at ? 'Since your last call' : 'Lately'),
+    h('ul', null, all.map((e) => h('li', { key: e.id, className: 'kv-ev' }, h('time', null, hour(e.at)), h('div', null, h('span', null, e.name), h('p', null, e.line))))))
 }
 function History({ v, navigate }) {
   const all = happened(v)
@@ -329,44 +286,38 @@ export const CSS = `
 .kv-list{overflow:hidden;background:var(--card,transparent);border:1px solid var(--border,#8886);border-radius:12px;container:kvl / inline-size}
 .kv-list.grow{overflow-y:auto;scrollbar-width:thin}
 .kv-none,.kv .kv-list .kv-none{padding:18px 16px;overflow-wrap:anywhere}
-.kv-scroll{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
-.kv-needs,.kv-needs>.kv-list{display:flex;flex-direction:column}
-.kv-needs>.kv-list{flex:0 1 auto;min-height:0}
-.kv-needs .kv-sec,.kv-needs .kv-more{flex:none}
-.phone .kv-needs>.kv-list{max-height:${LEAST + MORE_LINE + 2}px}
-.kv-it{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 12px;padding:12px 16px}
-.kv-it+.kv-it,.kv-row+.kv-row,.kv-ev+.kv-ev{border-top:1px solid var(--border,#8886)}
-.kv-it.live{background:var(--accent-subtle,transparent)}
-.kv-it.live::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#8238f7)}
+.kv-q+.kv-q,.kv-gone+li,.kv-q+.kv-gone,.kv-row+.kv-row,.kv-ev+.kv-ev{border-top:1px solid var(--border,#8886)}
+.kv-q{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:44px;padding:0 6px 0 14px}
+.kv-q.on,.kv-q.live{background:var(--accent-subtle,transparent)}
+.kv-q.live::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,#8238f7)}
+.kv .kv-q-t{flex:1;min-width:0;align-self:stretch;display:flex;gap:10px;align-items:center;padding:0;border:0;background:none;text-align:left}
+.kv-q-t>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv-q-t strong{flex:0 1 auto;max-width:65%;font-weight:600;color:var(--text-strong,inherit)}
+.kv-q-t span{flex:1 1 0;font-size:13px;color:var(--muted,inherit)}
+.kv-q-t:hover strong{text-decoration:underline}
+.kv-q small{flex:none}
+.kv-q .new{color:var(--text-strong,inherit);font-weight:600}
+.kv-q .kv-err,.kv-gone .kv-err{flex-basis:100%;padding-bottom:8px}
 .kv-mk{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;font-size:12px;line-height:1;font-weight:700}
 .kv-mk .kv-ic{width:14px;height:14px;stroke-width:2.2}
 .kv-mk.wait{background:var(--warn-subtle,transparent);color:color-mix(in srgb,var(--warn,#a80) 55%,var(--text-strong,CanvasText))}
 .kv-mk.bad{color:var(--danger,#c33)}
 .kv-mk.run::before{content:'';width:12px;height:12px;border-radius:50%;border:2.5px solid var(--border-strong,#888);border-top-color:var(--text,CanvasText);border-right-color:var(--text,CanvasText)}
-.kv .kv-it-t{display:flex;align-items:baseline;gap:10px;width:100%;padding:0;border:0;background:none;text-align:left}
-.kv-it-t strong{flex:1;min-width:0;font-weight:600;color:var(--text-strong,inherit);overflow-wrap:anywhere}
-.kv-it-t small{flex:none;max-width:45%}
-.kv-it-t .new{color:var(--text-strong,inherit);font-weight:600}
-.kv-it-t .kv-chev{align-self:center;color:var(--muted,inherit)}
-.kv-it-in{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
-.kv-it-in>:not(.kv-it-t,.kv-it-x){grid-column:1/-1}
-.kv .kv-it-x{display:grid;place-items:center;width:32px;height:32px;margin:-6px -10px -6px 4px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted,inherit)}
+.kv .kv-it-x{display:grid;flex:none;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted,inherit)}
 .kv .kv-it-x:hover{background:var(--bg-hover,rgba(128,128,128,.2));color:var(--text-strong,inherit)}
 .kv-it-x .kv-ic{width:16px;height:16px}
-.kv-gone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.kv-gone{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;padding:5px 8px 5px 44px}
+.kv-undo{flex:none}
+.kv-undo .kv-gone{padding-left:14px}
 .kv-gone span{flex:1;min-width:0;overflow-wrap:anywhere}
 .kv-away{flex:none;padding-top:8px;font-size:13px}
 .kv .kv-away .kv-fold{font-weight:400;color:var(--muted,inherit)}
 .kv-away li{display:flex;align-items:center;gap:12px;padding-left:20px}
 .kv-away li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kv-it-b{display:grid;gap:10px;margin-top:4px}
-.kv-it-b>div{min-width:0}
 .kv-text{max-width:72ch;white-space:pre-line;overflow-wrap:anywhere}
-.kv-text.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.kv-answer{display:grid;gap:10px}
+.kv-answer{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .kv-type{display:flex;align-items:center;gap:8px}
 .kv-type .kv-field{flex:1;min-width:0;max-width:420px}
-@container kvl (min-width:660px){.kv-it-b.two{grid-template-columns:minmax(0,1fr) minmax(280px,46%);gap:12px 28px;align-items:start}}
 .kv-asks-now{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--text-strong,inherit)}
 .kv-asks-now .kv-ghost{width:16px;height:16px}
 .kv-err{color:var(--danger-text,color-mix(in srgb,var(--danger,#c33) 55%,var(--text,#000)));font-size:13px;overflow-wrap:anywhere}
@@ -375,6 +326,7 @@ export const CSS = `
 .kv-list :focus-visible{outline-offset:-2px}
 .kv-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 8px 4px 16px}
 .kv-row.on{background:var(--accent-subtle,transparent)}
+.kv .kv-row.on small,.kv .kv-q:is(.on,.live) :is(small,span:not(.kv-mk,.kv-tag)){color:var(--text,inherit)}
 .kv .kv-row-t{display:flex;flex-direction:column;flex:1;min-width:0;padding:0;border:0;background:none;text-align:left}
 .kv-row-t>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kv-row-t:hover:not(:disabled)>span{text-decoration:underline}
@@ -394,5 +346,13 @@ export const CSS = `
 .kv .kv-ev-n{padding:0;border:0;background:none;text-align:left;overflow-wrap:anywhere}
 .kv .kv-ev-n:hover{text-decoration:underline}
 .kv .kv-lab{padding:10px 16px 4px;font-size:12px;line-height:16px;font-weight:400;color:var(--muted,inherit)}
-@container kv (max-width:520px){.kv .kv-it-x{width:44px;height:44px;margin:-12px -14px -12px 0}.kv-row{min-height:56px}.kv .kv-talk{width:44px;height:44px}}
+.kv-focus{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;padding:18px 20px;overflow-y:auto;scrollbar-width:thin}
+.kv-focus-k{display:flex;align-items:center;gap:8px}
+.kv .kv-focus h3{font-size:18px;line-height:24px;font-weight:600;color:var(--text-strong,inherit);overflow-wrap:anywhere}
+.kv .kv-workline{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--border,#8886);border-radius:12px;background:var(--card,transparent);text-align:left}
+.kv-workline b{font-weight:600;color:var(--text-strong,inherit)}
+.kv-workline span:not(.kv-mk){flex:1;min-width:0;color:var(--muted,inherit);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv-since .kv-ev{grid-template-columns:66px minmax(0,1fr);padding-left:4px}
+.kv .kv-since .kv-lab{padding-left:4px}
+@container kv (max-width:520px){.kv-q{min-height:56px}.kv .kv-q-t{flex-direction:column;gap:0;align-items:stretch;justify-content:center}.kv-q-t strong{max-width:100%}.kv-q-t span{flex:none}.kv .kv-it-x{width:44px;height:44px}.kv-row{min-height:56px}.kv .kv-talk{width:44px;height:44px}}
 `

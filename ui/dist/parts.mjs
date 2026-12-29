@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.1.0+dev.20261229.33'
-import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.33'
+import * as store from './store.mjs?v=0.1.0+dev.20261229.34'
+import { listOutputs } from './devices.mjs?v=0.1.0+dev.20261229.34'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -22,6 +22,7 @@ export function showFocused({ target }) {
 }
 
 const ICONS = {
+  page: 'M6 3.500h8l4 4v13H6zM9 12h6M9 16h6',
   mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   micOff: 'M9 9v2a3 3 0 0 0 4.6 2.5M15 10V6a3 3 0 0 0-5.7-1.3M5.5 11a6.5 6.5 0 0 0 10 5.5M18.5 11a6.5 6.5 0 0 1-.7 2.9M12 17.5V21M4 3l16 17',
   pause: 'M9 5.5v13M15 5.5v13', resume: 'M8 5.5v13l10.500-6.500z', more: 'M6 12h.01M12 12h.01M18 12h.01',
