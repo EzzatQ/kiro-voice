@@ -14,8 +14,8 @@
 
 ### Changed
 
-- A message to a busy Bot, or to a busy session that Kiro Voice did not start, now waits in Kiro Voice and appears in that chat when its turn is over. Kiro Crew does not let an app take such a message back once it is in the chat's own queue. It outlives the call and a restart; after three hours, or if it cannot go out, the voice tells you that it was not sent.
 - **The conversation has the whole page.** The rest stands behind one button: what the voice shows or what waits for you in full, then Needs you with one line each, and what is being worked on. It opens by itself for a new question, a new approval or something the voice shows, and goes when that is settled, but never while you type or read back. Find and History are behind "Sessions". On a phone the same opens between the conversation and the keys, in place of the two tabs.
+- A message to a busy Bot, or to a busy session that Kiro Voice did not start, now waits in Kiro Voice and appears in that chat when its turn is over. Kiro Crew does not let an app take such a message back once it is in the chat's own queue. It outlives the call and a restart; after three hours, or if it cannot go out, the voice tells you that it was not sent.
 - A new logo: the purple call card with its eyes and waves.
 - The call page, the small control and the Voice tab show the new logo: its waves move with the sound, and buttons, links, ticks and highlights have the same purple. The app no longer takes the accent colour of the dashboard, which is green by default.
 - The README has a short demo video and a table of contents.

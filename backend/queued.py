@@ -235,7 +235,8 @@ class QueueTools:
         if not waiting:
             nothing = await self._nothing(key)
             return self._result(key, waiting=0, say=nothing["say"])
-        return self._result(key, waits_for=fence(name, 100), waiting=len(waiting), messages=_listed(waiting))
+        return self._result(key, waits_for=fence(name, 100), waiting=len(waiting), messages=_listed(waiting),
+                            say="Name each message in a few words, not only how many there are.")
 
     async def _t_cancel_queued(self, args: dict[str, Any]) -> dict[str, Any]:
         found = await self._whose_queue(args.get("task_id"))
@@ -265,9 +266,10 @@ class QueueTools:
             self.ledger.outbox.of(key)[0].began = True
             self.ledger.save()
         late = len(chosen) - len(gone)
+        task = self._latest_task(key)
+        rest = f", and how many still wait ({len(left)})." if left else ", and that the work before it goes on." if task and task.status == "working" else "."
         return self._result(key, status="cancelled", waits_for=fence(name, 100), cancelled=_listed(gone), still_waiting=len(left),
-                            **({"too_late_for": late} if late else {}), say="Say in one short sentence what was cancelled" + (
-                                ", and that the work before it goes on." if (task := self._latest_task(key)) and task.status == "working" else "."))
+                            **({"too_late_for": late} if late else {}), say="Say in one short sentence what was cancelled" + rest)
 
     async def _t_merge_queued(self, args: dict[str, Any]) -> dict[str, Any]:
         found = await self._whose_queue(args.get("task_id"))

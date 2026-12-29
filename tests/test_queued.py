@@ -143,14 +143,17 @@ class ForABot(Base):
         out = await self.do("cancel_queued", which="the last one")
         self.assertEqual((out["status"], out["still_waiting"]), ("cancelled", 1))
         self.assertIn("noise level", out["cancelled"])
-        self.assertIn("the work before it goes on", out["say"])
+        self.assertIn("still wait (1)", out["say"])
         for _ in range(3):
             self.gw.answer(BOT, "ok")
             await self.o.poll()
         self.assertEqual(self.sent(BOT), ["Compare three projectors", "Add their prices"])
 
     async def test_all_are_cancelled_and_the_running_answer_is_still_told(self):
-        self.assertEqual((await self.do("cancel_queued", task_id="Research", which="all"))["still_waiting"], 0)
+        self.assertIn("Name each message", (await self.do("list_queued"))["say"])
+        out = await self.do("cancel_queued", task_id="Research", which="all")
+        self.assertEqual(out["still_waiting"], 0)
+        self.assertIn("the work before it goes on", out["say"])
         self.gw.answer(BOT, "Here are three.")
         await self.o.poll()
         self.assertEqual((self.news, len(self.gw.sent)), ([("done", "Here are three.")], 1))
