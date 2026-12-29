@@ -210,7 +210,7 @@ class NewsQueue:
     def voice_words(self, text: str, **how: Any) -> None:
         if self._telling is not None:
             self._telling.said.add(text, **how)
-        elif self._rest is not None:
+        elif self._rest is not None and self._rest.began is not None:       # before its sound: the late caption of what was cut off
             self._rest.said.add(text, **how)
 
     def owner_words(self) -> None:
