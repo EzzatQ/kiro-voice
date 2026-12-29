@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- The voice no longer says twice in a row that something is on your screen.
 - "Back to Kiro Voice" no longer leads straight back to the session when the name was misheard.
 - Asked what it would choose, the voice of a session or Bot no longer makes up an answer. It tells what the session wrote, or asks the session.
 - The waves at the top of the call are smooth again in a wide window.

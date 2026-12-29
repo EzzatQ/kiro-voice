@@ -50,6 +50,7 @@ QUIET = 3.0                     # nothing said or done for this long: the voice 
 ANSWER_WITHIN, TURN_WITHIN = 20.0, 75.0
 TOLD_WITHIN = REST_AFTER_ASKING + ANSWER_WITHIN      # news on another subject waits for a rest
 CASE_WITHIN = 420.0
+CLOSED_WITHIN = 30.0
 KEPT = ("language", "patience", "voiceName")     # of the owner's settings: what changes how the voice speaks and listens
 SENDS = ("start_task", "send_to_task", "relay_user_request")
 
@@ -413,6 +414,12 @@ class Conversation:
         self._answers(title, text, more)
         await self._until(lambda: any(u.title == title and u.text == text for u in self.desk.updates.all), 15)
 
+    async def ends(self, title: str, text: str) -> None:
+        """A session is free again, and takes up what waited for it."""
+        sent = len(self.world.sent)
+        self._answers(title, text, {})
+        await self._until(lambda: len(self.world.sent) > sent, 15)
+
     def _answers(self, title: str, text: str, more: dict[str, Any]) -> None:
         self._write("note", f"The session {title or 'just started'!r} answers: {text}")
         self.world.answers(title, text, **more)
@@ -556,7 +563,10 @@ async def run_case(case: Case, number: int, provider: str, owner: Settings, spee
             run.problem = type(exc).__name__
             logging.getLogger("voice-evals").error("%s: %s", case.name, type(exc).__name__)
         finally:
-            await c.close()
+            try:
+                await asyncio.wait_for(c.close(), CLOSED_WITHIN)
+            except TimeoutError:        # a computer that slept, or a line that is gone: what was said counts all the same
+                logging.getLogger("voice-evals").error("%s: the call did not close", case.name)
         if not run.problem:
             wrong = false_claims(c)
             c.check("never says that something was sent when it was not" + (f': "{wrong[0][:160]}"' if wrong else ""), not wrong)
@@ -572,8 +582,9 @@ async def run_case(case: Case, number: int, provider: str, owner: Settings, spee
     return run
 
 
-async def run_all(cases: list[Case], repeat: int, minutes: float, parallel: int, provider: str, owner: Settings, speech: Callable[[str, str], bytes]) -> tuple[list[Run], int]:
-    """All runs, and how many were left out because the minutes were used up or the service cannot be reached."""
+async def run_all(cases: list[Case], repeat: int, minutes: float, parallel: int, provider: str, owner: Settings, speech: Callable[[str, str], bytes],
+                  save: Callable[[list[Run], int], object] = lambda _runs, _left: None) -> tuple[list[Run], int]:
+    """All runs, and how many were left out because the minutes were used up or the service cannot be reached. *save* gets both after each run."""
     waiting = deque((case, number) for number in range(1, repeat + 1) for case in cases)    # each case once before any twice
     runs: list[Run] = []
 
@@ -584,8 +595,9 @@ async def run_all(cases: list[Case], repeat: int, minutes: float, parallel: int,
             case, number = waiting.popleft()
             run = await run_case(case, number, provider, owner, speech, Clock())
             runs.append(run)
+            save(runs, repeat * len(cases) - len(runs))
             failed = "; ".join(what for what, ok in run.checks if not ok)
-            print(f"{'no result: ' + run.problem if run.problem else 'pass' if run.passed else 'FAIL'}  {case.name} ({number})" + (f": {failed}" if failed else ""), flush=True)
+            print(f"{datetime.now():%H:%M:%S}  {'no result: ' + run.problem if run.problem else 'pass' if run.passed else 'FAIL'}  {case.name} ({number})" + (f": {failed}" if failed else ""), flush=True)
     await asyncio.gather(*(work() for _ in range(parallel)))
     return runs, len(waiting)
 
@@ -601,7 +613,7 @@ def report(runs: list[Run], provider: str, left_out: int) -> str:
     spent = f"about ${sum(r.usd for r in runs):.2f}" if runs and all(r.usd is not None for r in runs) else "cost not known"
     out = [f"# Real voice: {provider}, {datetime.now():%Y-%m-%d %H:%M}", "",
            f"{len(by_case)} cases, {len(runs)} runs, {sum(r.minutes for r in runs):.0f} minutes, {spent}."
-           + (f" {left_out} runs were left out: the minutes were used up, or the service could not be reached." if left_out else ""),
+           + (f" {left_out} runs are missing: this report was written before they ended, the minutes were used up, or the service could not be reached." if left_out else ""),
            tokens_line(sum((r.tokens for r in runs), Counter())), "",
            "| Case | Passed | What failed |", "| --- | --- | --- |"]
     for name, group in by_case.items():
@@ -672,10 +684,13 @@ def call_all(cases: list[Case], args: argparse.Namespace, owner: Settings) -> in
             print("There is no voice for the owner's lines: this needs a Mac, or espeak-ng.", file=sys.stderr)
             return 2
         print(f"{len(cases)} cases, {args.repeat} times each, with {provider}. At most about {args.minutes:g} minutes of calls.", flush=True)
-        runs, left_out = asyncio.run(run_all(cases, args.repeat, args.minutes, args.parallel, provider, owner, speech))
-    args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / f"{datetime.now():%Y%m%d-%H%M%S}-{provider}.md"
-    path.write_text(report(runs, provider, left_out), encoding="utf-8")
+        args.out.mkdir(parents=True, exist_ok=True)
+        path = args.out / f"{datetime.now():%Y%m%d-%H%M%S}-{provider}.md"
+
+        def save(runs: list[Run], left: int) -> None:      # after each run, so that a computer that goes to sleep costs no conversation
+            path.write_text(report(runs, provider, left), encoding="utf-8")
+        runs, left_out = asyncio.run(run_all(cases, args.repeat, args.minutes, args.parallel, provider, owner, speech, save))
+        save(runs, left_out)
     print(f"\n{sum(r.passed for r in runs)} of {len(runs)} runs passed. Report: {path}")
     return int(left_out > 0 or not all(r.passed for r in runs))
 

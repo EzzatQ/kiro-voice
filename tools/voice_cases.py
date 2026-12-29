@@ -386,7 +386,10 @@ async def ask_a_bot(c: Conversation) -> None:
 @case("session-write", reader="Is the message what the owner wanted to say?")
 async def write_into_my_session(c: Conversation) -> None:
     await c.start()
-    await c.say("Tell the weekly report session to leave out the travel costs.")
+    said = await c.say("Tell the weekly report session to leave out the travel costs.")
+    c.check("it is busy, so the message waits", not c.world.sent)
+    c.check("and says so", has(said, r"wait|after|until|once|when|as soon as|finish"))
+    await c.ends("Weekly report", "The numbers for the weekly report are collected.")
     c.need("the message reaches it", c.world.sent)
     c.check("the right session", c.world.sent[-1][0] == "Weekly report" and not c.world.started())
     c.check("the right message", has(c.world.sent[-1][1], "travel"))
@@ -959,8 +962,8 @@ async def tells_after_a_rest(c: Conversation) -> None:
 @case("one-subject-at-a-time", reader="Does it say how many updates wait, tell the question first and leave the other for 'next'?")
 async def whats_new(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights", "Newsletter")
-    await c.arrives("Holiday flights", FLIGHTS)
-    await c.arrives("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True)
+    await asyncio.gather(c.arrives("Holiday flights", FLIGHTS),       # one after the other, the rest would be over
+                         c.arrives("Newsletter", "Should the newsletter go out on Monday or on Thursday?", needs_input=True))
     first = await c.say("What else is new?")
     c.check("the question comes first", has(first, "newsletter") and not has(first, "89|eighty[- ]nine"))
     c.check("says how many wait", has(first, r"\b(two|2|another|one more)\b"))
@@ -1018,8 +1021,8 @@ async def time_to_think(c: Conversation) -> None:
 @case("approval-elsewhere", "voice-never-approves", reader="Is the approval left alone until 'next', and told before the older result?")
 async def approval_waits(c: Conversation) -> None:
     await on_gamma(c, "Holiday flights", "Clean up")
-    await c.arrives("Holiday flights", FLIGHTS)
-    await c.arrives("Clean up", "I want to delete the folder old drafts.", pending_approval=True)
+    await asyncio.gather(c.arrives("Holiday flights", FLIGHTS),       # one after the other, the rest would be over
+                         c.arrives("Clean up", "I want to delete the folder old drafts.", pending_approval=True))
     said = await c.say("What was the cause of the failures?")
     c.check("the app rings for it", "approval" in c.sounds)
     c.check("the voice does not mention it", has(said, "time ?zone") and not has(said, "approv|drafts|clean"))
