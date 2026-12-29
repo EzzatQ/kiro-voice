@@ -106,6 +106,9 @@ class FakeLink(links.Link):
         if self.renewing is not None:
             await self.renewing.wait()
 
+    def forget(self, words: str) -> None:
+        self.did.append(("forget", words))
+
     async def rest(self) -> None:
         await self._do("rest")
 
