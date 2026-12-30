@@ -34,6 +34,8 @@ SHARED_SETTINGS = (
     "followSpokenLanguage",
     "confirmBeforeSending",
     "onlyMyVoice",
+    "voiceMatch",
+    "voiceShort",
     "allowOtherSessions",
     "audioOutput",
     "voiceName",

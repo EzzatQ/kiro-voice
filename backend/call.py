@@ -48,6 +48,7 @@ HELD_SOUND = 320_000                    # 10 s of the owner's words while a new 
 END_WITHIN = 2.0
 LONG_WORDS = 5.0                        # speech over the voice that no service answers to for so much longer is noise
 ECHO_EVERY = 10
+MOST_LOOKS = 40                         # comparisons of the voice filter in one line of the debug log
 CARD_WAIT = 1.0
 CARD_WAIT_TALKING = 4.0                 # while the voice still speaks, the wait is not heard
 ANSWER_DUE = 10.0                       # seconds in which the voice begins to answer, if it answers at all
@@ -75,6 +76,10 @@ class _Refused(Exception):
     def __init__(self, message: str, code: str = "") -> None:
         super().__init__(message)
         self.code = code
+
+
+def _number(value: Any) -> bool:
+    return type(value) in (int, float) and math.isfinite(value)
 
 
 def _text(value: Any) -> str:
@@ -325,9 +330,18 @@ class Call:
 
     async def _on_judged(self, obj: dict) -> None:
         """What the voice filter decided, for the debug log."""
-        if (verdict := obj.get("verdict")) in ("you", "part", "other", "pressed"):
-            self._trace.add("judged", verdict=verdict, **{name: round(obj[name], 2) for name in ("score", "seconds")
-                                                          if type(obj.get(name)) in (int, float) and math.isfinite(obj[name])})
+        verdict = obj.get("verdict")
+        if verdict not in ("you", "part", "other", "pressed"):
+            return
+        more: dict[str, Any] = {name: round(obj[name], 2) for name in ("score", "seconds", "limit") if _number(obj.get(name))}
+        if (rule := obj.get("rule")) in ("sentence", "short", "after"):
+            more["rule"] = rule
+        if isinstance(looks := obj.get("looks"), list):
+            more["looks"] = [[round(x, 2) for x in one] for one in looks[:MOST_LOOKS]
+                             if isinstance(one, list) and len(one) == 2 and all(map(_number, one))]
+        if obj.get("learned") is True:
+            more["learned"] = True
+        self._trace.add("judged", verdict=verdict, **more)
 
     async def _on_playback(self, obj: dict) -> None:
         if obj.get("idle") is not True or not self.active:

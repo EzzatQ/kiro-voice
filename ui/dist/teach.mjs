@@ -1,19 +1,17 @@
 // Teaches the app the owner's voice. The recording stays in this page and is thrown away; only the voice print is kept.
 import React, { useEffect, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
-import { Mic } from './call-audio.mjs?v=0.2.0+dev.20261229.4'
-import { Icon, LS_MIC, errText, read } from './parts.mjs?v=0.2.0+dev.20261229.4'
-import { MODEL, openModel } from './voice-model.mjs?v=0.2.0+dev.20261229.4'
-import { Ear, O } from './only-me.mjs?v=0.2.0+dev.20261229.4'
-import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.2.0+dev.20261229.4'
-import { kind } from './voice-filter.mjs?v=0.2.0+dev.20261229.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261230.4'
+import { Mic } from './call-audio.mjs?v=0.2.0+dev.20261230.4'
+import { Icon, LS_MIC, errText, read } from './parts.mjs?v=0.2.0+dev.20261230.4'
+import { MODEL, openModel } from './voice-model.mjs?v=0.2.0+dev.20261230.4'
+import { Ear } from './only-me.mjs?v=0.2.0+dev.20261230.4'
+import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.2.0+dev.20261230.4'
+import { kind } from './voice-filter.mjs?v=0.2.0+dev.20261230.4'
 
 const h = React.createElement
 const NEED = 120       // frames of speech: 12 s
 const PIECE = 30       // each of them makes one print, and their middle is the voice
 const SAME = 0.6       // a piece less alike than this was somebody else, or noise
-const TRY = 20         // frames of speech in the sentence that tries it
-const PAUSE = 7        // frames of quiet that end it
 const QUIET_FRAMES = 80
 export const READ = 'On most mornings I make a list of what has to be done, and by noon half of it has changed. A short walk helps me think. '
   + 'When I come back, I start with the smallest thing on the list, because finishing something feels good. The rest can wait until after lunch.'
@@ -29,7 +27,7 @@ export async function printOf(frames, print) {
 // `begin`: the owner has already said yes, so it begins with where to go. `onCancel` is for them to change their mind there.
 export function Teach({ api, begin = false, again = false, onDone, onCancel, busy = false }) {
   const rest = begin ? 'place' : ''
-  const [at, setAt] = useState(rest)      // '', place, open, read, make, try
+  const [at, setAt] = useState(rest)      // '', place, open, read, make
   const [done, setDone] = useState(0)
   const [say, setSay] = useState('')
   const [err, setErr] = useState('')
@@ -40,7 +38,7 @@ export function Teach({ api, begin = false, again = false, onDone, onCancel, bus
   useEffect(() => { if (at && box.current && box.current.scrollIntoView) box.current.scrollIntoView({ block: 'nearest' }) }, [at])     // in a low window the button would be out of sight
   const start = async () => {
     stop()
-    const r = run.current = { mic: null, ear: new Ear(), frames: [], voice: null, quiet: 0, still: 0, step: 'read' }
+    const r = run.current = { mic: null, ear: new Ear(), frames: [], still: 0, step: 'read' }
     const mine = () => run.current === r
     const fail = (text) => { if (!mine()) return; stop(); setAt(rest); setErr(text) }
     setErr(''); setSay(''); setDone(0); setAt('open')
@@ -49,31 +47,25 @@ export function Teach({ api, begin = false, again = false, onDone, onCancel, bus
     const made = async () => {
       r.step = 'make'
       setAt('make')
-      r.voice = await printOf(r.frames, print)
+      if (r.mic) r.mic.close()
+      const voice = await printOf(r.frames, print)
       if (!mine()) return
-      if (!r.voice) { fail('This did not sound like one voice. Find a quiet place, then try again.'); return }
-      Object.assign(r, { frames: [], quiet: 0, step: 'try' })
-      setAt('try')
-    }
-    const tried = async () => {
-      r.step = 'make'
-      const score = alike(await print(join(r.frames)), r.voice)
+      if (!voice) { fail('This did not sound like one voice. Find a quiet place, then try again.'); return }
+      const view = await api.put(`${apiBase}/voice`, { kind: kind(), model: MODEL, print: Array.from(voice) })
       if (!mine()) return
-      if (score < O.match) { fail('It did not recognise you well enough. Teach it again, at the distance from which you talk in a call.'); return }
       stop()
-      setAt('make')
-      const view = await api.put(`${apiBase}/voice`, { kind: kind(), model: MODEL, print: Array.from(r.voice) })
       setAt('')
       setSay('It knows your voice now.')
       if (onDone) await onDone(view)
     }
     const hear = (buffer) => {
-      if (!mine() || (r.step !== 'read' && r.step !== 'try')) return
+      if (!mine() || r.step !== 'read') return
       const frame = fromInt16(buffer)
       const speech = r.ear.speech(frame)
       r.still = speech ? 0 : r.still + 1
-      if (speech) { r.frames.push(frame); r.quiet = 0 } else r.quiet += 1
-      if (r.step === 'read') { setDone(r.frames.length / NEED); if (r.frames.length >= NEED) made().catch((e) => fail(errText(e))) } else if (r.frames.length >= TRY && r.quiet >= PAUSE) tried().catch((e) => fail(errText(e)))
+      if (speech) r.frames.push(frame)
+      setDone(r.frames.length / NEED)
+      if (r.frames.length >= NEED) made().catch((e) => fail(errText(e)))
       setSay(r.still > QUIET_FRAMES ? 'Nothing is heard. Is this the right microphone?' : '')
     }
     try {
@@ -94,7 +86,6 @@ export function Teach({ api, begin = false, again = false, onDone, onCancel, bus
     open: () => [h('p', { key: 'p', role: 'status' }, 'Loading the voice model, about 12 MB. This is only needed once in this browser.'), h(React.Fragment, { key: 'b' }, bar('Loaded'))],
     read: () => [h('p', { key: 'p', role: 'status' }, 'Read this aloud, or talk about anything, in any language, until the bar is full. Nobody else should talk.'), h('blockquote', { key: 'q', className: 'kv-read' }, READ), h(React.Fragment, { key: 'b' }, bar('Heard'))],
     make: () => [h('p', { key: 'p', role: 'status' }, 'One moment')],
-    try: () => [h('p', { key: 'p', role: 'status' }, 'Now say one more sentence, as you would in a call. This tries it.')],
   }[at]
   return h('div', { ref: box, className: 'kv-teach' },
     step ? [...step(), at !== 'make' && at !== 'place' && h('button', { key: 'c', type: 'button', className: 'kv-b text', onClick: cancel }, 'Cancel')]

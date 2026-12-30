@@ -3,21 +3,23 @@
 // voice service keeps its sense of time.
 //
 // `hear` never waits: comparisons are answered later, in the order in which they were asked.
-import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.2.0+dev.20261229.4'
+import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.2.0+dev.20261230.4'
 
 export const FRAME = 0.1         // seconds of a frame of the microphone
 export const O = {
   match: 0.46,       // how alike two voice prints must be
+  needs: 2,          // so many looks in a row must find them alike before a sentence goes out: one lucky look is not enough
   first: 1.2,        // seconds of speech before the first look
   every: 0.4,        // and then between two looks
   look: 2.5,         // the newest seconds of speech that are compared
   lookOn: 1.6,       // the same once it is the owner: shorter, to notice when somebody else goes on
   keep: 0.8,         // seconds that are kept when somebody else spoke before the owner, without a pause
   pause: 0.7,        // of silence that ends a piece of speech
-  sure: 0.52,        // so much alike from its start to its end, the filter learns from it
+  sure: 0.6,         // so much alike from its start to its end, the filter learns from it
   trust: 8,          // seconds after a recognised sentence in which a short word needs less
-  short: 0.2,        // then this
-  early: 0.5,        // seconds of speech over the voice, after which it goes quiet if this could be the owner
+  short: 0.35,        // then this
+  maybe: 0.2,        // could be the owner: enough to make the voice quiet, nothing goes out for it
+  early: 0.5,        // seconds of speech over the voice, after which it is asked whether this could be the owner
   like: 0.25,        // refused, but a little like the owner: they are told
 }
 const QUIET = 0.006              // loudness below which nobody speaks
@@ -26,6 +28,14 @@ const ROOM = 50                  // frames in which the room is measured: even f
 const NEAR_EVERY = 4             // frames
 const MOST = 300                 // frames of one piece that are kept
 const LEARNED = 6
+const LOOKS = 40                 // looks at one piece that are told
+
+// Would this piece of speech go out under these limits? For trying them on what was said before.
+export function decide({ rule, score, looks = [] }, { match, short }) {
+  if (rule !== 'sentence') return score >= (rule === 'after' ? Math.min(short, match) : match)
+  const high = looks.map(([, x]) => x >= match)
+  return high.some((x, i) => x && (high[i + 1] || i === high.length - 1))
+}
 
 const count = (seconds) => Math.round(seconds / FRAME)
 
@@ -43,6 +53,7 @@ export class Ear {
 }
 
 export class OnlyMe {
+  #o
   #print
   #send
   #tell
@@ -57,11 +68,14 @@ export class OnlyMe {
   #ids = 0
 
   // `print(samples)` gives a voice print. `send(buffers)`: sound that was held and turned out to be the owner's.
-  // `tell(event)`: { t: 'near', on, like } while somebody speaks who is not known yet; { t: 'judged', verdict, score, seconds }; { t: 'failed', error }.
-  constructor({ print, voice, send, tell = () => {} }) { this.#print = print; this.#taught = this.#mine = voice; this.#send = send; this.#tell = tell }
+  // `tell(event)`: { t: 'near', on, like } while somebody speaks who is not known yet; { t: 'failed', error };
+  // { t: 'judged', verdict, score, seconds, rule, limit, looks, learned }: by which rule, and every comparison as [seconds of speech, score].
+  // `limits`: { match, short }, when the owner chose their own.
+  constructor({ print, voice, send, tell = () => {}, limits = {} }) { this.#o = { ...O, ...limits }; this.#print = print; this.#taught = this.#mine = voice; this.#send = send; this.#tell = tell }
 
   // Another line of the same call goes on with what was learned.
   onto(send) { this.reset(); this.#send = send; this.#refused = null }
+  limits(limits) { this.#o = { ...this.#o, ...limits } }
   reset() { if (this.#u) { this.#u.gone = true; this.#far(this.#u) } this.#u = null; this.#before = [] }
 
   // One frame of the microphone. Gives what goes out in its place. `playing`: the voice can be heard.
@@ -73,7 +87,7 @@ export class OnlyMe {
     if (!this.#u) {
       if (!speech) { this.#before = [...this.#before, buffer].slice(-2); return silence }
       this.#u = { id: ++this.#ids, held: this.#before.map((b) => ({ buffer: b })), voiced: [], said: 0, quiet: 0, state: 'checking', trusted: this.#trust > 0,
-        score: null, lowest: 1, looked: 0, looks: 0, every: O.every, low: 0, sent: 0, busy: false, over: false, near: 0, early: false }
+        score: null, lowest: 1, looked: 0, looks: [], high: 0, every: O.every, low: 0, sent: 0, busy: false, over: false, near: 0, early: false }
       this.#before = []
     }
     const u = this.#u
@@ -103,7 +117,12 @@ export class OnlyMe {
 
   async #compare(u, seconds) {
     u.busy = true
-    try { return alike(await this.#print(join(u.voiced.slice(-count(seconds)))), this.#mine) } catch (e) { u.gone = true; this.#tell({ t: 'failed', error: String((e && e.message) || e) }); return -1 } finally { u.busy = false }
+    const said = Math.round(u.said * 10) / 10
+    try {
+      const score = alike(await this.#print(join(u.voiced.slice(-count(seconds)))), this.#mine)
+      u.looks = [...u.looks, [said, Math.round(score * 100) / 100]].slice(-LOOKS)
+      return score
+    } catch (e) { u.gone = true; this.#tell({ t: 'failed', error: String((e && e.message) || e) }); return -1 } finally { u.busy = false }
   }
 
   // Before it is known who speaks: only to make the voice quiet, no sound goes out for it.
@@ -111,7 +130,7 @@ export class OnlyMe {
     u.early = true
     const score = await this.#compare(u, O.early + FRAME)
     if (u.gone) return
-    if (score >= O.short && u.state === 'checking') this.#tell({ t: 'near', on: true, like: true })
+    if (score >= O.maybe && u.state === 'checking') this.#tell({ t: 'near', on: true, like: true })
     if (u.over) this.#finish(u)
   }
 
@@ -120,10 +139,11 @@ export class OnlyMe {
     const held = u.held.length
     const score = u.score = await this.#compare(u, u.state === 'you' ? O.lookOn : O.look)
     if (u.gone) return
-    u.looks += 1
-    u.every = Math.max(O.every, 2 * (u.said - asked))      // a slow phone looks less often
     u.lowest = Math.min(u.lowest, score)
-    if (score >= O.match) { u.low = 0; this.#you(u) } else if (u.state === 'you') {
+    u.high = score >= this.#o.match ? u.high + 1 : 0
+    // A slow phone looks less often, but the look that lets the owner in comes at once.
+    u.every = u.high === 1 && u.state !== 'you' ? O.every : Math.max(O.every, 2 * (u.said - asked))
+    if (u.high) { u.low = 0; if (u.state === 'you' || u.high >= this.#o.needs) this.#you(u) } else if (u.state === 'you') {
       if (++u.low >= 2) this.#other(u)     // somebody else goes on where the owner stopped
     } else {
       if (asked + 1e-6 >= 2) this.#other(u)
@@ -134,23 +154,29 @@ export class OnlyMe {
   }
 
   async #finish(u) {
-    if (!u.looks) {
-      const score = u.score = await this.#compare(u, O.first)
+    // Over before there were looks enough: all of it is compared once more.
+    const short = !u.looked
+    const limit = short && u.trusted ? Math.min(this.#o.short, this.#o.match) : this.#o.match
+    if (short || (u.high && u.state !== 'you')) {
+      const score = u.score = await this.#compare(u, short ? O.first : O.look)
       if (u.gone) return
-      if (score >= (u.trusted ? O.short : O.match)) this.#you(u); else this.#other(u)
+      u.lowest = Math.min(u.lowest, score)
+      if (score >= limit) this.#you(u); else this.#other(u)
     } else if (u.state === 'checking') this.#other(u)
     const seconds = Math.round(u.said * 10) / 10
     const { score } = u
+    const how = { score, seconds, rule: !short ? 'sentence' : u.trusted ? 'after' : 'short', limit, looks: u.looks }
     if (u.state === 'you') {
       // A short word that needed less opens nothing for the next one: else somebody else could go from word to word.
-      if (u.looks || score >= O.match) this.#trust = O.trust
-      this.#tell({ t: 'judged', verdict: 'you', score, seconds })
-      if (u.looks && u.lowest >= O.sure && u.said >= 2) this.#learn(u)
+      if (!short || score >= this.#o.match) this.#trust = O.trust
+      const learned = !short && u.lowest >= this.#o.sure && u.said >= 2
+      this.#tell({ t: 'judged', verdict: 'you', ...how, learned })
+      if (learned) this.#learn(u)
       return
     }
     const like = score >= O.like && u.held.length > 0
     this.#refused = like ? { id: u.id, score, seconds, buffers: u.held.map((f) => f.buffer) } : this.#refused
-    this.#tell({ t: 'judged', verdict: u.sent ? 'part' : 'other', score, seconds, ...(like && { id: u.id }) })
+    this.#tell({ t: 'judged', verdict: u.sent ? 'part' : 'other', ...how, ...(like && { id: u.id }) })
   }
 
   #you(u) {

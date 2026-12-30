@@ -27,17 +27,44 @@ Measured with public recordings: with voices behind the owner nearly as loud, 28
 - **The worker starts from a `blob:` address.** Kiro Crew forbids scripts loaded as a worker straight from an app's folder to do anything; a worker made by the page has the page's rules, and those allow WebAssembly.
 - **Nothing is loaded while the switch is off.** When it is on, loading starts with the Kiro Voice page or with the call, whichever comes first. The parts are kept in the browser's Cache storage under the model's name, so an update of the app does not load them again.
 - **Where it sits:** microphone, then the echo gate that exists, then the filter, then the line. Echo of the voice is silence before the filter sees it. It covers every call: Kiro Voice page, Talk, the small control, because all go through `Line`.
-- **How it decides** (as in the demo): speech is held back; after 1.2 s of speech the first comparison, then every 0.4 s; alike enough (0.46): everything held goes out at once, and what follows goes out as it comes. Two low scores in a row: somebody else goes on, and it closes. A word under 1.2 s is judged when it is over (0.7 s of quiet), with a lower limit (0.20) within 8 s after a sentence that was recognised in full. The time in which the voice talks does not count, so "stop" or "yes" after a long answer is still short of nothing. A short word never starts these 8 s anew: otherwise somebody else could go from one short word to the next. While something is held or refused, frames of silence go out in its place, so the voice service keeps its sense of time (the echo gate does the same).
+- **How it decides**: speech is held back; after 1.2 s of speech the first comparison, then every 0.4 s; alike enough (0.46) twice in a row: everything held goes out at once, and what follows goes out as it comes. Two low scores in a row: somebody else goes on, and it closes. A word under 1.2 s is judged when it is over (0.7 s of quiet), with a lower limit (0.35, at first 0.20) within 8 s after a sentence that was recognised in full. The time in which the voice talks does not count, so "stop" or "yes" after a long answer is still short of nothing. A short word never starts these 8 s anew: otherwise somebody else could go from one short word to the next. While something is held or refused, frames of silence go out in its place, so the voice service keeps its sense of time (the echo gate does the same).
 - **The loudness logic runs in the page's own thread and never waits.** Only the comparison runs in a worker. Each answer names the piece of speech it belongs to, and sound leaves in the order in which it was spoken. On a slow phone comparisons are made less often instead of piling up.
 - **The rest of the app hears that somebody speaks before it is known who.** Otherwise a sound cue or news would start in the middle of the owner's first word. That message carries no sound. Over the voice there is an early look after 0.5 s: if it could be the owner (0.20), the voice goes quiet at once, and goes on where it was if it was somebody else.
-- **It learns during a call** from long sentences it is clearly sure of (0.52). What was taught at set-up always counts for half. This lasts for the call, also over a broken line, and is not saved, so an error cannot grow from day to day.
+- **It learns during a call** from long sentences it is clearly sure of (0.60, at first 0.52). What was taught at set-up always counts for half. This lasts for the call, also over a broken line, and is not saved, so an error cannot grow from day to day.
 - **Loading is not failing.** While the model loads, the microphone stays off, the page says so, and it opens by itself.
 - **If it cannot run, the microphone stays off.** A notice says that the voice filter did not start, with the button "Talk without it in this call". Letting everybody in silently would be worse than no filter.
 - **"That was me".** When speech was refused that was a little like the owner (0.25), the call page and the small control show for 10 s "Held back: 2 seconds that did not sound like you", with this button, and a soft sound. A press sends exactly that piece. It teaches the filter nothing: a press on somebody else's words would let them in for the whole call. What is clearly somebody else gives no notice.
 - **Push to talk goes past the filter:** whoever holds the key is at the owner's computer. A pause does not.
-- **Teaching:** set-up asks "Should it answer only your voice?" after the sound check. After a yes it first sends the owner to a quiet place and shows the text, and the microphone opens only with "Start". The owner asked for this after the first version, which offered teaching with a button and did not name the quiet place. Settings teach in the same way. The owner reads a text aloud, or talks about anything in any language, until 12 s of speech are collected; then says one more sentence to try it. Refused when the pieces do not sound like one person. The same microphone settings as in a call.
+- **Teaching:** set-up asks "Should it answer only your voice?" after the sound check. After a yes it first sends the owner to a quiet place and shows the text, and the microphone opens only with "Start". The owner asked for this after the first version, which offered teaching with a button and did not name the quiet place. Settings teach in the same way. The owner reads a text aloud, or talks about anything in any language, until 12 s of speech are collected; then the test begins (below). At first one more sentence tried it out of sight; the test shows the same and more. Refused when the pieces do not sound like one person. The same microphone settings as in a call.
 - **The voice print is kept on the computer that runs Kiro Crew,** in the app's data folder, readable only by the owner's account, one for computers and one for phones, because microphones differ. A device uses its own kind, else the other. It is 192 numbers; the recording is thrown away. It is never sent to a voice service, not in debug logs, reports or shared files. "Delete my voice" removes it and turns the switch off.
-- **Debug mode** logs for each piece of speech: let in, held back or released by a press, its length and score. No sound.
+- **Debug mode** logs for each piece of speech: let in, held back or released by a press, its length, by which rule and limit, every comparison, and whether the filter learned from it. No sound.
+
+#### Stricter, after the first real call
+
+In the first real call with this filter, 4 of the 11 turns that came through were somebody else's. Two of them were short words that passed only the lower limit, with scores from 0.25 to 0.28; the owner's own short words had 0.51 to 0.56. The other two were long sentences that passed the full limit at some moment. The log kept only the last score, so why was partly a guess.
+
+- **A short word after the owner needs 0.35.** 0.40 kept out a little more, but missed the owner more often with others talking (70% instead of 82% came through).
+- **Two looks in a row, not one.** In the measurement below this alone changes little. It stays because one look can be luck, and costs 0.4 s in which the speech is held, not lost.
+- **Learning needs 0.60**, so that the voice of somebody who passed by luck is not learned. In the measurement this alone changes little too.
+- **The limit for sentences stays at 0.46.** 0.55 halves what gets through of very similar voices (9% to 5%), but with others talking the owner's sentences then come through in 89% instead of 95%, and in much noise in 48% instead of 72%. No number is right for everybody, so the owner can set it.
+
+Measured with the app's code and public recordings of single words (Speech Commands, CC BY 4.0) joined to sentences: 24 owners, each against 2 people picked without regard to their voice and the 2 most similar of 47. Percent that came through:
+
+| | Before | Now |
+| --- | --- | --- |
+| Owner, sentence, quiet / others 15 dB below / 8 dB below | 100 / 96 / 74 | 100 / 95 / 72 |
+| Owner, short word soon after, same | 100 / 96 / 68 | 97 / 82 / 38 |
+| Anybody, sentence, same | 0 / 0 / 0 | 0 / 0 / 0 |
+| Anybody, short word soon after the owner, same | 12 / 18 / 9 | 0 / 7 / 2 |
+| Very similar voice, sentence, same | 11 / 12 / 8 | 9 / 10 / 5 |
+| Very similar voice, short word soon after the owner, same | 49 / 47 / 18 | 7 / 11 / 2 |
+
+#### Testing it, and the owner's own limits
+
+- **A test without a call,** right after teaching in set-up and at any time in Settings, asked for by the owner after the first real call. It is the demo's screen: two lanes, a yes or no for each thing said, its score, and what it needed. It runs the same filter as a call, on the device, and costs nothing.
+- **Two limits,** one for a sentence and one for a short word soon after the owner, from 20 to 70 of 100. A short word never needs more than a sentence, so one limit takes the other along. What was said before is decided again when a limit moves, so nobody has to say it all once more. "Wrong" marks a mistake, and the mark goes when a limit repairs it.
+- **They are saved as settings** (`voiceMatch`, `voiceShort`) and count from the next call, on every device. One pair for computers and phones, although their microphones differ: simpler to explain, and it can be split when somebody needs it.
+- **Left out of the demo's screen:** playing back what was said.
 
 #### What it cannot do
 
@@ -75,7 +102,8 @@ A new section "Who it listens to" with both switches. "Confirm before sending" m
 
 - Both parts are built as described above, with a set-up step, the section "Who it listens to" in Settings, and the notices on the call page and the small control.
 - **Tested:** the automated checks, among them the model opening in Chromium under Kiro Crew's page and file rules, and the pages at computer and phone size and in a low window. With public recordings and the app's own code, words of the owner that came through: 94% in quiet, 91% with noise 15 dB below the voice, 80% at 8 dB, 23% at 3 dB. Of others: 0%, 0%, 2.9%, 0%.
-- **Not tested:** a real call, a real Kiro Crew, a phone, Safari, an office with this version, other languages, and voice services other than Nova.
+- **The stricter rules and the test screen:** automated tests, the measurement above, and the screen at computer and phone size and in a low window. Not tried by a person yet.
+- **Not tested:** the stricter rules in a real call, a phone, Safari, an office with this version, other languages, and voice services other than Nova.
 - **Left:** in loud surroundings the owner is missed often. "That was me" and push to talk help there. The repair of short results that are told twice is work of its own.
 - **Real voice (Nova):** the five new cases passed 28 of 30 runs, nine older cases 9 of 9, once each. Nothing went out before the press, and the voice never claimed that it had. Both failures, in `confirm-on-the-line`, told a result twice: an answer under 2 s counts as heard only when it has three longer words of the news in it, and "Done. The message is orange." has two. `main` does the same without this feature.
 

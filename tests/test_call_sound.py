@@ -338,6 +338,9 @@ class VoiceFilter(CallCase):
             await self.say("judged", verdict="other", score=0.123, seconds=2.4, id=5)
             for bad in ({"verdict": "x"}, {}, {"verdict": ["other"]}):
                 await self.say("judged", **bad)
-            await self.say("judged", verdict="you", score=float("nan"), seconds="long")
+            await self.say("judged", verdict="you", score=float("nan"), seconds="long", rule="mine", looks="many", learned="yes")
+            await self.say("judged", verdict="you", score=0.5, seconds=2, rule="sentence", limit=0.46, looks=[[1.2, 0.512], [1.6, "x"], [2, 0.5, 1], 7] + [[2, 0.5]] * 60,
+                           learned=True)
         self.assertEqual([c for c in add.call_args_list if c.args == ("judged",)],
-                         [mock.call("judged", verdict="other", score=0.12, seconds=2.4), mock.call("judged", verdict="you")])
+                         [mock.call("judged", verdict="other", score=0.12, seconds=2.4), mock.call("judged", verdict="you"),
+                          mock.call("judged", verdict="you", score=0.5, seconds=2, rule="sentence", limit=0.46, looks=[[1.2, 0.51]] + [[2, 0.5]] * 36, learned=True)])

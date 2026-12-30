@@ -1,20 +1,21 @@
 // Settings: every choice is saved the moment it is made. What the backend did not accept goes back to what it was.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.2.0+dev.20261229.4'
-import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
-import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.2.0+dev.20261229.4'
-import { BUILD, VERSION } from './build.mjs?v=0.2.0+dev.20261229.4'
-import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.2.0+dev.20261229.4'
-import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.2.0+dev.20261229.4'
-import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.2.0+dev.20261229.4'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0+dev.20261229.4'
-import { CSS as TEACH, Teach } from './teach.mjs?v=0.2.0+dev.20261229.4'
-import { kind, taught } from './voice-filter.mjs?v=0.2.0+dev.20261229.4'
-import { SoundCheck } from './sound.mjs?v=0.2.0+dev.20261229.4'
-import { useBriefing } from './briefing.mjs?v=0.2.0+dev.20261229.4'
-import { ago } from './board.mjs?v=0.2.0+dev.20261229.4'
-import { CSS as USAGE, Usage } from './usage.mjs?v=0.2.0+dev.20261229.4'
-import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.2.0+dev.20261229.4'
+import * as store from './store.mjs?v=0.2.0+dev.20261230.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261230.4'
+import { isPresent, listInputs, listOutputs, revealLabels } from './devices.mjs?v=0.2.0+dev.20261230.4'
+import { BUILD, VERSION } from './build.mjs?v=0.2.0+dev.20261230.4'
+import { LS_MIC, errText, read, stillMotion, useBeforePaint, write } from './parts.mjs?v=0.2.0+dev.20261230.4'
+import { MAX_OTHER_LANGUAGES, LANGUAGES, languageName, languageOptions, matchLanguage, toggleOther, voiceOptions } from './languages.mjs?v=0.2.0+dev.20261230.4'
+import { CSS as FIELDS, Choice, KeyField, Row, Select, Switch } from './settings-fields.mjs?v=0.2.0+dev.20261230.4'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0+dev.20261230.4'
+import { CSS as TEACH, Teach } from './teach.mjs?v=0.2.0+dev.20261230.4'
+import { CSS as TRY, TryVoice } from './try-voice.mjs?v=0.2.0+dev.20261230.4'
+import { kind, taught } from './voice-filter.mjs?v=0.2.0+dev.20261230.4'
+import { SoundCheck } from './sound.mjs?v=0.2.0+dev.20261230.4'
+import { useBriefing } from './briefing.mjs?v=0.2.0+dev.20261230.4'
+import { ago } from './board.mjs?v=0.2.0+dev.20261230.4'
+import { CSS as USAGE, Usage } from './usage.mjs?v=0.2.0+dev.20261230.4'
+import { CSS as CHECKS, Checks, Report } from './checks.mjs?v=0.2.0+dev.20261230.4'
 
 export { KeyField }
 const h = React.createElement
@@ -158,10 +159,11 @@ function Who({ api, settings, c, id, saver, reload }) {
   const v = settings.voice || {}
   const known = taught(settings)
   const [open, setOpen] = useState(false)
+  const [trying, setTrying] = useState('')      // '', open, start: right after teaching it goes on by itself
   const mine = v[kind()]
   const here = kind() === 'phone' ? 'phones' : 'computers'
   const inCall = store.isActive()
-  const done = async () => { await reload(); saver.saved(); setOpen(false) }
+  const done = async () => { await reload(); saver.saved(); setOpen(false); setTrying('start') }
   return h(React.Fragment, null,
     h(Switch, { id: id('only-me'), label: 'Answer only my voice', help: 'What others say near the microphone is not sent to the voice service. It counts from the next call. This is a filter, not a lock: a recording of you can pass, and sometimes it may miss you, mostly in a noisy room or with a single word.',
       on: !!c.onlyMyVoice, onChange: (onlyMyVoice) => { if (onlyMyVoice && !known) setOpen(true); else saver.set({ onlyMyVoice }) } }),
@@ -169,7 +171,10 @@ function Who({ api, settings, c, id, saver, reload }) {
       + ' It takes about half a minute. The recording is thrown away. Only numbers that describe your voice are kept, on the computer that runs Kiro Crew.' },
     open || known ? h(Teach, { key: known ? 'again' : 'first', api, begin: !known, again: !!mine, busy: inCall, onDone: done, onCancel: () => setOpen(false) }) : h('button', { type: 'button', className: 'kv-b', disabled: inCall, onClick: () => setOpen(true) }, 'Teach it my voice'),
     inCall && h('small', null, 'End the call first.'),
-    known && h('button', { type: 'button', className: 'kv-b text', onClick: () => saver.run(() => api.del(`${apiBase}/voice`)) }, 'Delete my voice')),
+    known && h('button', { type: 'button', className: 'kv-b text', onClick: () => { setTrying(''); saver.run(() => api.del(`${apiBase}/voice`)) } }, 'Delete my voice')),
+    known && h(Row, { id: id('voice-try'), group: true, stack: true, label: 'Test your voice', help: 'See what gets through and what is held back, and set how strict it is. No call is made. A change counts from the next call.' },
+      h('button', { type: 'button', className: 'kv-b', disabled: inCall, 'aria-expanded': !!trying, onClick: () => setTrying(trying ? '' : 'open') }, trying ? 'Close the test' : 'Open the test'),
+      trying && !inCall && h(TryVoice, { key: `${mine}`, api, config: c, start: trying === 'start', onLimits: saver.set })),
     h(Switch, { id: id('confirm'), label: 'Confirm before sending', help: 'Nothing goes to a session or Bot before you press Send on the screen, in every call. Asking, reading aloud and stopping work need no press.', on: c.confirmBeforeSending, onChange: (confirmBeforeSending) => saver.set({ confirmBeforeSending }) }))
 }
 
@@ -329,7 +334,7 @@ export function Settings({ api, settings, reload, at, openDebug }) {
       saver.err && h('div', { role: 'alert', className: 'on kv-err' }, h('span', null, `Not saved. ${saver.err}`), h('button', { type: 'button', className: 'kv-b text', onClick: saver.clear }, 'Close'))))
 }
 
-export const CSS = FIELDS + USAGE + CHECKS + TEACH + `
+export const CSS = FIELDS + USAGE + CHECKS + TEACH + TRY + `
 .kv-set{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px;padding:0 24px}
 .kv-set-menu{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;padding:4px}
 .kv .kv-set-menu button{flex:none;padding:7px 12px;border:0;border-radius:8px;background:none;font-size:14px;line-height:20px;text-align:left}

@@ -77,7 +77,7 @@ class Config(Case):
             "provider": "nova", "awsProfile": "", "awsRegion": "us-east-1", "awsAccount": "", "patience": "patient",
             "workAgent": "", "geminiTier": "free", "language": "en-US", "transcriptionLanguages": [],
             "followSpokenLanguage": True, "soundCues": True, "heldTick": True, "greeting": True, "improvePrompts": True,
-            "confirmBeforeSending": False, "onlyMyVoice": False, "allowOtherSessions": False, "audioOutput": "headset", "voice": "",
+            "confirmBeforeSending": False, "onlyMyVoice": False, "voiceMatch": 46, "voiceShort": 35, "allowOtherSessions": False, "audioOutput": "headset", "voice": "",
             "voiceName": {"nova": "", "gemini": "", "grok": "", "openai": ""}, "ownVoices": True, "lineVoices": {"nova": {}, "gemini": {}, "grok": {}, "openai": {}}, "outputDeviceId": "",
             "idleMinutes": 3, "dailyCapMinutes": 60, "debugMode": False, "debugDays": 0})
         self.s.get_config()["transcriptionLanguages"].append("x")
@@ -93,7 +93,7 @@ class Config(Case):
             "language": ["pl", "ceb", "zh-Hans-CN", "es-419"],
             "transcriptionLanguages": [[], ["pl", "en-US", "de", "fr"]], "greeting": [False, True],
             "audioOutput": ["speakers", "speakers-only", "headset"], "voice": ["", "x" * 64],
-            "outputDeviceId": ["", "aB9+/=_.-", "x" * 256], "idleMinutes": [1, 30], "dailyCapMinutes": [1, 600],
+            "outputDeviceId": ["", "aB9+/=_.-", "x" * 256], "idleMinutes": [1, 30], "dailyCapMinutes": [1, 600], "voiceMatch": [20, 70], "voiceShort": [20, 70],
         }.items():
             for value in values:
                 with self.subTest(name=name, value=value):
@@ -109,7 +109,7 @@ class Config(Case):
         "confirmBeforeSending": [1], "allowOtherSessions": [1], "audioOutput": ["phone"],
         "voice": ["x" * 65, "a b", "a\n"], "voiceName": ["Puck", {"nova": "Puck"}, {"other": ""}, {"gemini": 1}, None],
         "outputDeviceId": ["x" * 257, "a b", "a\n"], "idleMinutes": [0, 31, 3.0, True, "3"],
-        "dailyCapMinutes": [0, 601, True, 5.5],
+        "dailyCapMinutes": [0, 601, True, 5.5], "voiceMatch": [19, 71, 0.46, True], "voiceShort": [19, 71, "40"],
     }
 
     def test_bad_values(self):

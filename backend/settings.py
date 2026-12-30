@@ -152,6 +152,8 @@ _SETTINGS: dict[str, tuple[Any, Check]] = {
     "improvePrompts": (True, _yes_no),
     "confirmBeforeSending": (False, _yes_no),
     "onlyMyVoice": (False, _yes_no),
+    "voiceMatch": (46, _whole(20, 70)),       # how alike, of 100, a sentence must be to the owner's voice
+    "voiceShort": (35, _whole(20, 70)),       # and a short word soon after one
     "allowOtherSessions": (False, _yes_no),
     "audioOutput": ("headset", _one_of("headset", "speakers", "speakers-only")),
     "voice": ("", _text(r"[A-Za-z0-9_\-]{1,64}", "is not a valid voice name")),

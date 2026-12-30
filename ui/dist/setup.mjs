@@ -1,14 +1,15 @@
 // The first run: who runs the voice, who pays, a sound check, and the first call. Each finished step becomes one line.
 import React, { useId, useState } from 'react'
-import * as store from './store.mjs?v=0.2.0+dev.20261229.4'
-import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
-import { Ghost, Icon, errText } from './parts.mjs?v=0.2.0+dev.20261229.4'
-import { StartButtons, startOptions } from './call.mjs?v=0.2.0+dev.20261229.4'
-import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.2.0+dev.20261229.4'
-import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0+dev.20261229.4'
-import { SoundCheck } from './sound.mjs?v=0.2.0+dev.20261229.4'
-import { Teach, CSS as TEACH } from './teach.mjs?v=0.2.0+dev.20261229.4'
-import { BriefingOffer } from './briefing.mjs?v=0.2.0+dev.20261229.4'
+import * as store from './store.mjs?v=0.2.0+dev.20261230.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261230.4'
+import { Ghost, Icon, errText } from './parts.mjs?v=0.2.0+dev.20261230.4'
+import { StartButtons, startOptions } from './call.mjs?v=0.2.0+dev.20261230.4'
+import { FREE_TIER, KeyField, KEYS, PROVIDER_LABEL, SERVICES } from './settings.mjs?v=0.2.0+dev.20261230.4'
+import { AwsPay, shortAccount } from './pay.mjs?v=0.2.0+dev.20261230.4'
+import { SoundCheck } from './sound.mjs?v=0.2.0+dev.20261230.4'
+import { Teach, CSS as TEACH } from './teach.mjs?v=0.2.0+dev.20261230.4'
+import { CSS as TRY, TryVoice } from './try-voice.mjs?v=0.2.0+dev.20261230.4'
+import { BriefingOffer } from './briefing.mjs?v=0.2.0+dev.20261230.4'
 
 const h = React.createElement
 const COST = { nova: 'Uses your AWS account.', gemini: 'Uses a Google API key.', grok: 'Uses an xAI API key.', openai: 'Uses an OpenAI API key. Not tried live yet.' }
@@ -30,7 +31,7 @@ export function Setup({ api, settings, reload }) {
   const [paid, setPaid] = useState(settings.ready)
   const [heard, setHeard] = useState(false)
   const [asked, setAsked] = useState(false)      // who may talk to it
-  const [teach, setTeach] = useState(false)      // yes: it learns the owner's voice
+  const [teach, setTeach] = useState('')         // yes: it learns the owner's voice (learn), then they try it (try)
   const [err, setErr] = useState('')
   const c = settings.config
   const nova = c.provider === 'nova'
@@ -58,17 +59,21 @@ export function Setup({ api, settings, reload }) {
           : h(Step, { n: 3, title: 'Sound check' }, step === 'sound' && h(React.Fragment, null, h('p', null, 'Your browser asks for the microphone. Choose Allow, then say something.'),
             h(SoundCheck, { main: true, speaker: c.outputDeviceId }), h('button', { type: 'button', className: 'kv-b', onClick: () => setHeard(true) }, 'Next'))),
         ready ? h(Step, { n: 4, done: true, title: c.onlyMyVoice ? 'It answers only your voice' : 'It answers everybody', onChange: () => setAsked(false) })
-          : h(Step, { n: 4, title: 'Should it answer only your voice?' }, step === 'who' && (teach
-            ? h(Teach, { api, begin: true, onDone: async () => { await reload(); setTeach(false); setAsked(true) }, onCancel: () => setTeach(false) })
+          : h(Step, { n: 4, title: 'Should it answer only your voice?' }, step === 'who' && (teach === 'try'
+            ? h(React.Fragment, null, h('p', { role: 'status' }, 'It knows your voice now. Test it, and set how strict it is.'),
+              h(TryVoice, { api, config: c, start: true, onLimits: (patch) => save(() => api.put(`${apiBase}/settings`, patch)) }),
+              h('div', { className: 'kv-yesno' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => { setTeach(''); setAsked(true) } }, 'Next'), h('button', { type: 'button', className: 'kv-b', onClick: () => setTeach('learn') }, 'Teach it again')))
+            : teach ? h(Teach, { api, begin: true, onDone: async () => { await reload(); setTeach('try') }, onCancel: () => setTeach('') })
             : h(React.Fragment, null, h('p', null, 'In a room with others, anybody near the microphone could start work. It can learn your voice and answer only you. You can change this later in Settings.'),
-              h('div', { className: 'kv-yesno' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => setTeach(true) }, 'Yes, learn my voice'),
+              h('div', { className: 'kv-yesno' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => setTeach('learn') }, 'Yes, learn my voice'),
                 h('button', { type: 'button', className: 'kv-b', onClick: async () => { if (!c.onlyMyVoice || await save(() => api.put(`${apiBase}/settings`, { onlyMyVoice: false }))) setAsked(true) } }, 'No, answer everybody'),
+                c.onlyMyVoice && h('button', { type: 'button', className: 'kv-b', onClick: () => setTeach('try') }, 'Test the voice it knows'),
                 c.onlyMyVoice && h('button', { type: 'button', className: 'kv-b text', onClick: () => setAsked(true) }, 'Keep the voice it knows')))))),
       ready && h('div', { className: 'kv-ready' }, h(StartButtons, { label: 'Start call', onStart: (more) => store.start({ ...startOptions(api, settings), ...more }) }), h(BriefingOffer, { api }))),
     h(Say)))
 }
 
-export const CSS = TEACH + `
+export const CSS = TEACH + TRY + `
 .kv-setup{flex:1;min-height:0;overflow-y:auto;padding:0 24px 24px}
 .kv-setup-in{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;align-items:start;max-width:1060px;margin:0 auto}
 @container kv (min-width:900px){.kv-setup-in{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:64px;padding-top:24px}}

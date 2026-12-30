@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BANDS, alike, features, join, middle, unit } from '../ui/dist/voiceprint.mjs?v=dev'
-import { Ear, O, OnlyMe } from '../ui/dist/only-me.mjs?v=dev'
+import { Ear, O, OnlyMe, decide } from '../ui/dist/only-me.mjs?v=dev'
 
 // In these tests a voice is a loudness: the print tells which part of the samples is the owner's.
 const LOUD = { me: 3000, other: 6000, near: 4500 }
 const frame = (who) => Int16Array.from({ length: 1600 }, (_, i) => (who ? (i % 2 ? 1 : -1) * LOUD[who] : 0)).buffer
 const heard = (buffer) => Object.keys(LOUD).find((who) => new Int16Array(buffer)[1] === LOUD[who]) || ''
-const SCORE = { me: 0.8, other: 0.1, near: 0.35 }
+const SCORE = { me: 0.8, other: 0.1, near: 0.43 }
 const prints = []
 let score = SCORE
 const print = async (samples) => {
@@ -103,6 +103,52 @@ test('a short word that needed less opens nothing for the next one', async () =>
   await t.say('near*4 -*10')
   assert.equal(t.count('near'), before)
 })
+test('one lucky look does not let somebody else in, and the log can say what happened', async () => {
+  let n = 0
+  const lucky = [0.3, 0.5, 0.3, 0.44, 0.5, 0.2]      // never twice in a row over the limit
+  const t = make({ print: async () => { const x = lucky[n++ % lucky.length]; return Float32Array.of(x, Math.sqrt(1 - x * x), 0, 0) } })
+  await t.say('-*5 other*36 -*10')
+  assert.equal(t.count('other'), 0)
+  const [said] = t.judged()
+  assert.deepEqual([said.verdict, said.rule, said.limit, said.learned], ['other', 'sentence', O.match, undefined])
+  assert.deepEqual(said.looks.slice(0, 3), [[1.2, 0.3], [1.6, 0.5], [2, 0.3]])
+})
+test('somebody else who is a little like the owner does not get in with a short word after them', async () => {
+  const t = make()
+  score = { ...SCORE, near: 0.28 }        // as in the first real call with this filter
+  await t.say('-*5 me*20 -*10 near*9 -*10')
+  assert.equal(t.count('near'), 0)
+  assert.equal(t.judged().at(-1).rule, 'after')
+})
+test('speech that ends after its first look is compared once more', async () => {
+  for (const [second, sent] of [[0.6, 13], [0.3, 0]]) {
+    let n = 0
+    const t = make({ print: async () => { const x = n++ ? second : 0.6; return Float32Array.of(x, Math.sqrt(1 - x * x), 0, 0) } })
+    await t.say('-*5 me*13 -*10')
+    assert.equal(t.count('me'), sent)
+  }
+})
+test('it learns only from what it is very sure of', async () => {
+  const t = make()
+  score = { ...SCORE, near: 0.55 }
+  await t.say('-*5 near*30 -*10 me*30 -*10')
+  assert.deepEqual(t.judged().map((e) => [e.verdict, e.learned]), [['you', false], ['you', true]])
+})
+test('the limits of the owner count, also when they move them while it listens', async () => {
+  const t = make({ limits: { match: 0.42, short: 0.3 } })
+  await t.say('-*5 near*20 -*10')
+  assert.equal(t.count('near'), 20)
+  t.only.limits({ match: 0.6, short: 0.6 })
+  await t.say('near*20 -*10')
+  assert.equal(t.count('near'), 20)
+})
+test('what was said before can be decided again under other limits', () => {
+  const usual = { match: 0.46, short: 0.4 }
+  const long = (...scores) => ({ rule: 'sentence', score: scores.at(-1), looks: scores.map((x, i) => [i, x]) })
+  assert.deepEqual([long(0.5, 0.3, 0.5, 0.3), long(0.3, 0.5, 0.5, 0.3), long(0.3, 0.5)].map((x) => decide(x, usual)), [false, true, true])
+  assert.deepEqual([{ rule: 'after', score: 0.42 }, { rule: 'short', score: 0.42 }].map((x) => decide(x, usual)), [true, false])
+  assert.equal(decide({ rule: 'after', score: 0.42 }, { match: 0.4, short: 0.5 }), true, 'a short word never needs more than a sentence')
+})
 test('That was me: exactly the refused piece goes out, once', async () => {
   const t = make()
   await t.say('-*5 near*15 -*10')
@@ -151,8 +197,11 @@ test('hear never waits, and a slow answer still sends all of it', async () => {
   assert.equal(waiting.length, 1, 'one question at a time')
   assert.equal(t.count('me'), 0)
   waiting[0]()
+  await t.say('me*2')
+  assert.equal(t.count('me'), 0, 'one look is not enough')
+  waiting[1]()
   await t.say('me*1')
-  assert.equal(t.count('me'), 31)
+  assert.equal(t.count('me'), 33)
 })
 test('the ear knows a room that hums from speech', () => {
   const ear = new Ear()

@@ -1004,6 +1004,60 @@ await page.waitForFunction(() => window.__lastFrame)
 await accessible(page, `voice filter ${size} off`)
 })
 
+// Teaching the voice and testing it, without the model (voice-model.spec.mjs opens the real one). The microphone is a sound made here: a buzz stands for the owner, a hiss for somebody else.
+const fakeVoices = (page) => page.evaluate(() => {
+  const ctx = new AudioContext(), out = ctx.createMediaStreamDestination()
+  const beat = ctx.createOscillator(), depth = ctx.createGain(); beat.frequency.value = 4; depth.gain.value = 0.1; beat.connect(depth); beat.start()
+  const gain = () => { const g = ctx.createGain(); g.gain.value = 0; g.connect(out); return g }
+  const me = gain(), other = gain()
+  const buzz = ctx.createOscillator(); buzz.type = 'sawtooth'; buzz.frequency.value = 130; buzz.connect(me); buzz.start()
+  const hiss = ctx.createBufferSource(), noise = ctx.createBuffer(1, 48000, 48000); noise.getChannelData(0).forEach((_, i, all) => { all[i] = Math.random() * 2 - 1 }); hiss.buffer = noise; hiss.loop = true; hiss.connect(other); hiss.start()
+  const compare = (samples) => { let turns = 0; samples.forEach((x, i) => { if (i && (x < 0) !== (samples[i - 1] < 0)) turns += 1 }); const alike = turns / samples.length > 0.1 ? 0.3 : 1; return Float32Array.from({ length: 192 }, (_, i) => (i === 0 ? alike : i === 1 ? Math.sqrt(1 - alike ** 2) : 0)) }
+  window.Worker = class { postMessage({ id, t, samples }) { setTimeout(() => this.onmessage({ data: { id, result: t === 'print' ? compare(samples) : null } }), 20) } terminate() {} }
+  let timer = 0
+  const set = (who) => { me.gain.value = who === 'me' ? 0.2 : 0; other.gain.value = who === 'other' ? 0.2 : 0 }
+  window.__say = (who) => { clearInterval(timer); set(who); let n = 0; if (who) timer = setInterval(() => { n += 1; set(n % 6 === 5 ? '' : who) }, 300) }      // without gaps it would be the noise of the room
+  navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return out.stream.clone() }
+})
+for (const [size, width, height] of [['computer', 1360, 800], ['phone', 390, 844], ['low', 1100, 500]]) section(`try voice ${size}`, async () => {
+const page = await open({ theme: size === 'low' ? 'light' : 'dark', width, height, touch: size === 'phone', data: { TASKS: [], BOTS, BOARD: { ...BOARD, sessions: [], events: [], cards: [] } } })
+await fakeVoices(page)
+const speak = async (who, ms) => { await page.evaluate((x) => window.__say(x), who); await page.waitForTimeout(ms); await page.evaluate(() => window.__say('')); await page.waitForTimeout(1300) }
+await button(page, 'Settings').click()
+await page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: 'Who it listens to' }).click()
+await button(page, 'Teach it again').click()
+await button(page, 'Start').click()
+await page.getByText(/until the bar is full/).waitFor({ timeout: 30000 })
+await page.evaluate(() => window.__say('me'))
+await page.getByText('Say something', { exact: true }).waitFor({ timeout: 40000 })      // taught, and the test goes on by itself
+await page.evaluate(() => window.__say(''))
+await page.waitForTimeout(1500)
+await speak('me', 2600)
+await page.getByText('Yes, that is you').waitFor()
+await speak('other', 2600)
+await page.getByText('No, held back').first().waitFor()
+const list = page.getByRole('list', { name: 'What it decided' })
+check(await list.getByText('Yes, you').count() >= 1 && await list.getByText('No, held back').count() >= 1, 'a yes and a no in the list')
+await page.screenshot({ path: `${out}/try-${size}.png` })
+await button(page, 'Stop listening').scrollIntoViewIfNeeded()
+check(await inView(button(page, 'Stop listening')), 'Stop listening can be reached')
+await page.screenshot({ path: `${out}/try-${size}-top.png` })
+const slider = page.getByRole('slider', { name: 'How alike a sentence must be' })
+await slider.focus()
+await page.keyboard.press('ArrowRight')
+await page.keyboard.press('ArrowRight')
+await page.waitForFunction(() => window.__backend.state.config.voiceMatch === 48)
+await list.getByRole('button', { name: 'Wrong' }).first().click()
+await page.getByText(/1 marked wrong/).waitFor()
+await accessible(page, `try voice ${size}`)
+await slider.scrollIntoViewIfNeeded()
+await page.screenshot({ path: `${out}/try-${size}-limits.png` })
+await button(page, 'Back to the usual limits').click()
+await page.waitForFunction(() => window.__backend.state.config.voiceMatch === 46)
+await button(page, 'Close the test').click()
+check(await page.getByRole('slider').count() === 0, 'closed')
+})
+
 // What the call is about and what waits elsewhere, on the call page and on the small control.
 for (const [size, width, height] of [['computer', 1360, 800], ['phone', 390, 844], ['low', 1100, 560]]) section(`topic ${size}`, async () => {
 const task = (id, title, status, more = {}) => ({ id, title, kind: 'session', target: 'dashboard:m-' + id, status, detail: 'Which one should it be?', choices: [], told: true, updated: 3, ...more })
@@ -1165,7 +1219,20 @@ for (const [name, size] of [['computer', was], ['phone', { width: 390, height: 8
   await accessible(page, `set-up, a quiet place, ${name}`)
   await button(page, 'Not now').click()
 }
+await page.setViewportSize({ width: 390, height: 844 })
+await fakeVoices(page)
+await button(page, 'Yes, learn my voice').click()
+await button(page, 'Start').click()
+await page.getByText(/until the bar is full/).waitFor()
+await page.evaluate(() => window.__say('me'))
+await page.getByText('It knows your voice now. Test it, and set how strict it is.').waitFor({ timeout: 40000 })
+await page.getByText('Yes, that is you').waitFor()      // the test goes on by itself
+await page.screenshot({ path: `${out}/setup-try.png` })
+await accessible(page, 'set-up, testing the voice')
 await page.setViewportSize(was)
+await button(page, 'Next').click()
+await button(page, 'Change: It answers only your voice').click()
+await button(page, 'Test the voice it knows').waitFor()
 await button(page, 'No, answer everybody').click()
 await page.getByText('Ready when you are').waitFor()
 await page.screenshot({ path: `${out}/setup-ready.png` })

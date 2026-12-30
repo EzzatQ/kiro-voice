@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { env, install } from './stubs/call-env.mjs'
 
 install()
-const { VoiceFilter, kind, taught } = await import('../ui/dist/voice-filter.mjs?v=dev')
+const { LIMITS, VoiceFilter, kind, limitsOf, taught } = await import('../ui/dist/voice-filter.mjs?v=dev')
 const { MODEL } = await import('../ui/dist/voice-model.mjs?v=dev')
 
 const settle = () => new Promise((go) => setTimeout(go, 5))
@@ -12,7 +12,7 @@ const loud = () => Int16Array.from({ length: 1600 }, (_, i) => (i % 2 ? 4000 : -
 const silent = (b) => new Int16Array(b).every((x) => x === 0)
 let told
 beforeEach(() => { told = []; env.phone = false })
-const make = (voices, open = async () => async () => Float32Array.of(1, 0)) => new VoiceFilter({ api: { get: async () => ({ voices }) }, tell: (e) => told.push(e), open })
+const make = (voices, open = async () => async () => Float32Array.of(1, 0), more = {}) => new VoiceFilter({ api: { get: async () => ({ voices }) }, tell: (e) => told.push(e), open, ...more })
 const states = () => told.filter((e) => e.t === 'filter').map((e) => e.state)
 
 test('nobody is heard until it is ready, then only the owner', async () => {
@@ -43,6 +43,17 @@ test('without a voice, with one of another model, or when the model does not loa
     assert.equal(states().at(-1), 'off')
   }
 })
+test('it goes by the limits that the owner chose', async () => {
+  for (const [match, through] of [[0.6, false], [0.4, true]]) {
+    const f = make({ computer: voice() }, async () => async () => Float32Array.of(0.5, 0.866), { limits: { match, short: match } })
+    await settle()
+    const out = []
+    f.onto((list) => out.push(...list))
+    for (let i = 0; i < 5; i++) f.hear(new ArrayBuffer(3200), false)
+    for (let i = 0; i < 18; i++) { f.hear(loud(), false); await settle() }
+    assert.equal(out.length > 0, through)
+  }
+})
 test('a model that breaks during the call closes the microphone', async () => {
   const f = make({ computer: voice() }, async () => async () => { throw new Error('gone') })
   await settle()
@@ -61,8 +72,9 @@ test('the phone has a voice of its own, and takes the one of the computer until 
     const out = []
     f.onto((list) => out.push(...list))
     for (let i = 0; i < 5; i++) f.hear(new ArrayBuffer(3200), false)
-    for (let i = 0; i < 15; i++) { f.hear(loud(), false); await settle() }
+    for (let i = 0; i < 18; i++) { f.hear(loud(), false); await settle() }
     assert.equal(out.length > 0, through)
   }
+  assert.deepEqual([limitsOf(), limitsOf({ voiceMatch: 60, voiceShort: 30 })], [LIMITS, { match: 0.6, short: 0.3 }])
   assert.deepEqual([taught(null), taught({ voice: {} }), taught({ voice: { phone: 5 } })], [false, false, true])
 })

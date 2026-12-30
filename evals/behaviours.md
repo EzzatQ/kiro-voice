@@ -477,7 +477,7 @@ With "Confirm before sending" on, nothing goes to a session or Bot before the ow
 - Real voice: `confirm-on-the-line`
 
 ### only-my-voice
-With "Answer only my voice" on, what others say near the microphone does not reach the voice service, and what the owner says arrives whole. Set-up asks whether the owner wants this; after a yes it sends them to a quiet place and has them read a text aloud. Settings can do the same later. Only numbers that describe the voice are kept. When the filter cannot run, the microphone stays closed and the page says so. Push to talk goes past it. It is a filter, not a lock. The switch works by itself, with or without "Confirm before sending".
+With "Answer only my voice" on, what others say near the microphone does not reach the voice service, and what the owner says arrives whole. Set-up asks whether the owner wants this; after a yes it sends them to a quiet place and has them read a text aloud. Then they test it without a call: each thing said gets a yes or a no, and they can move the two limits, which calls then use. Settings can do the same later. Somebody whose voice is a little like the owner's does not get in with a short word after them, nor with one lucky comparison. Only numbers that describe the voice are kept. When the filter cannot run, the microphone stays closed and the page says so. Push to talk goes past it. It is a filter, not a lock. The switch works by itself, with or without "Confirm before sending".
 
 - `only-me.test.mjs: the features are those the model was made with`
 - `only-me.test.mjs: the owner comes through whole, from the first word on`
@@ -486,11 +486,21 @@ With "Answer only my voice" on, what others say near the microphone does not rea
 - `only-me.test.mjs: words of somebody else just before the owner stay out`
 - `only-me.test.mjs: a short word needs less right after a recognised sentence, and only then`
 - `only-me.test.mjs: a short word that needed less opens nothing for the next one`
+- `only-me.test.mjs: one lucky look does not let somebody else in, and the log can say what happened`
+- `only-me.test.mjs: somebody else who is a little like the owner does not get in with a short word after them`
+- `only-me.test.mjs: speech that ends after its first look is compared once more`
+- `only-me.test.mjs: it learns only from what it is very sure of`
+- `only-me.test.mjs: the limits of the owner count, also when they move them while it listens`
+- `only-me.test.mjs: what was said before can be decided again under other limits`
 - `only-me.test.mjs: That was me: exactly the refused piece goes out, once`
 - `only-me.test.mjs: it learns how the owner sounds in this call, and never away from what was taught`
 - `voice-filter.test.mjs: nobody is heard until it is ready, then only the owner`
 - `voice-filter.test.mjs: without a voice, with one of another model, or when the model does not load, the microphone stays closed`
-- `teach.test.mjs: it listens to 12 seconds, tries itself with one more sentence, and keeps only the print`
+- `voice-filter.test.mjs: it goes by the limits that the owner chose`
+- `teach.test.mjs: it listens to 12 seconds and keeps only the print`
+- `teach.test.mjs: the test says yes to the owner and no to somebody else, and a moved limit decides again and is saved`
+- `teach.test.mjs: marking one wrong counts it; the usual limits come back with a press`
+- `teach.test.mjs: a test that cannot run says why and closes the microphone`
 - `teach.test.mjs: after a yes it begins with the quiet place, comes back there when it fails, and lets the owner change their mind`
 - `ui/pages.spec.mjs: set-up`
 - `line.test.mjs: with the voice filter only what it lets through goes up; push to talk goes past it`
@@ -501,7 +511,9 @@ With "Answer only my voice" on, what others say near the microphone does not rea
 - `test_call_sound.VoiceFilter.test_nothing_starts_while_somebody_speaks_who_is_not_known_yet`
 - `test_call_sound.VoiceFilter.test_the_voice_goes_quiet_only_for_somebody_like_the_owner`
 - `ui/voice-model.spec.mjs: the voice model opens under the rules of Kiro Crew, and comes from the browser the second time`
+- `test_call_sound.VoiceFilter.test_the_log_says_what_was_decided_and_nothing_strange`
 - `ui/call.shot.mjs: voice filter`
+- `ui/call.shot.mjs: try voice`
 - Live (call): teach it your voice, then let somebody beside you talk to the app, alone and right after you. Nothing of theirs may appear. Say ten sentences and ten short answers yourself, and count what is missed.
 - Live (phone): the same on a phone, taught on the phone.
 

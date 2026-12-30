@@ -26,9 +26,10 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
     keys: Object.fromEntries(VENDORS.map((v) => [v, saved(v === 'gemini' && keys !== 'none' ? 'wxyz' : '')])),
     config: {
       provider, language: 'en-US', transcriptionLanguages: ['ar', 'fr'], followSpokenLanguage: false, audioOutput: 'headset', outputDeviceId: '', voiceName: {}, ownVoices: true, lineVoices: {}, soundCues: true, heldTick: true, greeting: true,
-      idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, onlyMyVoice: !!only, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '', debugMode: false, debugDays: 0,
+      idleMinutes: 3, dailyCapMinutes: 120, confirmBeforeSending: true, onlyMyVoice: !!only, voiceMatch: 46, voiceShort: 35, allowOtherSessions: false, improvePrompts: true, geminiTier: 'paid', patience: 'balanced', awsProfile: '', awsRegion: 'us-east-1', awsAccount: '', debugMode: false, debugDays: 0,
     },
     call: {},
+    prints: {},       // a test has to teach it: only then there is a print to compare with
     voice: voice === 'taught' ? { computer: 1782000000, phone: 1782000000 } : {},
   }
   const calls = []
@@ -53,9 +54,9 @@ export function createBackend({ keys = 'saved', usage = 'rows', fail = '', provi
   const answers = {
     'GET /settings': () => ({ ready: ready(), config: state.config, keys: state.keys, minutesToday: 4.5, voice: state.voice }),
     'PUT /settings': (patch) => { Object.assign(state.config, patch); return answers['GET /settings']() },
-    'GET /voice': () => ({ voices: {} }),
-    'PUT /voice': ({ kind }) => { state.voice[kind] = 1782000000; state.config.onlyMyVoice = true; return answers['GET /settings']() },
-    'DELETE /voice': () => { state.voice = {}; state.config.onlyMyVoice = false; return answers['GET /settings']() },
+    'GET /voice': () => ({ voices: state.prints }),
+    'PUT /voice': ({ kind, model, print }) => { state.prints[kind] = { model, print, at: 1782000000 }; state.voice[kind] = 1782000000; state.config.onlyMyVoice = true; return answers['GET /settings']() },
+    'DELETE /voice': () => { state.voice = {}; state.prints = {}; state.config.onlyMyVoice = false; return answers['GET /settings']() },
     'PUT /settings/keys': ({ provider: p, key }) => {
       if (!VENDORS.includes(p)) throw refusal(400, 'Unknown service.')
       state.keys[p] = saved(String(key).slice(-4))

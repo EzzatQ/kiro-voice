@@ -95,7 +95,7 @@ Open the side panel and choose **Voice** to see the call beside the chat: who is
 
 Two switches under **Settings, Who it listens to**. Each works by itself, in every call.
 
-- **Answer only my voice.** Read a short text aloud once, and what others say near the microphone no longer reaches the voice service. This is a filter, not a lock: a recording of you can pass. In noise, or with a single short word, it can also miss you; press **That was me** to send what it held back.
+- **Answer only my voice.** Read a short text aloud once, and what others say near the microphone no longer reaches the voice service. This is a filter, not a lock: a recording of you can pass. In noise, or with a single short word, it can also miss you; press **That was me** to send what it held back. **Open the test** shows without a call what would get through, and lets you set how strict it is.
 - **Confirm before sending.** Nothing goes to a session or Bot before you press **Send** on the screen. You see the exact text first.
 
 In every call, the voice can **never approve a tool call**. You do that yourself: press **Allow once** or **Reject** on the card at the foot of the conversation, which shows the whole request, or answer in the session.
@@ -238,7 +238,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `ui/dist/float.mjs` | The call control on every other page |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
 | `ui/dist/gate.mjs` | Tells the owner from the echo of the voice when it plays from speakers |
-| `ui/dist/voice-filter.mjs`, `ui/dist/only-me.mjs`, `ui/dist/teach.mjs`, `backend/voiceprint.py` | Answer only my voice: the filter in a call, how it decides, and learning the voice |
+| `ui/dist/voice-filter.mjs`, `ui/dist/only-me.mjs`, `ui/dist/teach.mjs`, `ui/dist/try-voice.mjs`, `backend/voiceprint.py` | Answer only my voice: the filter in a call, how it decides, learning the voice, and testing it |
 | `ui/dist/voice/`, `tools/voice_files.py` | The filter's model and what runs it, made by others, and how the files were made |
 | `backend/confirming.py`, `backend/drafts.py` | Confirm before sending: what waits for your press |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |

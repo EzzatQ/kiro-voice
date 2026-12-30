@@ -1,23 +1,23 @@
 // The one call of the page. It lives here and not in a view, because it goes on while the person looks elsewhere.
-import { Line } from './line.mjs?v=0.2.0+dev.20261229.4'
-import { heardAloud } from './gate.mjs?v=0.2.0+dev.20261229.4'
-import { apiBase } from './link.mjs?v=0.2.0+dev.20261229.4'
-import { declareAudio } from './call-audio.mjs?v=0.2.0+dev.20261229.4'
-import { chime } from './chimes.mjs?v=0.2.0+dev.20261229.4'
-import { keepAwake, onPhone } from './awake.mjs?v=0.2.0+dev.20261229.4'
-import { clientLog } from './report.mjs?v=0.2.0+dev.20261229.4'
-import { BUILD } from './build.mjs?v=0.2.0+dev.20261229.4'
-import { Comeback } from './comeback.mjs?v=0.2.0+dev.20261229.4'
-import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.2.0+dev.20261229.4'
-import { config, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261229.4'
-import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.2.0+dev.20261229.4'
-import { VoiceFilter } from './voice-filter.mjs?v=0.2.0+dev.20261229.4'
-import { watchPage } from './place.mjs?v=0.2.0+dev.20261229.4'
+import { Line } from './line.mjs?v=0.2.0+dev.20261230.4'
+import { heardAloud } from './gate.mjs?v=0.2.0+dev.20261230.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261230.4'
+import { declareAudio } from './call-audio.mjs?v=0.2.0+dev.20261230.4'
+import { chime } from './chimes.mjs?v=0.2.0+dev.20261230.4'
+import { keepAwake, onPhone } from './awake.mjs?v=0.2.0+dev.20261230.4'
+import { clientLog } from './report.mjs?v=0.2.0+dev.20261230.4'
+import { BUILD } from './build.mjs?v=0.2.0+dev.20261230.4'
+import { Comeback } from './comeback.mjs?v=0.2.0+dev.20261230.4'
+import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.2.0+dev.20261230.4'
+import { config, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261230.4'
+import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.2.0+dev.20261230.4'
+import { VoiceFilter, limitsOf } from './voice-filter.mjs?v=0.2.0+dev.20261230.4'
+import { watchPage } from './place.mjs?v=0.2.0+dev.20261230.4'
 
 export { BUILD }
-export { SHORTCUTS, placeOf } from './place.mjs?v=0.2.0+dev.20261229.4'
-export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261229.4'
-export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.2.0+dev.20261229.4'
+export { SHORTCUTS, placeOf } from './place.mjs?v=0.2.0+dev.20261230.4'
+export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261230.4'
+export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.2.0+dev.20261230.4'
 
 const PAGE = '/apps/kiro-voice'
 const ANSWER_MS = 45000 // from a started line to the backend's `listening`
@@ -64,7 +64,7 @@ function holdScreen() {
 function openLine(again) {
   const c = call
   dropLine()
-  if (config().onlyMyVoice && !c.filter) c.filter = new VoiceFilter({ api: c.api, tell: (e) => { if (call === c) ofVoice(e) } })
+  if (config().onlyMyVoice && !c.filter) c.filter = new VoiceFilter({ api: c.api, limits: limitsOf(config()), tell: (e) => { if (call === c) ofVoice(e) } })
   return new Promise((done, fail) => {
     const line = c.line = new Line({ api: c.api, onEvent: (e) => { if (call === c && c.line === line) hear(e) } })
     const over = () => { clearTimeout(c.slow); c.wait = null }
