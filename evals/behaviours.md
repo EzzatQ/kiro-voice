@@ -42,7 +42,8 @@ The voice can write into a session the owner started, found by a part of its nam
 - `ui/call.shot.mjs: one on the line`
 - Real voice: `put-me-through`
 - Real voice: `more-while-put-through`
-- Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times: it once worked twice and then failed three times, and the cause was not found.
+- Real voice: `the-same-bot-again`
+- Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times, with the same name: it once worked twice and then failed three times. The likely cause is repaired, see `back-once`.
 
 ### speaks-as-the-one-on-the-line
 Put through to a session or a Bot, the voice is that session or Bot: it speaks in the first person, knows its latest message and has only the tools that belong there. Other news waits until the owner asks. Back in Kiro Voice, the voice knows what was said there. The same holds for Talk on a session. Each has a conversation of its own with the voice service, which goes on when the owner comes again in the same call.
@@ -65,9 +66,13 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `put-me-through`
 
 ### back-once
-"Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name.
+"Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name. On the next visit to the same session or Bot the old "back" does not count: the owner stays there until they ask again.
 
 - `test_line.Persona.test_the_words_that_led_back_are_not_done_again`
+- `test_line.Persona.test_on_a_second_visit_an_old_goodbye_does_not_lead_away`
+- `test_line.Calls.test_a_conversation_of_its_own_and_back`
+- `test_nova.NovaTests.test_a_goodbye_is_not_carried_over_to_the_next_visit`
+- Real voice: `the-same-bot-again`
 - Real voice: `news-after-coming-back`
 - Real voice: `back-and-on`
 
@@ -388,6 +393,21 @@ The list holds the owner's Bots under the names they gave them. A chat with a pl
 
 - `test_live.SessionRowTests.test_only_a_chat_with_a_private_memory_is_a_bot`
 - `test_orchestrator.BotTests.test_only_bots_the_owner_allowed`
+
+### bot-without-access
+Asked for a Bot that the owner did not tick for the app, the voice says that the Bot exists, that access is missing, and where to give it. Nothing is sent, and nobody else gets the work. Access given during the call works at once. Kiro Crew shows the app such a Bot only if the owner has a chat with it: of any other name the voice says that it does not find it and that access may be missing, not that there is no such Bot.
+
+- `test_orchestrator.NoAccessTests.test_put_through_says_that_it_exists_and_how_to_give_access`
+- `test_orchestrator.NoAccessTests.test_work_and_messages_for_it_go_nowhere_else`
+- `test_orchestrator.NoAccessTests.test_a_bot_with_a_longer_name_is_not_taken_for_it`
+- `test_orchestrator.NoAccessTests.test_access_given_during_the_call_works_at_once`
+- `test_orchestrator.NoAccessTests.test_the_voice_knows_from_the_start_which_ones_it_has_no_access_to`
+- `test_orchestrator.NoAccessTests.test_a_bot_nobody_can_see_is_not_claimed_to_exist`
+- `test_orchestrator.NoAccessTests.test_on_the_page_too`
+- Real voice: `put-through-without-access`
+- Real voice: `work-for-a-bot-without-access`
+- Real voice: `a-bot-that-is-hidden`
+- Live (Kiro Crew): take the tick away from a Bot you have a chat with, and ask to be put through. The voice explains. Tick it again during the call, and ask again.
 
 ### bot-gets-the-message
 A message to a Bot arrives in the owner's chat with it, on every engine, and the answer comes back into the call.

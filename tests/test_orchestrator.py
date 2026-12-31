@@ -683,6 +683,74 @@ class BotWithAChatTests(Base):
         self.assertEqual(self.news[-1], ("t1", "done"))
 
 
+class NoAccessTests(Base):
+    """Finance has a chat, so the app sees that it exists, but the owner did not tick it for the app. Research is ticked."""
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.ticked = self.gw.bots
+        self.chats = [{"key": f"member-{n.lower()}.memory-member-{n.lower()}-1a2b", "title": n, "bot": n, "bot_agent": n.lower(), "running": False,
+                       "pending_approval": False} for n in ("Research", "Finance")]
+
+        async def rows():
+            return [dict(r) for r in self.chats]
+        self.gw.list_slots = rows
+
+    def explains(self, out, name="Finance"):
+        self.assertIn("has no access", out["error"])
+        self.assertEqual(out["bot"], name)
+        for part in (f"tick {name}", "Bots this app can reach", "Save bot access"):
+            self.assertIn(part, out["say"])
+        self.assertEqual((self.gw.sent, self.gw.asked, self.gw.sessions, self.o.ledger.tasks), ([], [], {}, {}))
+
+    async def test_put_through_says_that_it_exists_and_how_to_give_access(self):
+        await self.call()
+        for said in ("Finance", "the finance bot please"):
+            self.explains(await self.o.execute("put_through", {"target": said}))
+            self.assertEqual(self.o.view()["direct"], "")
+
+    async def test_work_and_messages_for_it_go_nowhere_else(self):
+        await self.call()
+        self.explains(await self.start("Costs", "Add up the costs", bot="Finance"))
+        self.explains(await self.o.execute("send_to_task", {"task_id": "Finance", "text": "Add up the costs"}))
+        self.o.last_words = "Ask Finance to add up the costs."
+        self.assertEqual((await self.start("Costs", "Add up the costs"))["bot"], "Finance", "no ordinary session is started for it")
+
+    async def test_a_bot_with_a_longer_name_is_not_taken_for_it(self):
+        self.ticked.append({"id": "finance-archive", "name": "Finance Archive", "description": "", "busy": False})
+        await self.call()
+        self.explains(await self.start("Costs", "Add up the costs", bot="Finance"))
+
+    async def test_access_given_during_the_call_works_at_once(self):
+        await self.call()
+        self.explains(await self.o.execute("put_through", {"target": "Finance"}))
+        self.ticked.append({"id": "finance", "name": "Finance", "description": "", "busy": False})
+        self.assertEqual((await self.o.execute("put_through", {"target": "Finance"}))["status"], "connected")
+        self.assertEqual(self.o.view()["direct"], "the Bot Finance")
+
+    async def test_the_voice_knows_from_the_start_which_ones_it_has_no_access_to(self):
+        await self.call()
+        told = self.o.instructions("en-US")
+        self.assertIn("Finance", told[told.index("no access to"):])
+        self.assertNotIn("Finance", str(self.o.view()["bots"]))
+        self.ticked.append({"id": "finance", "name": "Finance", "description": "", "busy": False})
+        await self.o.refresh_bots()
+        self.assertNotIn("no access to", self.o.instructions("en-US"))
+
+    async def test_a_bot_nobody_can_see_is_not_claimed_to_exist(self):
+        await self.call()
+        for out in (await self.o.execute("put_through", {"target": "Gardener"}), await self.start("Roses", "Water them", bot="Gardener")):
+            self.assertIn("no such", out["error"])
+            self.assertIn("do not find it", out["hint"])
+            self.assertIn("Save bot access", out["hint"])
+
+    async def test_on_the_page_too(self):
+        await self.call()
+        self.assertIn("no access to Finance", await self.o.connect(self.chats[1]["key"]))
+        self.ticked.append({"id": "finance", "name": "Finance", "description": "", "busy": False})
+        self.assertEqual(await self.o.connect(self.chats[1]["key"]), "")
+
+
 class SameSubjectTests(Base):
     async def test_a_second_task_on_a_subject_is_not_started_by_itself(self):
         await self.call()
