@@ -22,7 +22,7 @@ const HOME = '/apps/kiro-voice'
 function navigate(to) {
   window.__went.push(to)
   const url = new URL(to, location.origin)
-  if (url.pathname !== HOME || query.get('panel')) return
+  if (url.pathname !== HOME || query.get('panel') || query.get('chat')) return
   const next = new URLSearchParams(location.search)
   for (const name of ['tab', 'at']) if (url.searchParams.has(name)) next.set(name, url.searchParams.get(name)); else next.delete(name)
   history.pushState(null, '', `/?${next}`)
@@ -36,7 +36,7 @@ const launcher = {
   },
   openChat: (open) => { window.__launch.push({ open }) },
 }
-const info = { name: 'kiro-voice', version: '0.0.0', session: { sessionKey: query.get('panel') || '' } }
+const info = { name: 'kiro-voice', version: '0.0.0', session: { sessionKey: query.get('panel') || query.get('chat') || '' } }
 const theme = { theme: document.documentElement.dataset.theme }
 const notify = (text, options) => { window.__notes.push({ text, options }) }
 

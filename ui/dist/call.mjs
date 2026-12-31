@@ -1,15 +1,15 @@
 // The call page: one voice on the left, what needs the owner next to it, and every session and Bot one search away.
 // State lives in store.mjs, so leaving this page does not end the call.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.2.0-20261229.1'
-import { Approvals, CSS as APPROVAL } from './approval.mjs?v=0.2.0-20261229.1'
-import { ConfirmCard } from './session-panel.mjs?v=0.2.0-20261229.1'
-import { heardAloud } from './gate.mjs?v=0.2.0-20261229.1'
-import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
-import { Back, Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, isHere, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.2.0-20261229.1'
-import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.2.0-20261229.1'
-import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.2.0-20261229.1'
-import { Trouble, trouble } from './trouble.mjs?v=0.2.0-20261229.1'
+import * as store from './store.mjs?v=0.2.0+dev.20261231.4'
+import { Approvals, CSS as APPROVAL } from './approval.mjs?v=0.2.0+dev.20261231.4'
+import { ConfirmCard } from './session-panel.mjs?v=0.2.0+dev.20261231.4'
+import { heardAloud } from './gate.mjs?v=0.2.0+dev.20261231.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261231.4'
+import { Back, Band, CallBand, Chevron, MoveOn, TalkingTo, TopicLine, isHere, Icon, Keys, LS_MIC, Menu, Transcript, errText, inCall, nameOf, read, useBeforePaint, useCaptions } from './parts.mjs?v=0.2.0+dev.20261231.4'
+import { Answer, Needs, Side, Since, Undo, WorkLine, Working, useDismiss, waiting, workOf } from './board.mjs?v=0.2.0+dev.20261231.4'
+import { CSS as BESIDE, Drawer, Stage, cardsOf, closeSide, openSide, pick, useSide } from './side.mjs?v=0.2.0+dev.20261231.4'
+import { Trouble, trouble } from './trouble.mjs?v=0.2.0+dev.20261231.4'
 
 const h = React.createElement
 const POLL_MS = 5000

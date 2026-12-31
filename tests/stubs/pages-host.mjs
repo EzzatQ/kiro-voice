@@ -4,7 +4,7 @@ export const host = {}
 export const calls = []
 const note = (name) => (...args) => { calls.push([name, ...args]); return host.answers[name] ? host.answers[name](...args) : undefined }
 const listeners = new Set()
-const EMPTY = { status: 'idle', provider: '', sessionKey: '', starting: false, stay: false, since: 0, lines: [], pending: null, error: '', code: '', notice: '', stopReason: '', meter: null, tool: '', toolAt: 0, waitAt: 0,
+const EMPTY = { status: 'idle', provider: '', sessionKey: '', member: '', starting: false, stay: false, since: 0, lines: [], pending: null, error: '', code: '', notice: '', stopReason: '', meter: null, tool: '', toolAt: 0, waitAt: 0,
   mic: null, noMic: false, muted: false, paused: false, chip: '', awake: '', tasks: [], bots: [], sessions: [], sessionCount: 0, sessionTotal: 0, events: [], cards: [], past: { at: 0, seconds: 0, lines: [] }, direct: '', directKey: '', about: '', attached: [], answered: {} }
 let state = EMPTY
 export function reset() {
@@ -43,6 +43,7 @@ export const setApi = note('setApi')
 export const clientLog = note('clientLog')
 export const VERSION = '0.0.0'
 export const setHome = note('setHome')
+export const setSession = note('setSession')
 // devices, call-audio, chimes
 export const listOutputs = async () => host.outputs
 export const listInputs = async () => host.inputs

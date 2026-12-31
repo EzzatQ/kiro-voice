@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.2.0-20261229.1'
-import { listOutputs } from './devices.mjs?v=0.2.0-20261229.1'
+import * as store from './store.mjs?v=0.2.0+dev.20261231.4'
+import { listOutputs } from './devices.mjs?v=0.2.0+dev.20261231.4'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -77,6 +77,15 @@ export function phase(v, now = Date.now()) {
 }
 // A key names a Bot or a session, with or without the host's prefix.
 export const nameOf = (v, key) => { const b = v.bots.find((x) => x.id === key || 'dashboard:' + x.thread === key); const s = v.sessions.find((x) => x.key === key || 'dashboard:' + x.key === key); return b ? b.name : s ? s.title : '' }
+// Whose call this is: one session, one Bot, or Kiro Voice for everything.
+export function whose(v) {
+  const key = v.sessionKey || v.directKey
+  if (!key && !v.direct) return { kind: '', name: 'Kiro Voice' }
+  const member = v.sessionKey ? v.member : ''
+  const [, what = '', called = v.direct] = /^the (Bot|session|task) (.*)$/s.exec(v.direct) || []
+  const isBot = !!member || what === 'Bot' || /^(dashboard:)?member-/.test(key) || v.bots.some((b) => b.id === key || 'dashboard:' + b.thread === key)
+  return { kind: isBot ? 'Bot' : 'Session', name: nameOf(v, key) || member || called || (isBot ? 'This Bot' : 'This session') }
+}
 
 // Seconds matter only while something is being waited for.
 export function usePhase(v) {
@@ -198,6 +207,12 @@ export function Ghost({ asleep = false, className = '' }) {
 // The band of a call: what it does, how long it runs, who is on the line and whether the microphone is open.
 // Who hears you, on one line. In a narrow band only the name stays in sight.
 export const TalkingTo = ({ name }) => h('span', { className: 'kv-whom' }, h('span', { className: 'kv-pre' }, 'Talking to '), name)
+
+// The line that says whose call this is.
+export function Whose({ v, className = '' }) {
+  const { kind, name } = whose(v)
+  return h('div', { className: 'kv-whose ' + className, title: name }, h('span', { className: 'kv-sr' }, 'Call with '), kind && h('span', { className: 'kv-tag' }, kind), ' ', h('strong', null, name))
+}
 
 export function CallBand({ v, who, label, sub, tone }) {
   const [name, says, under] = usePhase(v)
@@ -445,6 +460,8 @@ export const CSS = `
 .kv-topic-n{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;white-space:nowrap;color:var(--text)}
 .kv-topic-n.key{padding:4px 9px 4px 6px;border-radius:999px;background:var(--warn);color:var(--warn-fg)}
 .kv-topic-n .kv-ic{width:16px;height:16px}
+.kv-whose{flex:none;display:flex;align-items:center;gap:8px;min-width:0}
+.kv-whose strong{min-width:0;overflow:hidden;font-size:15px;line-height:20px;font-weight:600;color:var(--text-strong,inherit);text-overflow:ellipsis;white-space:nowrap}
 .kv-moveon{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 12px 10px;padding:10px;border-radius:14px;background:var(--bg-elevated,Canvas);box-shadow:inset 0 0 0 1px var(--border-strong),0 8px 24px rgba(0,0,0,.3)}
 .kv .kv-moveon .kv-b{min-height:44px;font-size:15px;font-weight:600;border-radius:10px}
 .kv-moveon.mini{margin:10px 14px 0;padding:0;background:none;box-shadow:none}

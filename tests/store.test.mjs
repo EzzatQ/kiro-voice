@@ -455,20 +455,22 @@ test('answering a task', async () => {
 test('from the Talk chip', async () => {
   const told = []
   const chip = (more) => store.startFromChip({ api, sessionKey: 'a', navigate: (u) => told.push(u), notify: (t, o) => told.push(o.type), ...more })
+  const began = []
   api.answers['/settings'] = new Error('down')
-  await chip()
+  await chip({ onStart: () => began.push('error') })
   assert.deepEqual(told.splice(0), ['error'])
   assert.match(s().error, /down/)
   api.answers['/settings'] = { ready: false, config: { provider: 'nova' } }
-  await chip()
+  await chip({ onStart: () => began.push('not set up') })
   assert.deepEqual(told.splice(0), ['info', '/apps/kiro-voice'])
   await settings({ audioOutput: 'speakers' })
-  const ready = chip()
+  const ready = chip({ onStart: () => began.push('began') })
   await settle()
   await say({ t: 'state', state: 'listening' })
   await ready
   await pass(100)
   assert.deepEqual([last().told('start').length, env.asked.deviceId, s().stay, told.length], [1, { exact: 'desk-mic' }, false, 0])
+  assert.deepEqual(began, ['began'], 'the Voice tab opens only for a call that begins')
   store.stop()
   env.refuseMic = ['NotAllowedError']
   await chip()

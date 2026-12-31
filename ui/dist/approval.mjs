@@ -1,10 +1,10 @@
 // What waits for the owner's approval, at the foot of the conversation: what is asked in full, where it comes from, and the owner's own answer.
 // Nothing but a press of these buttons answers one. The text of a request is untrusted: it is only ever rendered as React text, and all of it.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.2.0-20261229.1'
-import { shown, parts } from './request.mjs?v=0.2.0-20261229.1'
-import { Chevron, Icon, useSteady } from './parts.mjs?v=0.2.0-20261229.1'
-import { ago, since } from './board.mjs?v=0.2.0-20261229.1'
+import * as store from './store.mjs?v=0.2.0+dev.20261231.4'
+import { shown, parts } from './request.mjs?v=0.2.0+dev.20261231.4'
+import { Chevron, Icon, useSteady } from './parts.mjs?v=0.2.0+dev.20261231.4'
+import { ago, since } from './board.mjs?v=0.2.0+dev.20261231.4'
 
 const h = React.createElement
 const DONE_MS = 6000

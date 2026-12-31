@@ -806,6 +806,29 @@ One search over all sessions and Bots, and one list of what happened, behind the
 - `ui/call.shot.mjs: call`
 - `test_board.OrchestratorBoardTests.test_a_session_past_the_first_forty_is_found`
 
+### talk-opens-the-voice-tab
+Talk opens the side panel with the Voice tab, once the call begins. When the tab is closed or another one is in front, the small control shows the call, and "Open the call" brings the tab back. Closing the panel does not end the call, and a panel closed while it opens stays closed. Where the tab cannot be opened, the small control shows the call.
+
+- `session-control.test.mjs: the call shows beside the chat only once it begins, with the name of the Bot`
+- `store.test.mjs: from the Talk chip`
+- `ui/call.shot.mjs: talk computer`
+- `ui/call.shot.mjs: talk phone`
+- `ui/call.shot.mjs: talk low`
+- `ui/call.shot.mjs: talk to a bot`
+- `ui/call.shot.mjs: talk closed at once`
+- `ui/call.shot.mjs: talk without marks`
+- Live (Kiro Crew): press Talk in a session and in a Bot's chat, close the side panel, open the call again from the small control.
+
+### whose-call-it-is
+The Voice tab, the small control and the minimized control say whose call it is: the session or the Bot by name, or Kiro Voice for the general call. Put through, they name who is on the line.
+
+- `whose.test.mjs: the general call, one session, one Bot`
+- `whose.test.mjs: a name that is not known yet, or only by the dashboard`
+- `whose.test.mjs: put through from the general call`
+- `ui/call.shot.mjs: talk computer`
+- `ui/call.shot.mjs: talk to a bot`
+- `ui/call.shot.mjs: elsewhere computer`
+
 ### floating-control
 On every other page a small control has mute, pause, open and end, the last two lines, and the question that waits with its answers. It can be dragged and stays in the window.
 

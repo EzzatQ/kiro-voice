@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Talk shows the call.** Press Talk in a session or a Bot's chat, and the side panel opens with the Voice tab. Close it, and the small call control takes over. The call goes on until you hang up or leave the chat.
+- **Whose call it is.** The Voice tab and the small control name the session or the Bot that you talk to, or Kiro Voice when it is the call for everything.
+
 ### Fixed
 
 - **Getting through to the same Bot or session again.** The second time in one call, the voice could go straight back to Kiro Voice before you had said a word. Now you stay until you ask to go back.

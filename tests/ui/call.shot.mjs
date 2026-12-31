@@ -44,7 +44,7 @@ const ORIGIN = `http://localhost:${server.address().port}`
 const browser = await chromium.launch({ executablePath: process.env.KIRO_VOICE_CHROMIUM || undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const opened = new AsyncLocalStorage() // the running part: its problems, and its pages, closed at its end, or the browser runs out of microphones
 const problems = { push: (text) => opened.getStore().problems.push(text) }
-async function open({ theme, width, height, ready = true, panel = '', first = '', touch = false, data = { TASKS, BOTS, BOARD } }) {
+async function open({ theme, width, height, ready = true, panel = '', chat = '', member = '', first = '', touch = false, data = { TASKS, BOTS, BOARD } }) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, permissions: ['microphone'], hasTouch: touch, isMobile: touch })
   ctx.setDefaultTimeout(8000)
   const { pages, problems } = opened.getStore() // the page tells of errors outside of the running part
@@ -73,7 +73,7 @@ async function open({ theme, width, height, ready = true, panel = '', first = ''
       close() { this.readyState = 3 }
     }
   }, { ...data, ready })
-  await page.goto(`${ORIGIN}/?theme=${theme}&provider=nova${panel ? '&panel=' + panel : ''}`)
+  await page.goto(`${ORIGIN}/?theme=${theme}&provider=nova${panel ? '&panel=' + panel : ''}${chat ? '&chat=' + encodeURIComponent(chat) : ''}${member ? '&member=' + member : ''}`)
   await (first ? page.getByText(first, { exact: true }) : page.getByRole('button', { name: 'Start call' })).first().waitFor()
   return page
 }
@@ -799,6 +799,7 @@ await float.getByText('How is the shop deploy going?').waitFor()
 check(await float.getByText('An older line.').count() === 0, 'only the last two lines')
 check(/…/.test(await float.locator('.it').innerText()) && /this point\.$/.test(await float.locator('.it').innerText()), 'a long line shows its end')
 await button(float, '7 things need you').waitFor()
+check(await float.locator('.kv-whose').innerText().then((s) => /Kiro Voice$/.test(s)) && await float.locator('.kv-whose .kv-tag').count() === 0, 'the general call is called Kiro Voice')
 await page.screenshot({ path: `${out}/float-dark.png` })
 await accessible(page, 'float dark')
 await button(float, 'Mute').click(); await page.waitForTimeout(300)
@@ -1062,6 +1063,7 @@ await accessible(page, `elsewhere ${size}`)
 await page.evaluate(() => window.__leave())
 const float = page.getByRole('region', { name: 'Kiro Voice call', exact: true })
 await float.getByText('2 new').waitFor()
+check(await float.locator('.kv-whose strong').innerText() === 'Login test', 'put through, it names who is on the line')
 await page.screenshot({ path: `${out}/elsewhere-${size}-float.png` })
 await accessible(page, `elsewhere ${size} small control`)
 await button(float, 'Minimize').click()
@@ -1202,6 +1204,84 @@ for (const theme of ['dark', 'light']) { section(`panel ${theme}`, async () => {
   await button(page, 'End call').click()
   await button(page, 'Start talking').waitFor()
 }) }
+
+// Talk under a chat: the Voice tab opens, the small control takes over when the tab is out of sight, and both say whose call it is.
+for (const [size, width, height] of [['computer', 1280, 800], ['phone', 390, 844], ['low', 1100, 500]]) section(`talk ${size}`, async () => {
+const theme = size === 'low' ? 'light' : 'dark'
+const page = await open({ theme, width, height, touch: size === 'phone', chat: 'dashboard:chat-3', first: 'Talk' })
+const tab = page.getByRole('region', { name: 'Call', exact: true })
+const float = page.getByRole('region', { name: 'Kiro Voice call', exact: true })
+const whose = async (where) => (await where.locator('.kv-whose').innerText()).replace(/\s+/g, ' ')
+await page.evaluate(() => { window.__flashed = 0; new MutationObserver(() => { if (document.querySelector('.kvf')) window.__flashed += 1 }).observe(document.body, { childList: true, subtree: true }) })
+await button(page, 'Talk').click()
+await tab.waitFor(); await listening(page)
+check(await page.evaluate(() => window.__flashed) === 0, 'the small control does not flash up while the tab opens')
+check(await whose(tab) === 'Call with Session Billing tests', 'the tab says whose call it is: ' + await whose(tab))
+await page.waitForFunction(() => document.activeElement.classList.contains('kv-tab'), null, { timeout: 2000 }).catch(() => check(false, 'Space talks, and does not open the menu again'))
+await push(page, ...said('user', 'How far are you?'))
+await page.screenshot({ path: `${out}/talk-${size}-tab.png` })
+await accessible(page, `talk ${size} tab`)
+await button(page, 'Close panel').click()
+await float.waitFor()
+check(await whose(float) === 'Call with Session Billing tests', 'the small control says whose call it is')
+check(await float.getByText(/need you/).count() === 0, 'nothing about other sessions')
+check((await sent(page, 'stop')).length === 0, 'closing the panel does not end the call')
+await page.screenshot({ path: `${out}/talk-${size}-float.png` })
+await accessible(page, `talk ${size} small control`)
+await button(float, 'Minimize').click(); await page.waitForTimeout(150)
+const name = await float.locator('.kvf-who').boundingBox()
+check(name.x >= 7 && name.x + name.width <= width - 7 && name.y + name.height <= height, 'the name under the button stays on the screen: ' + JSON.stringify(name))
+check(/call with Billing tests/.test(await float.locator('.kvf-face').getAttribute('aria-label')), 'the button says it too')
+await page.screenshot({ path: `${out}/talk-${size}-minimized.png` })
+await accessible(page, `talk ${size} minimized`)
+await float.locator('.kvf-face').click()
+await button(float, 'Open the call').click()
+await tab.waitFor(); await float.waitFor({ state: 'detached' })
+await page.getByRole('tab', { name: 'Files' }).click()
+await float.waitFor()
+await button(float, 'Open the call').click()
+await tab.waitFor()
+await button(page, 'Close panel').click(); await float.waitFor()
+await push(page, { t: 'closed', reason: 'idle' })
+await float.getByText(/The call ended/).waitFor()
+await button(float, 'Dismiss').click(); await float.waitFor({ state: 'detached' })
+})
+
+section('talk to a bot', async () => {
+const page = await open({ theme: 'dark', width: 1280, height: 800, chat: 'dashboard:member-new', member: 'Planner', first: 'Talk' })
+await button(page, 'Talk').click()
+await page.getByRole('region', { name: 'Call', exact: true }).locator('.kv-whose').getByText('Planner').waitFor()
+check(await page.locator('.kv-whose .kv-tag').innerText() === 'Bot', 'a Bot is called a Bot')
+const float = page.getByRole('region', { name: 'Kiro Voice call', exact: true })
+await button(page, 'Close panel').click(); await float.waitFor()
+await page.waitForTimeout(450) // two presses within 400 ms count as one
+await button(page, 'Talk').click(); await float.waitFor({ state: 'detached' })
+check((await sent(page, 'stop')).length === 1 && await page.getByTestId('side-panel-root').count() === 0, 'Talk again ends the call and opens nothing')
+})
+
+section('talk closed at once', async () => {
+const page = await open({ theme: 'dark', width: 1280, height: 800, chat: 'dashboard:chat-3', first: 'Talk' })
+// Closes the panel in the moment it shows, before the tab in it counts as seen.
+await page.evaluate(() => { new MutationObserver((_, me) => { const x = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Close panel'); if (x && document.querySelector('[data-tab-chip-id="app:kiro-voice:voice"]')) { me.disconnect(); x.click(); window.__closed = true } }).observe(document.body, { childList: true, subtree: true }) })
+await button(page, 'Talk').click()
+await page.waitForFunction(() => window.__closed)
+await page.getByRole('region', { name: 'Kiro Voice call', exact: true }).waitFor({ timeout: 2000 })
+await page.waitForTimeout(500)
+check(await page.getByTestId('side-panel-root').count() === 0, 'a panel closed while it opens stays closed')
+check((await sent(page, 'stop')).length === 0, 'and the call goes on')
+})
+
+section('talk without marks', async () => {
+const page = await open({ theme: 'dark', width: 1280, height: 800, chat: 'dashboard:chat-3', first: 'Talk' })
+await page.evaluate(() => { window.__bare = true })
+await button(page, 'Talk').click()
+const float = page.getByRole('region', { name: 'Kiro Voice call', exact: true })
+await float.waitFor()
+await listening(page)
+await button(float, 'Open the call').click()
+await page.waitForFunction(() => window.__notes.some((n) => /did not open/.test(n.text)))
+check((await sent(page, 'stop')).length === 0, 'the call goes on when the tab cannot be opened')
+})
 
 section('panel not set up', async () => {
   let page

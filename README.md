@@ -51,7 +51,7 @@ Your phone must reach the dashboard over HTTPS, see [Kiro Crew on another machin
 | Can start new sessions | Yes, several at once | No |
 | What you say | The voice decides where it belongs, or answers you itself | Goes to that session as your message |
 | Start it from | **Kiro Voice** in the dashboard | **Talk** under the message box, or the **Voice** tab in the side panel |
-| When you leave the page | A small control follows you around the dashboard | The call belongs to that session and stays in its Voice tab |
+| When you leave the page | A small control follows you around the dashboard | The call belongs to that session and ends when you leave its chat |
 | Good for | Running your day: hand out work, catch up, decide | Going deep on one piece of work without typing |
 
 There is one call at a time.
@@ -83,7 +83,7 @@ Open any other page of the dashboard and the call comes along as a small control
 
 Press **Talk** under the message box of a session. The button turns green and you are talking to that session. What you say arrives in the chat as your message, and the voice tells you what the session answers. Press **Talk** again to hang up.
 
-Open the side panel and choose **Voice** to see the call beside the chat: who is speaking, the conversation, and exactly what was sent. You can also start the call there.
+The side panel opens with the **Voice** tab, which shows the call beside the chat: whose call it is, who is speaking, the conversation, and exactly what was sent. Close the panel, and a small control shows the call instead. You can also start the call in the tab.
 
 <img alt="A session with the green Talk button under the chat and the Voice tab in the side panel" src="assets/session.png">
 
@@ -226,7 +226,8 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `ui/dist/setup.mjs`, `ui/dist/settings.mjs` | First run and settings |
 | `ui/dist/debug.mjs`, `ui/dist/debug-log.mjs` | The debug logs, and what the voice knew at any moment |
 | `backend/personal.py`, `ui/dist/share.mjs`, `ui/dist/zip.mjs` | Debug logs to give away, without personal details |
-| `ui/dist/float.mjs` | The call control on every other page |
+| `ui/dist/float.mjs` | The call control on every other page, and beside a chat whose Voice tab is closed |
+| `ui/dist/voice-tab.mjs` | Opens the Voice tab of the side panel, and knows whether it is in sight |
 | `ui/dist/store.mjs`, `ui/dist/line.mjs` | The one call of the page and its connection |
 | `ui/dist/gate.mjs` | Tells the owner from the echo of the voice when it plays from speakers |
 | `ui/dist/call-audio.mjs` | Microphone and speaker in the browser |

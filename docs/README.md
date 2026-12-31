@@ -46,3 +46,4 @@ private chats or documents. If the reason for a decision is not known, write tha
 | [Feedback and diagnostics from testers](specs/feedback.md) | In review | |
 | [Real voice results on pull requests](specs/voice-results.md) | In review | 38 |
 | [Opening the repository to contributors](specs/contributing.md) | In review | 38 |
+| [Talk opens the side panel](specs/talk-opens-the-panel.md) | In review | |

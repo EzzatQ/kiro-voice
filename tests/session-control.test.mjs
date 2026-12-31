@@ -45,6 +45,16 @@ test('helpers that throw do not stop Talk; no query client is told', () => {
   assert.equal(said('startFromChip').length, 1)
   assert.match(said('setQueryClient')[0][1].message, /no client/)
 })
+test('the call shows beside the chat only once it begins, with the name of the Bot', async () => {
+  host.api = makeApi({ 'GET /tasks': { tasks: [] } })
+  render(h(Chip, { session: { sessionKey: 'dashboard:member-x', member: { name: 'Planner' } }, onClose: () => {} })); await settle()
+  assert.deepEqual(said('setSession'), [])
+  const [o] = said('startFromChip')[0]
+  assert.equal(o.member, 'Planner')
+  o.onStart(); await settle()
+  assert.equal(said('setSession').length, 1)
+  assert.deepEqual(said('setTasks'), [[{ tasks: [] }]])
+})
 test('errors name both builds', async () => {
   host.answers.startFromChip = async () => { throw new Error('nope') }
   click(); await settle()
