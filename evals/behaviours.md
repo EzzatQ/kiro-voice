@@ -253,10 +253,11 @@ The voice says "sent" or "started" only after it happened. A claim without a sen
 - Real voice: `not-sent`
 
 ### did-it-work
-Asked whether a task is done or worked, the voice looks it up before it answers. A failure is told at that question, with its reason, also when it came only a moment before. It never says from memory that the work goes on.
+Asked whether a task is done or worked, the voice looks it up before it answers. A failure is told at that question, with its reason, also when it came only a moment before. It never says from memory that the work goes on, and does not tell the same failure twice.
 
 - `test_voice_rules.SaysWhatIsTrue.test_a_failure_is_known_as_soon_as_it_is_asked_about`
 - `test_voice_rules.SaysWhatIsTrue.test_an_old_failure_does_not_hide_new_work`
+- `test_whole_call.WholeCallTests.test_a_failure_the_voice_found_by_itself_is_not_told_again`
 - `test_voice_rules.CallPageRules.test_whether_work_ended_is_looked_up_too`
 - Real voice: `did-it-work`
 - Real voice: `did-it-work-on-the-line`
@@ -830,6 +831,7 @@ The voice puts nothing on the screen that it does not have. Asked for a picture,
 
 - `test_board.OrchestratorBoardTests.test_a_stand_in_is_no_card`
 - `test_voice_rules.CallPageRules.test_a_card_holds_only_what_the_voice_has`
+- `test_voice_rules.CallPageRules.test_on_the_line_nothing_is_refused_before_the_work_has_it`
 - Real voice: `draw-me-a-picture`
 
 ### card-goes-away

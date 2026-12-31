@@ -43,6 +43,9 @@ class CallPageRules(unittest.TestCase):
     def test_how_things_stand_is_looked_up_every_time(self):
         self.has("whether anything needs the owner, call list_open before you say a word, every time")
 
+    def test_on_the_line_nothing_is_refused_before_the_work_has_it(self):
+        self.assertIn("never say that you cannot do it before you have called send_to_task", line.INSTRUCTION)
+
     def test_whether_work_ended_is_looked_up_too(self):
         self.has("You do not notice by yourself when work ends", "call read_result with its id before you say a word")
         self.assertIn("call read_session before you say a word", line.INSTRUCTION)
@@ -121,6 +124,7 @@ class SaysWhatIsTrue(Base):
             self.assertIn("The disk is full.", out["text"])
             self.assertNotIn("uploading", out["text"])
             await self.o.poll()
+        self.assertEqual(self.news, [("t1", "failed")], "one piece of news, which this answer brings")
         self.o._find_sessions = mock.AsyncMock(return_value=([{"key": target, "title": "T"}], [], True))
         out = await self.o.execute("read_session", {"name": "T"})
         self.assertEqual(out["state"], "its last work failed")

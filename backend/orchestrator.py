@@ -237,7 +237,7 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
     {"name": "show_card", "description": "Put something on the owner's screen that is easier to read than to hear: a command, code, a link, a list, exact names or numbers, or the full result of a task. It is not spoken.",
      "parameters": {"type": "object", "required": ["title"], "properties": {
          "title": {"type": "string", "description": "Two to six words."},
-         "text": {"type": "string", "description": "The exact content, which you have already. Never a stand-in for something that is still being made, and never a picture. Omit it when task_id is given."},
+         "text": {"type": "string", "description": "The exact content, which you have already. Never a stand-in for something that is still being made. Omit it when task_id is given."},
          "kind": {"type": "string", "enum": ["text", "code", "link"], "description": "code for commands and code, link for one web address, else text."},
          "task_id": {"type": "string", "description": "Shows that task's whole latest answer instead of text."}}}},
     {"name": "hide_card", "description": "Take a card off the owner's screen. Call it when they ask to remove, close, hide or clear what is on the screen.",
@@ -1140,6 +1140,8 @@ class Orchestrator(QueueTools):
         # "again" is only set after an answer. The message count can't show that one once Kiro Crew restarted and counts anew.
         answered = task.again or (now.get("total") or 0) > task.baseline + 1 or task.status == APPROVAL
         if now.get("last_error"):
+            if task.status == FAILED:
+                return      # known since this was read
             await self._news(task, FAILED, now["last_error"])
         elif task.again and not text:  # its answer was told and nothing new came
             self._set(task, DONE, task.detail, told=True)
@@ -1652,16 +1654,15 @@ class Orchestrator(QueueTools):
                 "note": LINE_START if own else ONLY_START}
 
     async def _broke(self, task: Task | None) -> str:
-        """Why a task failed, also when that is so new that the watcher has not seen it. "" when it did not."""
-        if task is None or task.status == FAILED:
-            return task.detail if task else ""
-        if task.status != WORKING or task.kind != "session" and not task.thread:
-            return ""
-        try:
-            now = await self._read(task)
-        except CrewError:
-            return ""
-        return "" if any(now.get(k) for k in ("pending_approval", "running", "queue_len", "still_working")) else now.get("last_error") or ""
+        """Why a task failed, or "". It can have ended since the watcher looked, so the watcher's step is done now: then this answer is its news, which is not told again after it."""
+        if task is not None and task.status == WORKING and (task.kind == "session" or task.thread) and not self._keeps_for(task):
+            try:
+                now = await self._read(task)
+                if task.status == WORKING:
+                    await self._judge(task, now)
+            except CrewError:
+                pass        # the watcher deals with that
+        return task.detail if task is not None and task.status == FAILED else ""
 
     async def _answer(self, task: Task) -> tuple[str, bool]:
         """A task's latest answer, and whether that is all of it: the session list has only the start of one."""
