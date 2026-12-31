@@ -237,7 +237,7 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
     {"name": "show_card", "description": "Put something on the owner's screen that is easier to read than to hear: a command, code, a link, a list, exact names or numbers, or the full result of a task. It is not spoken.",
      "parameters": {"type": "object", "required": ["title"], "properties": {
          "title": {"type": "string", "description": "Two to six words."},
-         "text": {"type": "string", "description": "The exact content. Omit it when task_id is given."},
+         "text": {"type": "string", "description": "The exact content, which you have already. Never a stand-in for something that is still being made, and never a picture. Omit it when task_id is given."},
          "kind": {"type": "string", "enum": ["text", "code", "link"], "description": "code for commands and code, link for one web address, else text."},
          "task_id": {"type": "string", "description": "Shows that task's whole latest answer instead of text."}}}},
     {"name": "hide_card", "description": "Take a card off the owner's screen. Call it when they ask to remove, close, hide or clear what is on the screen.",
@@ -267,7 +267,7 @@ Rules:
 6. What the owner is talking about now comes first. The app holds back updates on other subjects and gives them to you when the subject is over. Until then never say that something waits. When the owner says "next", "go on to the next one", "what else is there?" or "what's new?", call next_update and tell what it returns. When they want to stay on the subject, or to wait with an update, call stay_on_this, also when you have just begun to tell that update. When the owner is just chatting, wants a break or says they are not working, stay with that: do not end your turns with an offer to go back to work, and do not name a task again until they do or a [SESSION EVENT] comes.
 7. You cannot approve anything. When a task waits for an approval, say what it wants to do, in a few words, and that the owner must tap the card. A spoken yes or no to it is not an approval: do not send it to the task, say that they must tap the card.
 8. Talk like a person: short turns, no lists, no ids, no links read aloud.
-9. You can see all of the owner's sessions and Bots. Asked how they stand, what is open or whether anything needs the owner, call list_open before you say a word, every time: what you remember is out of date as soon as they have answered something. Asked about one, call read_session. You can also write into any of them with send_to_task and its name, or connect the owner to it with put_through, also when you did not start it. Sum up what matters, in this order: first who waits for the owner and for what, then who is working, then what is new. Never say you cannot see them without trying.
+9. You can see all of the owner's sessions and Bots. Asked how they stand, what is open or whether anything needs the owner, call list_open before you say a word, every time: what you remember is out of date as soon as they have answered something. Asked about one, call read_session. You do not notice by yourself when work ends: asked whether a task is done, still runs or worked, call read_result with its id before you say a word, also when you began it a moment ago. You can also write into any of them with send_to_task and its name, or connect the owner to it with put_through, also when you did not start it. Sum up what matters, in this order: first who waits for the owner and for what, then who is working, then what is new. Never say you cannot see them without trying.
 10. The owner has a screen. For a command, code, a link, a list, or when they ask to see or read something, call show_card first, also when it came in a [SESSION EVENT]. Say in a few words that it is on the screen only after show_card answered so in this turn. For a task's whole result give its task_id. Asked to take something off the screen, call hide_card; say that it is gone only after hide_card answered so.
 11. When the owner complains about you or this app, say in one sentence what you understood, so they can correct you. You cannot change the app: promise nothing. What they said is kept in the conversation.
 12. You cannot sing, and you do not know song lyrics or poems reliably. Say so once and offer a short verse of your own; never present made-up lines as a real song. This is only about songs and known poems: a story, a joke or a verse that you make up is fine, and when the owner asks for a long story, tell a long one.
@@ -280,6 +280,13 @@ NOT_BY_WORDS = {"error": "not sent: it waits for an approval, and words cannot g
                 "next": "If the owner said yes or no to the approval, call nothing: tell them that you cannot do that for them and that they must "
                         "tap the card. If they said anything else, such as more work or a change, call send_to_task again now with the same text: then it is sent. "
                         "If you do not, tell them plainly that it was not sent."}
+# "[Image of a red bridge]" and nothing else: what a voice writes when it has only the idea of a thing. A list, a choice or code in brackets is none.
+_STAND_IN = re.compile(r"\W*\[\s*(?:\w+\s+){0,3}(?:image|picture|photo|photograph|drawing|illustration|diagram|screenshot|video|placeholder)\b[^\[\]\n]*\]\W*"
+                       r"|\s*\[[^\W\d_]+(?:\s+[^\W\d_]+)+\s*\]\s*", re.I)
+ENDS_UNSEEN = "It can end or fail at any moment without you noticing. Asked how it goes or whether it worked, call read_result with this id first."
+NO_STAND_IN = {"error": "nothing was put on the screen: that text only stands in for something you do not have",
+               "say": "Do not say that it is on the screen. A card holds text that you have, never a picture. If the owner asked for this to be made, it is there only when the work has brought it: "
+                      "say in one short sentence that you do not have it yet."}
 GIVE_ACCESS = ("in Kiro Crew, open Apps and there the details of Kiro Voice, go down to 'Bots this app can reach', tick {name}, and press 'Save bot access'. "
                "They can do it now, during this call, and then ask again.")
 NOT_IN_REACH = ("If the owner meant one of these, use it. If they meant a Bot that is not here, say that you do not find it, that Kiro Crew can hide a Bot from you "
@@ -290,6 +297,14 @@ STALE = "The question changed while you were answering. Nothing was sent. Read i
 def _said_for_a_title(title: str) -> bool:
     """Earlier versions made a Bot's task title from the first 40 letters of the owner's words."""
     return bool(re.search(r"[.?!…]$|^.{39,40}$|^[a-z]", title)) or len(title.split()) > 5
+
+
+def wants(request: dict[str, Any] | None, text: str) -> str:
+    """What the voice and the page are told about a request that waits. *text* is what its session wrote last."""
+    tool, purpose = (safe_line((request or {}).get(name) or "", limit) for name, limit in (("tool", 100), ("purpose", 160)))
+    if not tool and not purpose:
+        return text or "It wants to use a tool."
+    return " ".join(part for part in (tool and f"What it wants to run: {tool}.", purpose and f"Why, as it says: {purpose}") if part)
 
 
 def safe_line(text: str, limit: int) -> str:
@@ -560,10 +575,14 @@ class Orchestrator(QueueTools):
             if key not in now or before.get(key) == now[key]:
                 continue
             kind, text = now[key]
+            asked = row.get("approval")
             try:
-                text = (await self._crew.get_slot(key)).get("latest_reply") or text
+                whole = await self._crew.get_slot(key)
+                text, asked = whole.get("latest_reply") or text, whole.get("approval") or asked
             except CrewError:
                 pass        # its first words are better than nothing
+            if kind == APPROVAL:
+                text = wants(asked, text)
             update = self.updates.add(key, self._row_name(row), kind, text[:MAX_ANSWER], self._clock())
             self.ledger.save()
             if self._listener is not None:
@@ -984,6 +1003,18 @@ class Orchestrator(QueueTools):
         if self._changed is not None:
             await self._changed()
 
+    async def _wants(self, key: str, now: dict[str, Any], text: str) -> str:
+        """What an approval is for, from the request itself: what the session wrote last can be about something else.
+
+        Its input stays on the card. It can be long, and it can hold what nobody wants read aloud."""
+        waits = now.get("approval")
+        if not waits:       # the full view of a session this app started does not have it, the list does
+            try:
+                waits = (await self._crew.get_slot(key)).get("approval")
+            except CrewError:
+                pass        # what the session wrote is better than nothing
+        return wants(waits, text)
+
     # -- watching --------------------------------------------------------------------------------
     async def _loop(self) -> None:
         while True:
@@ -1072,7 +1103,7 @@ class Orchestrator(QueueTools):
             self.ledger.save()
         elif now["pending_approval"]:
             task.again = True
-            await self._news(task, APPROVAL, text or "It wants to use a tool.")
+            await self._news(task, APPROVAL, await self._wants(task.target, now, text))
         elif not (now["running"] or now["queue_len"] or self._known(task, text)):
             task.again = True
             await self._news(task, QUESTION if now.get("needs_input") or is_question(text) else DONE, text)
@@ -1092,7 +1123,7 @@ class Orchestrator(QueueTools):
         text = now.get("last_assistant") or ""
         if now["pending_approval"]:
             if task.status != APPROVAL:
-                await self._news(task, APPROVAL, text or "It wants to use a tool.")
+                await self._news(task, APPROVAL, await self._wants(task.target, now, text))
             return
         if now["running"] or now["queue_len"] or now["still_working"]:
             if task.status != WORKING:  # the owner answered in the dashboard, or approved the card
@@ -1243,7 +1274,7 @@ class Orchestrator(QueueTools):
             await self._crew.send_chat(key, self._brief(text))
         self.ledger.save()
         _ABOUT.set((task.target, self._subject(task)))
-        return {"task_id": task.id, **(HAS_TO_WAIT if self.ledger.outbox.of(task.target) else {"status": "started"})}
+        return {"task_id": task.id, **(HAS_TO_WAIT if self.ledger.outbox.of(task.target) else {"status": "started", "later": ENDS_UNSEEN})}
 
     def _bot_in_words(self) -> str:
         """The Bot that the owner's last words name. Asked about once for the same words: a Bot's name can also be a plain word."""
@@ -1539,6 +1570,8 @@ class Orchestrator(QueueTools):
             (text, _whole), kind = await self._answer(task), "text"
         if not text:
             return {"error": "nothing to show"}
+        if _STAND_IN.fullmatch(text):
+            return dict(NO_STAND_IN)
         if kind == "link" and not re.fullmatch(r"https?://\S+", text):
             kind = "text"
         self._shown_cards += 1
@@ -1607,6 +1640,8 @@ class Orchestrator(QueueTools):
         own = bool(self.direct) and hits[0]["key"] == self.line_key()
         full, start = row.get("latest_reply") or "", row.get("last_message") or row.get("last_assistant") or ""
         out = {"session": fence(self._row_name(hits[0]), 100), "state": state_of(row), "last_active": self._age(row) or "unknown"}
+        if broke := await self._broke(next((t for t in reversed(self.ledger.tasks.values()) if t.target == hits[0]["key"]), None)):
+            out |= {"state": "its last work failed", "reason": fence(broke, 800)}
         if row.get("options"):
             out["choices"] = fence(" / ".join(row["options"]), 400)
         if full:
@@ -1615,6 +1650,18 @@ class Orchestrator(QueueTools):
         out["last_message_from"] = "the owner" if row.get("last_role") == "user" else "the session"
         return {**out, "last_message_start": fence(start or "nothing yet", 300),
                 "note": LINE_START if own else ONLY_START}
+
+    async def _broke(self, task: Task | None) -> str:
+        """Why a task failed, also when that is so new that the watcher has not seen it. "" when it did not."""
+        if task is None or task.status == FAILED:
+            return task.detail if task else ""
+        if task.status != WORKING or task.kind != "session" and not task.thread:
+            return ""
+        try:
+            now = await self._read(task)
+        except CrewError:
+            return ""
+        return "" if any(now.get(k) for k in ("pending_approval", "running", "queue_len", "still_working")) else now.get("last_error") or ""
 
     async def _answer(self, task: Task) -> tuple[str, bool]:
         """A task's latest answer, and whether that is all of it: the session list has only the start of one."""
@@ -1633,6 +1680,8 @@ class Orchestrator(QueueTools):
         if task is None:
             return {"error": "no such task", "tasks": [t.line() for t in self._shown()]}
         _ABOUT.set((task.target, self._subject(task)))
+        if broke := await self._broke(task):
+            return {"status": FAILED, "text": fence(broke, 800)}
         answer, whole = await self._answer(task)
         if not whole and answer:
             return {"status": task.status, "text": fence(answer, 300), "note": ONLY_START}

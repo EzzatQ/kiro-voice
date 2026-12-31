@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 
 from backend import line
-from backend.orchestrator import INSTRUCTION
+from backend.orchestrator import INSTRUCTION, ORCHESTRATOR_TOOLS
 from backend.prompts import talk_instructions
 from backend.reading import Reading
 from tests.test_orchestrator import Base
@@ -42,6 +42,15 @@ class CallPageRules(unittest.TestCase):
 
     def test_how_things_stand_is_looked_up_every_time(self):
         self.has("whether anything needs the owner, call list_open before you say a word, every time")
+
+    def test_whether_work_ended_is_looked_up_too(self):
+        self.has("You do not notice by yourself when work ends", "call read_result with its id before you say a word")
+        self.assertIn("call read_session before you say a word", line.INSTRUCTION)
+
+    def test_a_card_holds_only_what_the_voice_has(self):
+        for tools in (ORCHESTRATOR_TOOLS, line.tools(ORCHESTRATOR_TOOLS)):
+            text = next(t for t in tools if t["name"] == "show_card")["parameters"]["properties"]["text"]["description"]
+            self.assertIn("Never a stand-in", text)
 
     def test_what_is_better_read_goes_on_the_screen(self):
         self.has("For a command, code, a link, a list", "call show_card first", "only after show_card answered so in this turn")
@@ -85,6 +94,44 @@ class SaysWhatIsTrue(Base):
         text = self.told_text("t1")
         self.assertIn("Say in a few words what it wants to do", text)
         self.assertIn("delete the folder old drafts", text)
+
+    async def test_an_approval_is_told_from_the_request_itself(self):
+        await self.call()
+        await self.start()
+        target = self.task("t1").target
+        self.gw.requests[target] = {"tool": "Run npm install sharp", "kind": "execute", "purpose": "It makes the pictures smaller.", "input": "npm install sharp --global", "mark": "m"}
+        self.gw.finish(target, "The pond is drawn.", pending_approval=True)
+        await self.o.poll()
+        text = self.told_text("t1")
+        self.assertIn("What it wants to run: Run npm install sharp. Why, as it says: It makes the pictures smaller.", text)
+        self.assertNotIn("pond", text, "what it wrote last was about something else")
+        self.assertNotIn("--global", text, "the whole request is for the card")
+        self.assertLess(text.index("SESSION_DATA"), text.index("npm install"), "it is data")
+
+    async def test_a_failure_is_known_as_soon_as_it_is_asked_about(self):
+        await self.call()
+        started = await self.start()
+        self.assertIn("call read_result", started["later"])
+        target = self.task("t1").target
+        self.gw.finish(target, "I am uploading it now.", last_error="The disk is full.")
+        self.gw.get_slot = mock.AsyncMock(return_value={"key": target, "title": "T", "running": False, "last_message": "I am uploading it now."})
+        for _ in range(2):      # before the app has noticed, and after
+            out = await self.o.execute("read_result", {"task_id": "t1"})
+            self.assertEqual(out["status"], "failed")
+            self.assertIn("The disk is full.", out["text"])
+            self.assertNotIn("uploading", out["text"])
+            await self.o.poll()
+        self.o._find_sessions = mock.AsyncMock(return_value=([{"key": target, "title": "T"}], [], True))
+        out = await self.o.execute("read_session", {"name": "T"})
+        self.assertEqual(out["state"], "its last work failed")
+        self.assertIn("The disk is full.", out["reason"])
+
+    async def test_an_old_failure_does_not_hide_new_work(self):
+        await self.call()
+        await self.start()
+        self.gw.finish(self.task("t1").target, "Trying.", last_error="The disk is full.", pending_approval=False)
+        self.gw.sessions[self.task("t1").target]["running"] = True
+        self.assertEqual((await self.o.execute("read_result", {"task_id": "t1"}))["status"], "working")
 
     async def test_a_spoken_yes_does_not_reach_a_task_that_waits_for_approval(self):
         await self.call()

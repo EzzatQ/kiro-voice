@@ -22,6 +22,10 @@ The first real calls showed faults that no test had. Each one is repaired and ha
 - **"Does anything need me?" is looked up every time.** If the voice spoke first, the list tells it to correct itself.
 - **The page and the app both log how a connection ended,** because the old logs did not show the cause of a drop.
 - **"It is on your screen" is said once.** The app waited one second for these words and then told the voice to say them. While the voice still speaks it now waits up to four.
+- **"Did it work?" is looked up,** and the tools say that something failed, and why (added after 0.2.0). News of a failure waits for a pause, so for a moment the voice did not know it and answered from memory. Reading
+  the task or its session did not name the failure either, only the last thing it wrote.
+- **A stand-in is no card** (added after 0.2.0). Asked for a picture, the voice showed "[Image of ...]" and said that it was on the screen. The app now refuses a card that is only such a line in brackets, and says what
+  is true instead. A made-up text without brackets is not recognised.
 - One answer stays one line, also when the voice uses a tool in the middle of a sentence.
 
 ## Result
@@ -33,4 +37,4 @@ The first real calls showed faults that no test had. Each one is repaired and ha
 - **Not tested when it was merged:** another real call, and Gemini.
 
 Behaviours: `picks-up-after-a-drop`, `says-it-once`, `only-the-start`, `card-goes-away`, `the-right-one-on-the-line`, `more-while-an-approval-waits`, `not-told-once-replied`, `top-of-the-call`,
-`readable-conversation`, `words-while-speaking`, `control-goes-back`, `one-session-knows-its-work`, `heard-once`.
+`readable-conversation`, `words-while-speaking`, `control-goes-back`, `one-session-knows-its-work`, `heard-once`, `did-it-work`, `no-stand-in-card`.

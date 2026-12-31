@@ -232,6 +232,17 @@ class OrchestratorBoardTests(Base):
         await self.call()
         self.assertEqual(self.o.view()["cards"], [], "a new call starts with an empty screen")
 
+    async def test_a_stand_in_is_no_card(self):
+        await self.call()
+        for text in ("[Image of a red bridge at sunset]", "[A bright red picture]", " **[Your drawing goes here]** ", "[the finished report]", "[Bild einer Brücke]"):
+            out = await self.o.execute("show_card", {"title": "Bridge", "text": text})
+            self.assertIn("nothing was put on the screen", out.get("error", ""), text)
+            self.assertIn("you do not have it yet", out["say"])
+        self.assertEqual(self.o.view()["cards"], [])
+        for text in ("[Bridge](https://example.com/bridge)", "![photo](https://example.com/a.png)", "[OPTIONS: Yes | No]", '["red", "blue"]', "[1, 2]", "[x] Paint it", "[video]\ncodec = 1",
+                     "[main]", '<video src="a.mp4"></video>', "Here are the notes [draft]"):
+            self.assertNotIn("error", await self.o.execute("show_card", {"title": "Real", "text": text}), text)
+
     async def test_the_list_is_not_read_more_often_than_needed(self):
         self.rows(row())
         self.assertTrue(await self.o.refresh_board())

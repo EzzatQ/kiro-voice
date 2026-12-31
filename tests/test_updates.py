@@ -195,6 +195,13 @@ class OtherSessions(Base):
         self.assertEqual(self.news[1:], [("mine", "approval")])
         self.assertEqual(self.o.updates_view()["approval"], {"title": "Garden plan", "count": 1})
 
+    async def test_an_approval_says_what_it_is_for(self):
+        await self.call()
+        await self.becomes(pending_approval=True, last_message="The beds are drawn.", approval={"tool": "Delete the folder old drafts", "purpose": "", "mark": "m"})
+        text, _ids = self.o.news_text("mine", moves=True, others=0)
+        self.assertIn("What it wants to run: Delete the folder old drafts.", text)
+        self.assertNotIn("beds", text)
+
     async def test_what_waited_before_the_call_is_not_read_out(self):
         self.row.update(running=False, needs_input=True, last_message="Roses or tulips?")
         await self.call()
