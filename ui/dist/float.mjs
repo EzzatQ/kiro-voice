@@ -1,11 +1,11 @@
 // The call away from its page: a small control on every other dashboard page, and beside a chat whose Voice tab is closed. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.2.0+dev.20261231.5'
-import { ahead, awaySays, Back, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, isHere, read, showFocused, useBeforePaint, usePhase, Whose, whose, write } from './parts.mjs?v=0.2.0+dev.20261231.5'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.2.0+dev.20261231.5'
-import { openVoiceTab, shown, subscribe as onTab } from './voice-tab.mjs?v=0.2.0+dev.20261231.5'
-import { trouble } from './trouble.mjs?v=0.2.0+dev.20261231.5'
+import * as store from './store.mjs?v=0.2.0+dev.20261231.6'
+import { ahead, awaySays, Back, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, isHere, read, showFocused, useBeforePaint, usePhase, Whose, whose, write } from './parts.mjs?v=0.2.0+dev.20261231.6'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.2.0+dev.20261231.6'
+import { openVoiceTab, shown, subscribe as onTab } from './voice-tab.mjs?v=0.2.0+dev.20261231.6'
+import { trouble } from './trouble.mjs?v=0.2.0+dev.20261231.6'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'

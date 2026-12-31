@@ -465,7 +465,7 @@ await push(page, { t: 'turn_complete' })
 await tasks([], 'the Bot Research and reading')
 await flow({ phase: 'stay' })
 await float.getByText('Talking about').waitFor() // nobody asked to stay
-await float.getByRole('status').filter({ hasText: /^Research and reading$/ }).waitFor()
+await float.locator('.kv-whose').filter({ hasText: /^Call with\s*Bot\s*Research and reading$/ }).waitFor()
 await page.screenshot({ path: `${out}/real-${size}-float.png` })
 await tasks([])
 await button(float, 'Minimize').click()

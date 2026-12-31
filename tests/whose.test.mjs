@@ -19,5 +19,6 @@ test('a name that is not known yet, or only by the dashboard', () => {
 test('put through from the general call', () => {
   is({ direct: 'the Bot Research', directKey: 'research' }, 'Bot', 'Research')
   is({ direct: 'the session Billing', directKey: 'dashboard:a1' }, 'Session', 'Billing')
+  is({ direct: 'the Bot Research and reading', directKey: 'research' }, 'Bot', 'Research and reading') // as the rest of the page calls it
   is({ direct: 'the task Clean up', directKey: 't9' }, 'Session', 'Clean up')
 })

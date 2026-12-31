@@ -1,8 +1,8 @@
 // What the call page, the session panel and the small control share: the ghost band, the keys, menus and icons.
 // Colours are the host's tokens only, so dark, light and custom themes all work.
 import React, { useEffect, useRef, useState } from 'react'
-import * as store from './store.mjs?v=0.2.0+dev.20261231.5'
-import { listOutputs } from './devices.mjs?v=0.2.0+dev.20261231.5'
+import * as store from './store.mjs?v=0.2.0+dev.20261231.6'
+import { listOutputs } from './devices.mjs?v=0.2.0+dev.20261231.6'
 
 const h = React.createElement
 export const useBeforePaint = React.useLayoutEffect || useEffect
@@ -84,7 +84,7 @@ export function whose(v) {
   const member = v.sessionKey ? v.member : ''
   const [, what = '', called = v.direct] = /^the (Bot|session|task) (.*)$/s.exec(v.direct) || []
   const isBot = !!member || what === 'Bot' || /^(dashboard:)?member-/.test(key) || v.bots.some((b) => b.id === key || 'dashboard:' + b.thread === key)
-  return { kind: isBot ? 'Bot' : 'Session', name: nameOf(v, key) || member || called || (isBot ? 'This Bot' : 'This session') }
+  return { kind: isBot ? 'Bot' : 'Session', name: called || nameOf(v, key) || member || (isBot ? 'This Bot' : 'This session') }
 }
 
 // Seconds matter only while something is being waited for.
