@@ -23,7 +23,7 @@ Left to do (RELEASING.md):
   1. Add a one-sentence summary under the new heading in CHANGELOG.md.
   2. If the pages changed, take the pictures in assets/ again.
   3. Run the tests and commit.
-  4. git tag v{version} && git push origin main v{version}
+  4. Merge it into main with a pull request, then: git switch main && git pull && git tag v{version} && git push origin v{version}
   5. Ask the app store for the new version."""
 
 

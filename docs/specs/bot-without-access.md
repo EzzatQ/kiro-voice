@@ -1,6 +1,6 @@
 # A Bot without access
 
-**State:** in review. **Issue:** none. **Pull request:** #45.
+**State:** in main since 2026-12-31. **Issue:** none. **Pull request:** #45.
 
 ## Goal
 
