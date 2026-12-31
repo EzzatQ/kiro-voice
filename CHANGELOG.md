@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- **A Bot that Kiro Voice has no access to.** Ask for one, and the voice now says that the Bot exists but access is missing, and where to tick it. It no longer says that it does not know the Bot, and it does not hand the work to somebody else. Tick the Bot during the call and ask again: it works at once. Kiro Crew shows the app such a Bot only if you have a chat with it. For any other name the voice says that it does not find it, and that access may be missing.
 - **Getting through to the same Bot or session again.** The second time in one call, the voice could go straight back to Kiro Voice before you had said a word. Now you stay until you ask to go back.
 
 ## [0.2.0] - 2026-12-29
@@ -19,7 +20,7 @@ You can now interrupt the voice when it plays from speakers, approve from the ca
 
 **New here?** You need Kiro Crew 0.17.0 or newer on macOS or Linux, and an AWS profile with access to Amazon Nova 2.5 Sonic or a key for Gemini, Grok or OpenAI. [Install](https://github.com/EzzatQ/kiro-voice#install) has the steps. Calls cost money, paid to the service that you choose.
 
-**Coming from 0.1.0?** Press **Update** in the store. The app asks for no new permissions, and your settings and conversation stay. Hang up first. If you installed 0.1.0 from a registry, please update: that install could replace a package of Kiro Crew itself (aiohttp). This version no longer does. It does not put back what 0.1.0 replaced.
+**Coming from 0.1.0?** Press **Sync** (or **Update**) in the store. The app asks for no new permissions, and your settings and conversation stay. Hang up first. If you installed 0.1.0 from a registry, please update: that install could replace a package of Kiro Crew itself (aiohttp). This version no longer does. It does not put back what 0.1.0 replaced.
 
 **Known limit.** In Talk, a pause of about three seconds in the middle of a request sends it as two messages. Nothing is lost, and the order is right.
 

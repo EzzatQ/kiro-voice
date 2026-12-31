@@ -1,6 +1,6 @@
 # Real voice results on pull requests
 
-**State:** in review. **Pull request:** #38.
+**State:** in main since 2026-12-29. **Pull request:** #38.
 
 ## Goal
 
@@ -22,6 +22,5 @@ when they are missing.
 ## Result
 
 - `tools/voice_results.py`, the check **Real voice results**, and the block at the end of `tools/voice_evals.py`.
-- **Tested:** automated tests with invented branches and results.
-- **Not tested:** a paid run that prints the block.
+- **Tested:** automated tests with invented branches and results. #44 was the first pull request with a block from a paid run, and the check read it.
 - **Limit:** the check can not tell an honest result from an invented one. For a pull request from a stranger the maintainer runs the cases.

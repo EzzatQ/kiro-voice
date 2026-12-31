@@ -12,7 +12,7 @@ function Side({ onClose }) {
   const [at, setAt] = useState('files')
   const [menu, setMenu] = useState(false)
   const add = () => { setTabs((t) => (t.includes(TAB) ? t : [...t, TAB])); setAt(TAB); setMenu(false); document.querySelector('.add').focus() }
-  return h('div', { 'data-testid': 'side-panel-root', style: { width: 340, maxWidth: '100%', height: '100%', display: 'flex', flexDirection: 'column' } },
+  return h('div', { 'data-testid': 'side-panel-root', style: { width: innerWidth < 500 ? '100%' : 340, height: '100%', display: 'flex', flexDirection: 'column' } },
     h('div', { role: 'tablist' }, tabs.map((t) => h('div', { key: t, role: 'tab', tabIndex: 0, 'data-tab-chip-id': t, 'aria-selected': t === at, onClick: () => setAt(t), style: { display: 'inline-block', padding: 8 } }, t === TAB ? 'Voice' : 'Files'))),
     h('div', null, h('button', { className: 'add', 'aria-label': 'Open side panel tab', ...(window.__bare ? {} : { 'data-ui-location': 'chat.side-panel.add' }), onKeyDown: (e) => { if (e.key === 'ArrowDown') setMenu(true) } }, '+'),
       h('button', { onClick: onClose }, 'Close panel'),

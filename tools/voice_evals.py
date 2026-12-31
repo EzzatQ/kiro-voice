@@ -133,6 +133,7 @@ class World:
         self.stopped: list[str] = []
         self.queues: dict[str, list[dict[str, Any]]] = {}       # Kiro Crew's own, for the sessions the voice started
         self.refusing = False
+        self.bots = [{"id": "research", "name": "Research", "description": "Looks things up on the web", "busy": False}]     # the ones the owner ticked for the app
         self.add("Login page", "Should the error message be red or orange?", needs_input=True, minutes=4)
         self.add("Weekly report", "Collecting the numbers for the weekly report.", running=True, minutes=1)
         self.add("Photo backup", "The photo backup is finished. All 812 photos are on the new disk.", minutes=50)
@@ -212,7 +213,7 @@ class World:
         self.rows[key]["running"] = False
 
     async def list_bots(self) -> list[dict[str, Any]]:
-        return [{"id": "research", "name": "Research", "description": "Looks things up on the web", "busy": False}]
+        return [dict(b) for b in self.bots]
 
     async def ask_bot(self, bot: str, text: str, conversation: str = "") -> dict[str, Any]:
         raise CrewError("the Bot is asked in its chat", 403)

@@ -37,13 +37,14 @@ private chats or documents. If the reason for a decision is not known, write tha
 | [The logo's look](specs/logo-look.md) | In main | 18 |
 | [Minimized control](specs/minimized-control.md) | In main | 19 |
 | [Updates by topic](specs/updates-by-topic.md) | In main | 20, 21, 25 |
-| [Repairs after the first calls](specs/first-call-repairs.md) | In main | 23, 25, 28 |
+| [Repairs after the first calls](specs/first-call-repairs.md) | In main | 23, 25, 28, 35, 40, 44 |
 | [Interrupting the voice](specs/interrupting.md) | In main | 30 |
 | [Queued messages](specs/queued-messages.md) | In main, parts of the issue open | 26 |
-| [Speaking as the session or Bot](specs/speaking-as-the-line.md) | In main, later steps open | 32 |
+| [Speaking as the session or Bot](specs/speaking-as-the-line.md) | In main, later steps open | 32, 37, 39, 46 |
 | [Page layout](specs/page-layout.md) | In main | 29, 31, 36 |
 | [Approve from the page](specs/approve-from-the-page.md) | In main | 33 |
-| [Feedback and diagnostics from testers](specs/feedback.md) | In review | |
-| [Real voice results on pull requests](specs/voice-results.md) | In review | 38 |
-| [Opening the repository to contributors](specs/contributing.md) | In review | 38 |
+| [A Bot without access](specs/bot-without-access.md) | In main | 45 |
+| [Feedback and diagnostics from testers](specs/feedback.md) | In main | 41 |
+| [Real voice results on pull requests](specs/voice-results.md) | In main | 38 |
+| [Opening the repository to contributors](specs/contributing.md) | In main | 38 |
 | [Talk opens the side panel](specs/talk-opens-the-panel.md) | In review | |

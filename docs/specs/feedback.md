@@ -1,6 +1,6 @@
 # Feedback and diagnostics from testers
 
-**State:** in review, for 0.2.0.
+**State:** in main since 2026-12-29, part of 0.2.0. **Pull request:** #41.
 
 ## Goal
 
