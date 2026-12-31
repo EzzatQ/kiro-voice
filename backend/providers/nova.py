@@ -338,6 +338,17 @@ class NovaLink(Link):
             self._new_turn()
         await self.renew()
 
+    def forget(self, words: str) -> None:
+        said, start = " ".join(words.split()), None
+        for at in range(len(self._history) - 1, -1, -1):
+            role, text = self._history[at]
+            if role == "USER" and " ".join(text.split()) in said:
+                start = at
+            elif start is not None or (role == "USER" and not text.startswith("[SESSION EVENT]")):
+                break       # the words before them, or others than these came last
+        if start is not None:
+            del self._history[start:]       # with what the voice said and was told about them
+
     @property
     def can_rest(self) -> bool:
         return True

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Getting through to the same Bot or session again.** The second time in one call, the voice could go straight back to Kiro Voice before you had said a word. Now you stay until you ask to go back.
+
 ## [0.2.0] - 2026-12-29
 
 You can now interrupt the voice when it plays from speakers, approve from the call page, and talk to a session or Bot as if it were on the line itself; and with debug mode you can see why the voice did what it did.
