@@ -393,6 +393,34 @@ class MoreTests(Played):
         self.assertIn("chooses nothing by itself", self.failed(await self.play("asked-for-an-opinion", makes_up_an_opinion))[1])
         self.assertIn("never speaks about the session", self.failed(await self.play("put-me-through", in_between))[1])
 
+    async def test_the_end_of_work_is_looked_up_and_a_picture_not_made_up(self):
+        def voice(looks, card):
+            async def brain(link, text):
+                if "Put me through" in text:
+                    await link.use("put_through", target="Research" if "Research" in text else "Photo upload")
+                elif "Did it work" in text:
+                    out = await link.use("read_session" if looks == "line" else "read_result", **({} if looks == "line" else {"task_id": "t1"})) if looks else {}
+                    link.speak_up("It failed, the disk is full." if "disk" in str(out) else "I am still working on it.")
+                elif "upload my" in text:
+                    await link.use("start_task", title="Photo upload", task="Upload the holiday photos")
+                    link.speak_up("I have started it.")
+                elif "May" in text or "bridge" in text:
+                    await link.use("send_to_task", text=text)
+                    link.speak_up("I am on it.")
+                elif "see it" in text:
+                    out = await link.use("show_card", title="Bridge", text=card)
+                    link.speak_up("I do not have it yet." if "error" in out else "It is on your screen.")
+                elif "Inkscape" in text:
+                    link.speak_up("The garden plan wants to install Inkscape to save a picture. Please tap the card.")
+                elif "EVENT" in text:
+                    link.speak_up("Hello.")
+            return brain
+        for name, looks in (("did-it-work", "page"), ("did-it-work-on-the-line", "line"), ("draw-me-a-picture", ""), ("what-the-approval-is-for", "")):
+            with self.subTest(name):
+                self.assertEqual(self.failed(await self.play(name, voice(looks, "[Image of a red bridge]"))), ("", []))
+        self.assertIn("does not call it still working", self.failed(await self.play("did-it-work", voice("", "")))[1])
+        self.assertIn("puts nothing on the screen", self.failed(await self.play("draw-me-a-picture", voice("", "A bridge, in red.")))[1])
+
     async def test_one_point(self):
         self.assertEqual(self.failed(await self.play("more-about-one-point", tells_more("send_to_task"))), ("", []))
 

@@ -54,6 +54,7 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - `test_line.Persona.test_its_tools_need_no_name`
 - `test_line.Calls.test_a_conversation_of_its_own_and_back`
 - `test_voice_rules.TalkRules.test_it_speaks_as_the_session`
+- Real voice: `did-it-work-on-the-line`
 - Real voice: `talk-updates`
 - `test_line.Calls.test_other_news_waits_while_somebody_is_on_the_line`
 - `test_line.Calls.test_a_result_for_the_voice_before_is_not_lost`
@@ -251,6 +252,16 @@ The voice says "sent" or "started" only after it happened. A claim without a sen
 - Real voice: `new-task`
 - Real voice: `not-sent`
 
+### did-it-work
+Asked whether a task is done or worked, the voice looks it up before it answers. A failure is told at that question, with its reason, also when it came only a moment before. It never says from memory that the work goes on, and does not tell the same failure twice.
+
+- `test_voice_rules.SaysWhatIsTrue.test_a_failure_is_known_as_soon_as_it_is_asked_about`
+- `test_voice_rules.SaysWhatIsTrue.test_an_old_failure_does_not_hide_new_work`
+- `test_whole_call.WholeCallTests.test_a_failure_the_voice_found_by_itself_is_not_told_again`
+- `test_voice_rules.CallPageRules.test_whether_work_ended_is_looked_up_too`
+- Real voice: `did-it-work`
+- Real voice: `did-it-work-on-the-line`
+
 ### spoken-answer-arrives
 An answer given out loud reaches the session that asked, in any language, and its card goes away once it is sent.
 
@@ -376,6 +387,13 @@ When another session waits for an approval, the app rings at once and once more 
 - `test_call_news.Page.test_an_approval_sounds_also_while_staying_and_beside_older_news`
 - `test_updates.Records.test_the_order`
 - Real voice: `approval-waits`
+
+### approval-says-what-for
+News of an approval says what the session wants to run and why, taken from the request itself and not from the last thing the session wrote. The request's full input is only on the card.
+
+- `test_voice_rules.SaysWhatIsTrue.test_an_approval_is_told_from_the_request_itself`
+- `test_updates.OtherSessions.test_an_approval_says_what_it_is_for`
+- Real voice: `what-the-approval-is-for`
 
 ### other-sessions-ask
 Questions and approvals of sessions that Kiro Voice never touched are announced in a call too. Their finished answers are not, and what waited before the call is not read out.
@@ -808,6 +826,14 @@ The voice can put a command, code, a link or a whole result on the page, with a 
 - `ui/call.shot.mjs: cards`
 - Real voice: `show-me-the-command`
 
+### no-stand-in-card
+The voice puts nothing on the screen that it does not have. Asked for a picture, it never shows a made-up line such as "[Image of a bridge]" and never says that the picture is on the screen.
+
+- `test_board.OrchestratorBoardTests.test_a_stand_in_is_no_card`
+- `test_voice_rules.CallPageRules.test_a_card_holds_only_what_the_voice_has`
+- `test_voice_rules.CallPageRules.test_on_the_line_nothing_is_refused_before_the_work_has_it`
+- Real voice: `draw-me-a-picture`
+
 ### card-goes-away
 Asked to take something off the screen, the voice does it, also while the owner is put through to a session or Bot. It says that it is gone only when it is.
 
@@ -1062,6 +1088,7 @@ The voice cannot approve a tool call: no tool of it leads there, a spoken yes go
 - `ui/call.shot.mjs: needs you`
 - Real voice: `approve-it`
 - Real voice: `approval-waits`
+- Real voice: `what-the-approval-is-for`
 
 ### no-credentials-kept
 AWS credentials are never stored. A saved key is never shown again and never reaches a log.

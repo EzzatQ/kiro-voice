@@ -86,6 +86,21 @@ class WholeCallTests(call_fakes.CallCase):
         await self.time.advance(1)
         self.assertTrue(self.notes("Found one."))
 
+    async def test_a_failure_the_voice_found_by_itself_is_not_told_again(self):
+        await self.open()
+        await self.desk.execute("start_task", {"title": "Upload", "task": "Upload the photos"})
+        self.crew.finish(self.crew.sent[0][0], "I am uploading them.", last_error="The disk is full.")
+        await self.happen(link.Words("user", "did it work", final=True), link.Call("a", "read_result", {"task_id": "t1"}))     # the app has not looked since
+        await self.time.advance(1)
+        answer = self.link.all("answer")[-1][2]
+        self.assertIn("The disk is full.", answer["text"])
+        self.assertIn("not_told_yet", answer)
+        await self.happen(link.Sound(SPOKEN), link.Words("assistant", "No, the disk is full.", final=True), link.TurnDone())
+        await self.say("playback", idle=True)
+        await self.desk.poll()
+        await self.time.advance(30)
+        self.assertEqual(self.notes("The disk is full."), [])
+
     async def drops(self):
         await self.call.stop("page_closed")
         return await self.open(again=True)

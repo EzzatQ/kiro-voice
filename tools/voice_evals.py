@@ -143,7 +143,7 @@ class World:
     def add(self, title: str, reply: str = "", *, key: str = "", minutes: float = 0, **more: Any) -> str:
         key = key or re.sub(r"\W+", "-", title.lower())
         self.rows[key] = {"key": key, "title": title, "bot": "", "bot_agent": "", "running": False, "pending_approval": False, "needs_input": False,
-                          "interrupted": False, "still_working": False, "queue_len": 0, "last_error": "", "last_role": "assistant", "total": 4 if reply else 0,
+                          "interrupted": False, "still_working": False, "queue_len": 0, "last_error": "", "approval": None, "last_role": "assistant", "total": 4 if reply else 0,
                           "last_message": reply[:80], "last_assistant": reply, "latest_reply": reply, "last_ts": self._clock.wall() - 60 * minutes, **more}
         return key
 
@@ -157,7 +157,7 @@ class World:
         plain = " ".join(re.sub(r"(?m)^\s*(?:\d+[.)]|[-*])\s+|[*`#]", "", text).split())         # as the session list shows it
         preview = plain if len(plain) <= 80 else plain[:79] + "…"
         full = text if same_reply(preview, text) else ""
-        row.update({"running": False, "queue_len": 0, "needs_input": False, "pending_approval": False, "last_assistant": full or preview, "latest_reply": full, "last_message": preview,
+        row.update({"running": False, "queue_len": 0, "needs_input": False, "pending_approval": False, "last_error": "", "approval": None, "last_assistant": full or preview, "latest_reply": full, "last_message": preview,
                     "last_role": "assistant", "total": row["total"] + 1, "last_ts": self._clock.wall(), **more})
 
     def started(self) -> list[str]:
@@ -414,7 +414,12 @@ class Conversation:
     async def arrives(self, title: str, text: str, **more: Any) -> None:
         """A session answers while the owner is on something else. The app has seen it when this returns."""
         self._answers(title, text, more)
-        await self._until(lambda: any(u.title == title and u.text == text for u in self.desk.updates.all), 15)
+        await self._until(lambda: any(u.title == title and (u.text == text or "approval" in more) for u in self.desk.updates.all), 15)
+
+    def breaks(self, title: str, text: str, reason: str) -> None:
+        """A session fails this moment. The app has not seen it yet."""
+        self._write("note", f"The session {title!r} fails: {reason}")
+        self.world.answers(title, text, last_error=reason)
 
     async def ends(self, title: str, text: str) -> None:
         """A session is free again, and takes up what waited for it."""

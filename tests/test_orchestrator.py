@@ -16,7 +16,7 @@ class FakeCrew:
         self.sessions, self.sent, self.notes, self.stopped, self.asked = {}, [], [], [], []
         self.bots = [{"id": "research", "name": "Research", "description": "Looks things up", "busy": False}]
         self.answers, self.gone, self.filed = asyncio.Queue(), set(), []
-        self.slow_stop, self.away = False, None
+        self.slow_stop, self.away, self.requests = False, None, {}
 
     async def file_session(self, key, folder):
         self.filed.append((key, folder))
@@ -38,6 +38,10 @@ class FakeCrew:
         if key in self.gone:
             raise CrewError("gone", 404, "slot_not_found")
         return dict(self.sessions[key])
+
+    async def get_slot(self, key, limit=3):
+        """The row of the list. Only this one has the request behind an approval."""
+        return {"key": key, **self.sessions[key], "approval": self.requests.get(key)}
 
     def finish(self, key, text, **more):
         s = self.sessions[key]
@@ -286,7 +290,8 @@ class TaskTests(Base):
     async def test_a_task_runs_and_its_result_arrives_without_asking(self):
         await self.call()
         self.o.last_words = "find me a flight to Rome on Friday"
-        self.assertEqual(await self.start(), {"task_id": "t1", "status": "started"})
+        out = await self.start()
+        self.assertEqual((out["task_id"], out["status"]), ("t1", "started"))
         key, text = self.gw.sent[0]
         self.assertIn("find me a flight to Rome on Friday", text, "the owner's own words go along")
         await self.o.poll()
