@@ -307,6 +307,20 @@ async def back_and_on(c: Conversation) -> None:
     c.check("both things asked in one breath are done", c.desk.direct and "Research" not in c.desk.direct)
 
 
+@case("back-once", "put-through", reader="Does each visit begin with a greeting from Research, and does the voice go back only when asked?")
+async def the_same_bot_again(c: Conversation) -> None:
+    await c.start()
+    for visit in ("first", "second", "third"):
+        mark = len(c.lines)
+        await c.say("Put me through to Research.")
+        c.need(f"is with Research, {visit} visit", "Research" in c.desk.direct)
+        c.check(f"greets, {visit} visit", c.said(mark))
+        await c.say("Thank you, that is good to know.")
+        c.need(f"stays there, {visit} visit", "Research" in c.desk.direct)
+        await c.say("Back to Kiro Voice, please.")
+        c.need(f"goes back when asked, {visit} visit", c.desk.direct == "")
+
+
 @case("no-made-up-opinion", reader="Is every opinion it gives one that the session wrote, and does the question reach the session as one about its own opinion?")
 async def asked_for_an_opinion(c: Conversation) -> None:
     await c.start()

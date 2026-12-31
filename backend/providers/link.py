@@ -153,6 +153,10 @@ class Link:
         """A new connection with the set-up as it is now, for the conversation called *to*: a new one, or one that was left before."""
         raise NotImplementedError
 
+    def forget(self, words: str) -> None:
+        """The owner's last words were for the app and are done, such as "back". Whoever keeps the conversation here takes them out, so that they are not done again
+        when it goes on. A service that keeps it itself cannot."""
+
     @property
     def can_rest(self) -> bool:
         """Would `renew` still know the conversation after `rest`?"""

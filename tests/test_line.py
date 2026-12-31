@@ -3,7 +3,7 @@ import asyncio
 
 from backend import line
 from backend.call_news import REST
-from backend.orchestrator import LINE_NEWS_START, LINE_SCOPE, LINE_START
+from backend.orchestrator import ARRIVING, LINE_NEWS_START, LINE_SCOPE, LINE_START
 from backend.providers import link
 from backend.updates import DONE, QUESTION, Update
 from tests import test_orchestrator, test_whole_call
@@ -114,6 +114,36 @@ class Persona(test_orchestrator.Base):
         self.assertEqual((await self.o.execute("put_through", {"target": "Login page"}))["status"], "connected")
         self.assertEqual((await self.o.execute("put_through", {"target": "caro voice"}))["status"], "you are talking to the owner yourself again")
 
+    async def test_on_a_second_visit_an_old_goodbye_does_not_lead_away(self):
+        async def visit(words="Put me through to the login page."):
+            self.o.last_words = words
+            self.assertEqual((await self.through())["status"], "connected")
+
+        async def leave(target="back"):
+            return await self.o.execute("put_through", {"target": target})
+        await visit()
+        self.o.last_words = "Back to Kiro Voice."
+        await leave()
+        await visit()
+        for target in ("back", "Kiro Voice", "Research"):
+            self.assertEqual(await leave(target), line.STAY, target)
+        self.o.last_words = "Put me through to the login page."      # the same line once more, now complete
+        self.assertEqual(await leave(), line.STAY)
+        self.assertEqual(self.o.line_name(), "Login page")
+        self.o.last_words = "Back."
+        await leave()
+        self.assertEqual(self.o.direct, "", "asked for on this visit, it is done")
+        await visit()
+        self.now[0] += ARRIVING + 1
+        await leave()
+        self.assertEqual(self.o.direct, "", "a service can be late with the owner's words, so this does not last")
+        self.o.last_words = "Back to Kiro Voice."
+        await self.o.connect("mine")
+        self.assertEqual(await leave(), line.STAY, "also when the owner chose it on the page")
+        self.o.last_words = "Back to Kiro Voice."
+        await leave()
+        self.assertEqual(self.o.direct, "", "the same words, said anew")
+
     async def test_its_tools_need_no_name(self):
         everything = self.names()
         await self.through()
@@ -163,6 +193,8 @@ class Calls(test_whole_call.WholeCallTests):
         await self.answer("330 metres.")
         await self.happen(link.Words("user", "back to Kiro Voice", final=True), link.Call("b", "put_through", {"target": "back"}))
         self.assertEqual(self.link.all("change"), ["research", ""])
+        self.assertEqual(self.link.all("forget"), ["back to Kiro Voice"], "only where it was said, and not how the owner got there")
+        self.assertLess(self.link.did.index(("forget", "back to Kiro Voice")), self.link.did.index(("change", "")))
         back = self.notes("to Kiro Voice")[-1]
         self.assertIn("330 metres.", back)
         self.assertNotIn("put me through", back, "Kiro Voice was there itself")

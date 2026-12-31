@@ -42,7 +42,8 @@ The voice can write into a session the owner started, found by a part of its nam
 - `ui/call.shot.mjs: one on the line`
 - Real voice: `put-me-through`
 - Real voice: `more-while-put-through`
-- Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times: it once worked twice and then failed three times, and the cause was not found.
+- Real voice: `the-same-bot-again`
+- Live (call): say "Put me through to", a name, one sentence, then "Back". Do it five times, with the same name: it once worked twice and then failed three times. The likely cause is repaired, see `back-once`.
 
 ### speaks-as-the-one-on-the-line
 Put through to a session or a Bot, the voice is that session or Bot: it speaks in the first person, knows its latest message and has only the tools that belong there. Other news waits until the owner asks. Back in Kiro Voice, the voice knows what was said there. The same holds for Talk on a session. Each has a conversation of its own with the voice service, which goes on when the owner comes again in the same call.
@@ -65,9 +66,13 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `put-me-through`
 
 ### back-once
-"Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name.
+"Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name. On the next visit to the same session or Bot the old "back" does not count: the owner stays there until they ask again.
 
 - `test_line.Persona.test_the_words_that_led_back_are_not_done_again`
+- `test_line.Persona.test_on_a_second_visit_an_old_goodbye_does_not_lead_away`
+- `test_line.Calls.test_a_conversation_of_its_own_and_back`
+- `test_nova.NovaTests.test_a_goodbye_is_not_carried_over_to_the_next_visit`
+- Real voice: `the-same-bot-again`
 - Real voice: `news-after-coming-back`
 - Real voice: `back-and-on`
 

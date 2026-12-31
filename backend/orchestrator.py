@@ -72,6 +72,7 @@ _AROUND_BACK = frozenset("a again alright and back can connect could d forward g
                          "thank thanks the then through to transfer uh um us want will with would you".split())
 MAX_PASTE = 60_000
 MAX_OTHERS = 30                  # other sessions named in one answer
+ARRIVING = 6.0                   # seconds after being put through in which "back" needs words of the owner; later, a service may just be late with them
 BOTS_FRESH_SECONDS = 15.0
 BOARD_FRESH_SECONDS = 4.0
 MAX_CARDS, MAX_CARD = 6, 6000
@@ -365,7 +366,9 @@ class Orchestrator(QueueTools):
         self._pastes = 0
         self._reading = Reading()
         self._asked_which = ""           # the owner's words that named a Bot when a task was started without one
-        self.last_words = ""             # the owner's latest transcript, sent along word for word
+        self._arrived_with, self._arrived_at = "", -1e9      # the words that led to the one on the line, and when that was
+        self._spoken = False             # the owner has said something since then, or may have
+        self._words = ""
         self.follow_language, self.other_languages = True, []   # from Settings, set when a call starts
         self.zone = ""                   # the time zone of the browser the owner calls from
         self._listener: Listener | None = None
@@ -1306,7 +1309,10 @@ class Orchestrator(QueueTools):
         self._bot_turns[task.id] = job
         job.add_done_callback(lambda _j: self._bot_turns.pop(task.id, None))
 
-    def _connect(self, direct: str, peer: dict[str, Any] | None = None) -> None:
+    def _connect(self, direct: str, peer: dict[str, Any] | None = None, words: str | None = None) -> None:
+        """*words*: what the owner said to get there, "" if the service has not told it yet, None if they chose it on the page."""
+        if direct != self.direct:
+            self._arrived_with, self._arrived_at, self._spoken = words or "", self._clock(), words == ""
         self.direct, self._peer, self._direct_task = direct, peer, ""
 
     async def _find_sessions(self, ref: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
@@ -1672,6 +1678,21 @@ class Orchestrator(QueueTools):
         hits = await self._crew.search_memory(query)
         return {"found": fence("\n".join(f"- {safe_line(h, 400)}" for h in hits), 2500) if hits else "nothing"}
 
+    @property
+    def last_words(self) -> str:
+        """The owner's latest transcript, sent along word for word."""
+        return self._words
+
+    @last_words.setter
+    def last_words(self, words: str) -> None:
+        self._words = words
+        if words.removeprefix(self._arrived_with).strip():      # the same line can come once more when it is complete
+            self._spoken = True
+
+    def _just_arrived(self) -> bool:
+        """Nobody can want to leave yet: whatever the voice goes by was said on an earlier visit."""
+        return bool(self.direct) and not self._spoken and self._clock() - self._arrived_at < ARRIVING
+
     def _names(self, target: str) -> bool:
         """Did the owner just say this name, or a word of it?"""
         said = set(re.findall(r"[^\W_]+", self.last_words.lower()))
@@ -1679,7 +1700,10 @@ class Orchestrator(QueueTools):
 
     async def _t_put_through(self, args: dict[str, Any]) -> dict[str, Any]:
         target = str(args.get("target") or "").strip()
-        if target.lower() in ("back", "you", "end", "") or (self.direct and is_kiro_voice(target)):
+        back = target.lower() in ("back", "you", "end", "") or (self.direct and is_kiro_voice(target))
+        if self._just_arrived() and (back or not self._names(target)):
+            return dict(line.STAY)
+        if back:
             if self.direct:
                 self._came_with = self.last_words
             self._connect("")
@@ -1691,9 +1715,9 @@ class Orchestrator(QueueTools):
         if hits:
             return self._which(hits)
         if task is not None:
-            self._connect(task.id)
+            self._connect(task.id, words=self.last_words)
         elif peer is not None:
-            self._connect(f"{'session' if peer.get('session') else 'bot'}:{peer['name']}", peer)
+            self._connect(f"{'session' if peer.get('session') else 'bot'}:{peer['name']}", peer, self.last_words)
         elif same or is_kiro_voice(target):
             return dict(line.HERE)
         elif (refused := await self._without_access(target)) is not None:

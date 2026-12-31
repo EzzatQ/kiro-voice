@@ -12,6 +12,9 @@
 - **A conversation of its own with the voice service** for each one on the line, with its own instructions and tools (`backend/line.py`). Coming again in the same call goes on there.
 - **Other news waits** until the user goes back or asks for it.
 - **"Go back to Kiro Voice" is held back** when the voice tries to send it to the session.
+- **An old goodbye does not count on the next visit** (added after 0.2.0). The conversation goes on when the user comes again, and it ended with "back to Kiro Voice", so Nova went back at once. Two repairs:
+  with Nova, whose conversation the app keeps, those words are taken out when the user leaves; and with every service, for the first seconds of a visit the app does not leave unless the user has spoken.
+  Only for seconds, because a service can be late with the user's words, and a real "back" must not be refused for long. Telling the voice in words was not enough in an earlier repair of the way back.
 - **A voice for each Bot and each session** (`backend/voices.py`). The app picks them and the user can choose others, for each voice service on its own. The plan was one voice for all sessions; that changed
   because sessions should be told apart too.
 - Nova has only two voices that speak every language, so with several languages its voices repeat. Settings says so.
@@ -25,4 +28,4 @@
 - **Not tested when it was merged:** Gemini, Grok and OpenAI with a real connection, and a real call.
 - **Left:** a session's whole earlier chat, and going on with it in another call.
 
-Behaviours: `speaks-as-the-one-on-the-line`, `a-voice-for-each`, `put-through`.
+Behaviours: `speaks-as-the-one-on-the-line`, `back-once`, `a-voice-for-each`, `put-through`.
