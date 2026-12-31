@@ -1,6 +1,6 @@
 # Repairs after the first calls
 
-**State:** in main since 2026-12-29. **Pull requests:** #23 the page, #25 the app, #28 words while speaking, #35 updates and a session's own work, #40 the screen said once, #44 an update that was talked over.
+**State:** in main since 2026-12-29. **Pull requests:** #23 the page, #25 the app, #28 words while speaking, #35 updates and a session's own work, #40 the screen said once, #44 an update that was talked over, #49 failures looked up and no stand-in on the screen.
 
 ## Goal
 
@@ -33,6 +33,8 @@ The first real calls showed faults that no test had. Each one is repaired and ha
 - **Tested:** automated tests. With Nova, the last run of the app's part passed 13 of 13.
 - **Later repairs, with Nova:** the four new cases of #35 passed 3 of 3 each, and 21 of 21 runs passed joined with #39. For #40, `show-me-the-command` passed 8 of 8; it had failed 3 of 8 before. For #44, five cases passed 3 of 3
   each. The case `interrupted-news` had passed before in spite of the fault, because it took the late caption for the second telling; it now looks only at what follows the answer.
+- **#49, with Nova:** `did-it-work`, `did-it-work-on-the-line` and `draw-me-a-picture` passed 3 of 3 each. In a first trial the voice told a failure twice and refused a picture without asking its work; both are
+  repaired. Not tried in a real call.
 - **Left:** why the connection dropped is not known. Talk splits a request at a pause of about three seconds.
 - **Not tested when it was merged:** another real call, and Gemini.
 

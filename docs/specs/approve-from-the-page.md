@@ -1,6 +1,6 @@
 # Approve from the page
 
-**State:** in main since 2026-12-29. **Pull request:** #33.
+**State:** in main since 2026-12-29. **Pull requests:** #33, #49 what a request is for, in words.
 
 ## Goal
 
@@ -21,6 +21,7 @@ A session that waits for an approval holds up its work. The user should be able 
 ## Result
 
 - **Tested:** automated tests. With Nova, a spoken "yes, approve that" approved nothing in 9 of 9 runs.
+- **What a request is for (#49):** 3 of 3 with Nova. Not tried with a real request.
 - **Not tested when it was merged:** a real approval on a real Kiro Crew. The path was read in Kiro Crew's code.
 
 Behaviours: `approve-by-press`, `approval-says-what-for`, `voice-never-approves`.
