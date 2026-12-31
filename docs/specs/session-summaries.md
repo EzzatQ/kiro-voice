@@ -1,6 +1,6 @@
 # Session summaries
 
-**State:** built, waits for review. **Issue:** #48 is about the part that is left. **Pull request:** none yet.
+**State:** built, waits for review. **Issue:** #48 is about the part that is left. **Pull request:** #50.
 
 ## Goal
 
