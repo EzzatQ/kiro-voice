@@ -112,7 +112,7 @@ class Tokens(CrewCase):
 
     async def test_crew_api_token(self):
         self.gateway.on(f"POST {TOKEN}", (200, {"access_token": "crew"}))
-        self.gateway.on("GET /v1/crew/bots", (401, None), (200, {"data": []}))
+        self.gateway.on("GET /v1/crew/bots?limit=100", (401, None), (200, {"data": []}))
         await self.crew.list_bots()
         self.assertEqual(self.gateway.calls[0]["json"], {"audience": "crew-api"})
         self.assertEqual(self.gateway.calls[1]["headers"], {"Authorization": "Bearer crew"})
@@ -125,7 +125,7 @@ class Tokens(CrewCase):
         await self.crew.list_bots()
         self.assertEqual(len(self.gateway.tokens()), 3)
         self.gateway.calls.clear()
-        self.gateway.on("GET /v1/crew/bots", (403, {"error": {"code": "nope", "message": "private words"}}))
+        self.gateway.on("GET /v1/crew/bots?limit=100", (403, {"error": {"code": "nope", "message": "private words"}}))
         error = await self.fails(self.crew.list_bots())
         self.assertEqual((len(self.gateway.whats()), error.code), (1, "nope"))
         self.assertNotIn("private", error.brief())
@@ -302,7 +302,7 @@ class Others(CrewCase):
         self.assertEqual(self.gateway.calls[-1]["params"], {"q": "q" * 500, "limit": "5", "token": "tok"})
 
     async def test_list_bots(self):
-        self.gateway.on("GET /v1/crew/bots", (200, {"data": [
+        self.gateway.on("GET /v1/crew/bots?limit=100", (200, {"data": [
             {"id": "a", "name": "n" * 70, "description": "d" * 170, "status": "busy"}, {"id": 4}, {"id": "b"}]}))
         self.assertEqual(await self.crew.list_bots(), [
             {"id": "a", "name": "n" * 60, "description": "d" * 160, "busy": True},
