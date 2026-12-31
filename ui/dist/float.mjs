@@ -1,10 +1,11 @@
-// The call away from its page: a small control on every other dashboard page. The call itself lives in store.mjs, so
+// The call away from its page: a small control on every other dashboard page, and beside a chat whose Voice tab is closed. The call itself lives in store.mjs, so
 // the page may close; this draws its own React root on the document body, which no route change removes.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as store from './store.mjs?v=0.2.0-20261229.1'
-import { ahead, awaySays, Back, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, isHere, read, showFocused, useBeforePaint, usePhase, write } from './parts.mjs?v=0.2.0-20261229.1'
-import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.2.0-20261229.1'
-import { trouble } from './trouble.mjs?v=0.2.0-20261229.1'
+import * as store from './store.mjs?v=0.2.0+dev.20261231.6'
+import { ahead, awaySays, Back, Band, CAPTIONS_KEY, CSS as PARTS, Ghost, Icon, MoveOn, RunsOut, Timer, TopicLine, canMove, inCall, isHere, read, showFocused, useBeforePaint, usePhase, Whose, whose, write } from './parts.mjs?v=0.2.0+dev.20261231.6'
+import { Answer, CSS as BOARD, waiting } from './board.mjs?v=0.2.0+dev.20261231.6'
+import { openVoiceTab, shown, subscribe as onTab } from './voice-tab.mjs?v=0.2.0+dev.20261231.6'
+import { trouble } from './trouble.mjs?v=0.2.0+dev.20261231.6'
 
 const h = React.createElement
 const LS_AT = 'kiro-voice.floatAt'
@@ -20,6 +21,7 @@ let root = null
 let forAnswer = false // opened from the minimized button while something was asked: it goes back by itself
 let onOpen = () => {}
 let goTo = null
+let tellUser = null
 let api = null
 let atHome = false // the call page is on screen and has its own controls
 const listeners = new Set()
@@ -34,6 +36,24 @@ export function setHome(home, open, client, navigate) {
   listeners.forEach((fn) => fn())
   if (!home && !root) mount()
 }
+
+// Talk on a session or Bot calls this, and its Voice tab.
+export function setSession({ api: client, navigate, notify }) {
+  api = client
+  goTo = navigate
+  tellUser = notify
+  if (!root) mount()
+}
+
+// Where the whole call shows: its page, or for one session the Voice tab beside the chat.
+function openCall() {
+  const v = store.getState()
+  if (!v.sessionKey) { onOpen(); return }
+  if (!inCall(v)) { goTo('/apps/kiro-voice'); return } // the chat may be gone from the screen
+  openVoiceTab(v.sessionKey).then((ok) => { if (!ok) tellUser('The side panel did not open. Open it yourself and choose Kiro Voice there.', { type: 'info' }) })
+}
+// A call with one session is about that one: what waits elsewhere is for Kiro Voice.
+const needs = (v) => (v.sessionKey ? [] : waiting(v).filter((x) => !x.chose))
 
 async function mount() {
   root = document.createElement('div')
@@ -62,17 +82,18 @@ function Float() {
   const [small, setSmall] = useState(() => read(LS_SMALL, '0') === '1')
   const resize = (on, box, byItself = false) => { forAnswer = false; turned = { ...turn(on, box.getBoundingClientRect()), focus: !byItself || box.contains(document.activeElement) }; write(LS_SMALL, on ? '1' : '0'); setSmall(on) }
   const away = useRef(false) // a call ran while its page was closed: if it breaks off, say so here
-  const live = v.stay && inCall(v)
-  if (home) away.current = false
-  else if (live) away.current = true
+  const beside = useSyncExternalStore(onTab, () => !!v.sessionKey && shown(v.sessionKey)) // its Voice tab shows it
+  const live = !beside && inCall(v)
+  if (home || beside) away.current = false
+  else if (live && (v.stay || v.since > 0)) away.current = true // Talk tells by itself why a call did not start
   if (home) return null
   if (live) return h(small ? Mini : Panel, { v, resize })
-  const wrong = away.current && v.stay ? trouble(v) : null
+  const wrong = away.current && !beside ? trouble(v) : null
   if (!wrong) return null
   const dismiss = () => { away.current = false; again((n) => n + 1) }
-  const acts = h('div', { className: 'kv-acts kvf-end' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => onOpen() }, 'Open Kiro Voice'),
+  const acts = h('div', { className: 'kv-acts kvf-end' }, h('button', { type: 'button', className: 'kv-b main', onClick: openCall }, 'Open Kiro Voice'),
     h('button', { type: 'button', className: 'kv-b text', onClick: dismiss }, 'Dismiss'))
-  if (small) return h(Frame, { small }, h(Pop, { title: wrong.title, text: wrong.text, alert: true }, acts), h(Face, { asleep: true, says: wrong.title, onClick: () => onOpen(), label: 'Open Kiro Voice' }))
+  if (small) return h(Frame, { small }, h(Pop, { title: wrong.title, text: wrong.text, alert: true }, acts), h(Face, { asleep: true, says: wrong.title, onClick: openCall, label: 'Open Kiro Voice' }))
   return h(Frame, null, h(Band, { name: 'idle', tone: wrong.tone, mini: true }, h('span', { className: 'kvf-state', role: 'alert' }, wrong.title)),
     h('p', { className: 'kvf-text' }, wrong.text), acts)
 }
@@ -155,8 +176,7 @@ function Frame({ children, small = false }) {
 // What is said about the call in a few words, for the open control and the minimized one.
 function useSays(v) {
   const [name, says] = usePhase(v)
-  // Little room: the name alone, without "the Bot" before it.
-  return [name, v.muted && !v.paused ? 'You are muted' : v.direct && name === 'listening' ? v.direct.replace(/^the (Bot|session|task) /, '') : says]
+  return [name, v.muted && !v.paused ? 'You are muted' : says]
 }
 // Something waits for an answer right now, and shows here.
 const asks = (v, items) => !!(v.error || v.pending || asked(v, items) || canMove(v))
@@ -171,7 +191,7 @@ function Panel({ v, resize }) {
   const latest = lines[lines.length - 1]
   const goesOn = plan && latest && latest.role === 'assistant' && !latest.done
   if (plan && !goesOn && lines.length > 1) lines.shift()
-  const items = waiting(v).filter((x) => !x.chose)
+  const items = needs(v)
   const about = asked(v, items)
   const waits = asks(v, items) || items.some((x) => x.kind === 'approval' && !closed.has(x.fold) && isHere(v)(x))
   const own = useRef(null)
@@ -184,18 +204,19 @@ function Panel({ v, resize }) {
   return h(Frame, null,
     h(Band, { name, mini: true }, h('span', { className: 'kvf-state', role: 'status' }, label), v.since > 0 && h(Timer, { since: v.since }),
       h('button', { type: 'button', className: 'kvf-min kvf-turn', 'aria-label': 'Minimize', title: 'Minimize', onClick: (e) => resize(true, e.currentTarget.closest('.kvf')) }, h(Icon, { name: 'less' }))),
-    h(TopicLine, { v, mini: true, onNeeds: () => onOpen() }),
+    h(Whose, { v, className: 'kvf-whose' }),
+    h(TopicLine, { v, mini: true, onNeeds: openCall }),
     h('div', { ref: own, className: 'kvf-text' },
       v.error ? h('p', { className: 'kv-err', role: 'alert' }, v.error) : v.pending && h('p', { role: 'alert' }, HOLD),
       lines.map((l, i) => h('p', { key: i, className: l.role === 'user' ? 'me' : 'it' }, h('b', null, l.role === 'user' ? 'You' : 'Kiro'), ' ', tail(l.text), goesOn && l === latest && [' ', h(React.Fragment, { key: 'p' }, plan)])),
       plan && !goesOn && h('p', { className: 'it' }, h('b', null, 'Kiro'), ' ', plan),
-      v.direct ? h(Back, { v, className: 'kvf-link' }) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, () => onOpen())),
+      v.direct ? h(Back, { v, className: 'kvf-link' }) : !about && !v.flow && items.length > 0 && link(items.length === 1 ? '1 thing needs you' : `${items.length} things need you`, openCall)),
     about && api && h('div', { className: 'kvf-ask', role: 'group', 'aria-label': about.title }, h('strong', null, about.title), h(Answer, { key: about.fold, item: about, api, small: true })),
     h(MoveOn, { v, mini: true }),
     h('div', { className: 'kvf-acts', onClick: () => { forAnswer = false } }, // who uses it wants it open
       h(Act, { icon: v.muted ? 'micOff' : 'mic', label: v.muted ? 'Unmute' : 'Mute', tone: v.muted ? 'on' : '', disabled: v.noMic, onClick: () => store.setMuted(!v.muted) }),
       h(Act, { icon: v.paused ? 'resume' : 'pause', label: v.paused ? 'Resume' : 'Pause', tone: v.paused ? 'on' : '', disabled: v.starting, onClick: () => store.setPaused(!v.paused) }),
-      h(Act, { icon: 'open', label: 'Open the call', onClick: () => onOpen() }),
+      h(Act, { icon: 'open', label: 'Open the call', onClick: openCall }),
       h(Act, { icon: 'end', label: 'End call', tone: 'end', onClick: () => store.stop('ended') })))
 }
 
@@ -213,6 +234,12 @@ function Pop({ title, text, tone = '', alert = false, onClose, children }) {
 
 // Over the control if there is room, or else under it, and never past the sides. Its tip points at the control.
 function popUp(box) {
+  const who = box && box.querySelector('.kvf-who')
+  if (who) { // the name under the button, never past the sides either
+    const { left, width } = box.getBoundingClientRect()
+    const x = left + (width - who.offsetWidth) / 2
+    who.style.left = Math.max(EDGE, Math.min(x, window.innerWidth - who.offsetWidth - EDGE)) - left + 'px'
+  }
   const pop = box && box.querySelector('.kvf-pop')
   if (!pop) return
   const r = box.getBoundingClientRect()
@@ -228,7 +255,7 @@ function popUp(box) {
 function Mini({ v, resize }) {
   const [name, label] = useSays(v)
   const [, again] = useState(0)
-  const items = waiting(v).filter((x) => !x.chose)
+  const items = needs(v)
   const about = asked(v, items)
   const keys = items.filter((x) => x.kind === 'approval' && isHere(v)(x))
   const there = awaySays(v)
@@ -236,21 +263,23 @@ function Mini({ v, resize }) {
   const resting = canMove(v)
   const fresh = keys.filter((x) => !closed.has(x.fold))
   const close = (list) => () => { list.forEach((x) => closed.add(x.fold)); again((n) => n + 1) }
-  const call = h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => onOpen() }, 'Open the call'))
+  const call = h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: openCall }, 'Open the call'))
   const to = fresh.length === 1 && goTo && fresh[0].open
   const pop = v.error ? h(Pop, { key: 'error', title: 'Something went wrong', text: v.error, alert: true }, call)
     : v.pending ? h(Pop, { key: 'hold', title: 'Your message waits', text: HOLD, alert: true }, call)
       : about && api && !closed.has(about.fold) ? h(Pop, { key: about.fold, title: about.title, text: about.text, onClose: close([about]) }, h(Answer, { item: about, api, small: true }))
         : resting ? h(Pop, { key: 'rest', title: `Next: ${f.next.title}`, text: f.phase === 'asked' ? 'Your answer is still open' : 'Good moment to move on' }, h(MoveOn, { v, mini: true }), h('div', { className: 'kvf-runs' }, h(RunsOut, { key: f.until, flow: f })))
         : fresh.length > 0 && h(Pop, { key: 'keys', tone: 'key', title: fresh.length === 1 ? 'Approval waits' : `${fresh.length} approvals wait`, text: fresh.map((x) => x.title).join(', '), alert: true, onClose: close(fresh) },
-          h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => (to ? goTo(to) : onOpen()) }, to ? 'Open to approve' : 'Open the call')))
+          h('div', { className: 'kv-acts' }, h('button', { type: 'button', className: 'kv-b main', onClick: () => (to ? goTo(to) : openCall()) }, to ? 'Open to approve' : 'Open the call')))
   const n = f ? f.fresh : items.length
+  const { kind, name: who } = whose(v)
   const off = v.muted || v.noMic
-  const says = [label, v.noMic && 'microphone off', keys.length > 0 && (keys.length === 1 ? 'an approval waits' : `${keys.length} approvals wait`),
+  const says = [label, kind && `call with ${who}`, v.noMic && 'microphone off', keys.length > 0 && (keys.length === 1 ? 'an approval waits' : `${keys.length} approvals wait`),
     there || items.length > 0 && (items.length === 1 ? '1 thing needs you' : `${items.length} things need you`)].filter(Boolean).join(', ')
   return h(Frame, { small: true }, pop,
     h(Face, { asleep: v.paused || v.starting || v.status === 'reconnecting', speaking: name === 'speaking', label: 'Open the call control', says, onClick: (e) => { const back = asks(v, items) || fresh.length > 0; resize(false, e.currentTarget.closest('.kvf')); forAnswer = back } }),
     h('span', { className: 'kv-sr', role: 'status' }, label),
+    kind && h('span', { className: 'kvf-who', 'aria-hidden': 'true' }, who),
     off && h('span', { className: 'kvf-dot off', 'aria-hidden': 'true' }, h(Icon, { name: 'micOff' })),
     (n > 0 || keys.length > 0) && h('span', { className: 'kvf-dot' + (keys.length ? ' key' : ''), 'aria-hidden': 'true' }, keys.length ? h(Icon, { name: 'key' }) : n > 99 ? '99+' : n))
 }
@@ -262,6 +291,9 @@ const CSS = `
 .kvf .kv-wave{border-radius:15px 15px 0 0;clip-path:inset(0 0 -12px 0 round 15px 15px 0 0)}
 .kvf .kv-band-in{display:flex;align-items:center;gap:8px;padding:11px 14px 0 62px}
 .kvf-state{flex:1;min-width:0;overflow:hidden;font-size:15px;line-height:22px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.kv .kvf-whose{padding:22px 14px 0}
+.kvf-whose+.kvf-text,.kv .kvf-whose+.kvf-text{padding-top:6px}
+.kv.kvf .kvf-whose+.kv-topic{margin-top:8px}
 .kvf .kv-time{font-size:13px;line-height:22px}
 .kvf-text,.kv .kvf-text{display:grid;gap:4px;justify-items:start;padding:22px 14px 0;overflow-wrap:anywhere}
 .kvf-text b{font-weight:400;color:var(--muted,inherit)}
@@ -289,6 +321,7 @@ const CSS = `
 .kvf-face:hover .kv-ghost{filter:brightness(1.1)}
 .kv .kvf-face.speaking{box-shadow:0 0 0 3px var(--bg,Canvas),0 0 0 6px var(--accent-ink,#a360ff)}
 .kvf-face .kv-ghost.asleep{--from:#6b6474;--to:#554e5e;--back:#443e4c;--front:#2f2a36}
+.kvf-who{position:absolute;bottom:-8px;max-width:104px;padding:1px 8px;overflow:hidden;border-radius:999px;background:var(--bg-elevated,Canvas);box-shadow:0 0 0 1px var(--border-strong,var(--border,#888));color:var(--text-strong,CanvasText);font-size:12px;line-height:17px;font-weight:600;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 .kvf-dot{position:absolute;right:-5px;top:-5px;display:grid;place-items:center;box-sizing:border-box;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--text-strong,CanvasText);color:var(--bg-elevated,Canvas);font-size:13px;line-height:24px;font-weight:700;box-shadow:0 0 0 2px var(--bg,Canvas);pointer-events:none}
 .kvf-dot.key{padding:0;background:var(--warn,#a80);color:var(--warn-fg,#000)}
 .kvf-dot.off{right:auto;left:-5px;top:auto;bottom:-5px;padding:0}

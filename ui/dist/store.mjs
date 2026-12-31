@@ -1,22 +1,22 @@
 // The one call of the page. It lives here and not in a view, because it goes on while the person looks elsewhere.
-import { Line } from './line.mjs?v=0.2.0-20261229.1'
-import { heardAloud } from './gate.mjs?v=0.2.0-20261229.1'
-import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
-import { declareAudio } from './call-audio.mjs?v=0.2.0-20261229.1'
-import { chime } from './chimes.mjs?v=0.2.0-20261229.1'
-import { keepAwake, onPhone } from './awake.mjs?v=0.2.0-20261229.1'
-import { clientLog } from './report.mjs?v=0.2.0-20261229.1'
-import { BUILD } from './build.mjs?v=0.2.0-20261229.1'
-import { Comeback } from './comeback.mjs?v=0.2.0-20261229.1'
-import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.2.0-20261229.1'
-import { config, isReady, loadSettings } from './settings-store.mjs?v=0.2.0-20261229.1'
-import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.2.0-20261229.1'
-import { watchPage } from './place.mjs?v=0.2.0-20261229.1'
+import { Line } from './line.mjs?v=0.2.0+dev.20261231.6'
+import { heardAloud } from './gate.mjs?v=0.2.0+dev.20261231.6'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261231.6'
+import { declareAudio } from './call-audio.mjs?v=0.2.0+dev.20261231.6'
+import { chime } from './chimes.mjs?v=0.2.0+dev.20261231.6'
+import { keepAwake, onPhone } from './awake.mjs?v=0.2.0+dev.20261231.6'
+import { clientLog } from './report.mjs?v=0.2.0+dev.20261231.6'
+import { BUILD } from './build.mjs?v=0.2.0+dev.20261231.6'
+import { Comeback } from './comeback.mjs?v=0.2.0+dev.20261231.6'
+import { EMPTY, NO_PAST, OVER, broken, isActive as active, reduce } from './reduce.mjs?v=0.2.0+dev.20261231.6'
+import { config, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261231.6'
+import { chipDiag, refreshChip, refreshChipSoon } from './chip.mjs?v=0.2.0+dev.20261231.6'
+import { watchPage } from './place.mjs?v=0.2.0+dev.20261231.6'
 
 export { BUILD }
-export { SHORTCUTS, placeOf } from './place.mjs?v=0.2.0-20261229.1'
-export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.2.0-20261229.1'
-export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.2.0-20261229.1'
+export { SHORTCUTS, placeOf } from './place.mjs?v=0.2.0+dev.20261231.6'
+export { invalidateSettings, isReady, loadSettings } from './settings-store.mjs?v=0.2.0+dev.20261231.6'
+export { chipDiag, refreshChip, setHostRefresh, setQueryClient } from './chip.mjs?v=0.2.0+dev.20261231.6'
 
 const PAGE = '/apps/kiro-voice'
 const ANSWER_MS = 45000 // from a started line to the backend's `listening`
@@ -156,12 +156,13 @@ function listening(e) {
 }
 
 // -- starting and ending ------------------------------------------------------------------------------------------
-export async function start({ api, provider, sessionKey = '', speakers = '', audio, stay = false, first = '', to = '', mic = true }) {
+// `member`: the name of the Bot whose chat the session is, if the dashboard told it.
+export async function start({ api, provider, sessionKey = '', member = '', speakers = '', audio, stay = false, first = '', to = '', mic = true }) {
   if (call) { set({ error: 'A call is running already. End it before you start another.' }); return }
   const c = call = { api, options: { provider, sessionKey, speakers, audio: audio || {}, mic }, output: config().outputDeviceId || '', to, first, line: null, files: [] }
   state.lines.forEach((l) => { if (l.url) URL.revokeObjectURL(l.url) })
   const { tasks, bots, sessions, sessionCount, sessionTotal, events, cards, past, ttfa } = state
-  set({ ...EMPTY, tasks, bots, sessions, sessionCount, sessionTotal, events, cards, past, ttfa, provider, sessionKey, stay: !!stay, status: 'connecting', starting: true, noMic: !mic })
+  set({ ...EMPTY, tasks, bots, sessions, sessionCount, sessionTotal, events, cards, past, ttfa, provider, sessionKey, member, stay: !!stay, status: 'connecting', starting: true, noMic: !mic })
   c.back = new Comeback(comebackOf(c))
   c.unwatch = watchPage({ stay, sessionKey }, { left: () => stop('left'), gone: () => stop('left'),
     M: () => setMuted(!state.muted), P: () => setPaused(!state.paused), E: () => stop('ended') })
@@ -356,7 +357,8 @@ export async function dismiss(api, item, back = false) {
   return ''
 }
 
-export async function startFromChip({ api, sessionKey, navigate, notify }) {
+// `onStart`: a call is about to begin, and nothing is missing for it.
+export async function startFromChip({ api, sessionKey, member = '', navigate, notify, onStart }) {
   let settings = null
   try { settings = await loadSettings(api, true) } catch (e) {
     const text = `Kiro Voice does not answer: ${reasonOf(e)}`
@@ -372,6 +374,7 @@ export async function startFromChip({ api, sessionKey, navigate, notify }) {
   let deviceId = ''
   try { deviceId = localStorage.getItem('kiro-voice.micDeviceId') || '' } catch (_) { /* private window */ }
   const { provider, audioOutput } = settings.config
-  await start({ api, provider, sessionKey, speakers: heardAloud(audioOutput), audio: { deviceId } })
+  if (onStart) try { onStart() } catch (_) { /* the call goes first */ }
+  await start({ api, provider, sessionKey, member, speakers: heardAloud(audioOutput), audio: { deviceId } })
   if (state.error) notify(state.error, { type: 'error' })
 }

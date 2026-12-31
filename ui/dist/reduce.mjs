@@ -6,7 +6,7 @@ const ATTACHED = 6
 export const NO_PAST = { at: 0, seconds: 0, lines: [] }
 export const EMPTY = {
   planned: '', ending: false, // what the voice is about to say; its turn is over, but not its captions
-  status: 'idle', provider: '', sessionKey: '', starting: false, stay: false, since: 0,
+  status: 'idle', provider: '', sessionKey: '', member: '', starting: false, stay: false, since: 0,
   lines: [], pending: null, pendingShownAt: 0, error: '', code: '', notice: '', stopReason: '', meter: null, echo: null,
   tool: '', toolAt: 0, waitAt: 0, mic: null, noMic: false, muted: false, paused: false, chip: '', ttfa: [], awake: '',
   tasks: [], bots: [], sessions: [], sessionCount: 0, sessionTotal: 0, events: [], cards: [], past: NO_PAST,

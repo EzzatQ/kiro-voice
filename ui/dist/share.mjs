@@ -2,11 +2,11 @@
 // the diagnostics. Personal details become labels, or what was said stays out altogether. The person sees every file
 // before anything leaves the page.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
-import { clock, errText } from './parts.mjs?v=0.2.0-20261229.1'
-import { asText, callName, lengthOf, lineOf, named, serviceName, sizeOf, when } from './debug-log.mjs?v=0.2.0-20261229.1'
-import { abilities, device, deviceLines } from './device.mjs?v=0.2.0-20261229.1'
-import { zip } from './zip.mjs?v=0.2.0-20261229.1'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261231.6'
+import { clock, errText } from './parts.mjs?v=0.2.0+dev.20261231.6'
+import { asText, callName, lengthOf, lineOf, named, serviceName, sizeOf, when } from './debug-log.mjs?v=0.2.0+dev.20261231.6'
+import { abilities, device, deviceLines } from './device.mjs?v=0.2.0+dev.20261231.6'
+import { zip } from './zip.mjs?v=0.2.0+dev.20261231.6'
 
 const h = React.createElement
 const POLL_MS = 2000

@@ -1,8 +1,8 @@
 // Does everything answer? One plain line for each part, and a report the owner can read before giving it to anybody.
 import React, { useState } from 'react'
-import { apiBase } from './link.mjs?v=0.2.0-20261229.1'
-import { Icon, errCode, errText } from './parts.mjs?v=0.2.0-20261229.1'
-import { signIn, trouble } from './trouble.mjs?v=0.2.0-20261229.1'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261231.6'
+import { Icon, errCode, errText } from './parts.mjs?v=0.2.0+dev.20261231.6'
+import { signIn, trouble } from './trouble.mjs?v=0.2.0+dev.20261231.6'
 
 const h = React.createElement
 const FILE = 'kiro-voice-diagnostics.txt'

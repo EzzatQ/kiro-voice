@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Talk shows the call.** Press Talk in a session or a Bot's chat, and the side panel opens with the Voice tab. Close it, and the small call control takes over. The call goes on until you hang up or leave the chat.
+- **Whose call it is.** The Voice tab and the small control name the session or the Bot that you talk to, or Kiro Voice when it is the call for everything.
+
 ### Fixed
 
 - **A Bot that Kiro Voice has no access to.** Ask for one, and the voice now says that the Bot exists but access is missing, and where to tick it. It no longer says that it does not know the Bot, and it does not hand the work to somebody else. Tick the Bot during the call and ask again: it works at once. Kiro Crew shows the app such a Bot only if you have a chat with it. For any other name the voice says that it does not find it, and that access may be missing.
