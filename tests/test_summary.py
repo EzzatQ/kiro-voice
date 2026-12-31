@@ -1,11 +1,9 @@
 """Kiro Crew's summary of a session as a second source: what the voice is given of it, when it is brought up to date, and that the latest answer wins."""
 import unittest
 
-import test_crew
-import test_orchestrator
-
 from backend import line, summary
 from backend.crew import CrewError
+from tests import test_crew, test_orchestrator
 
 GOALS = [{"title": "Send day", "initial_intent": "Choose the day for the newsletter", "progress": ["Thursday, because most people read it then"], "next_steps": [], "state": "done"},
          {"title": "Pictures", "initial_intent": "Find pictures of the harbour", "progress": ["Two of five are there"], "state": "needs-you",
@@ -203,7 +201,3 @@ class Voice(test_orchestrator.Base):
         self.assertIn("scope", await self.o.execute("read_session", {}))
         await self.o.execute("put_through", {"target": "Research"})
         self.assertIn(line.EARLIER, self.o.instructions("en-US"))
-
-
-if __name__ == "__main__":
-    unittest.main()
