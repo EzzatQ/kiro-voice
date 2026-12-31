@@ -63,6 +63,7 @@ There is one call at a time.
 - **Hand out work.** "Find out why the login test fails, and separately write a changelog for this week." Each task gets its own session, and they run at the same time.
 - **Talk to any session.** Ask how one is going, or give it the next step, also when you started it yourself.
 - **Ask your Bots.** "Have Research compare a few laser projectors." The answer comes back into the call.
+- **Ask how a whole session stands.** What was decided earlier, and what is still open, not only its last answer. This works for sessions that Kiro Voice started, when **Session summaries** are switched on in Kiro Crew under **Settings, Chat, Sessions**. They cost a few credits each.
 - **Be put through.** "Put me through to Research." Now you talk to that Bot or session directly, until you say "Back." News from others waits until then; the page only shows how much there is.
 - **Take it back.** While a session or Bot is busy, your next messages wait. "Cancel the last message", "merge the queued messages" or "what is still waiting?" work until it gets to them.
 - **Ask "What needs me?"** It goes through every session that waits for you. Say the answer, or press one of the buttons.
@@ -157,7 +158,7 @@ Open the dashboard at its usual HTTPS address. The call goes through it, with no
 
 | Permission | Why |
 | --- | --- |
-| Chats and their events (`/api/chat`, `chatSlots`, `slots:user`, `sessionApproval`) | Start sessions, send your words, read answers, and see who waits for you. A tool approval is given only by your own press on its card, never by the voice |
+| Chats and their events (`/api/chat`, `chatSlots`, `slots:user`, `sessionApproval`) | Start sessions, send your words, read answers and summaries, have a summary brought up to date, and see who waits for you. A tool approval is given only by your own press on its card, never by the voice |
 | Bots (`crewApi`, `memberThreads`) | Ask a Bot you ticked, or go on in the chat you already have with it |
 | Shared memory (`memory`, episodic search) | Answer "what did we decide about…" |
 | `chatLaunch` | Open the optional chat that tells the voice about your earlier work |
@@ -218,6 +219,7 @@ After a change in `ui/dist`, run `python3 tools/stamp_build.py --dev`. To try yo
 | `backend/call_news.py`, `backend/updates.py` | When an update is told, and whether it was heard |
 | `backend/providers/` | One file for each voice service |
 | `backend/board.py`, `backend/live.py` | State, latest answer and activity of every session |
+| `backend/summary.py` | Kiro Crew's summary of a session, beside its latest answer |
 | `backend/briefing.py` | What the voice knows about your earlier work |
 | `backend/aws.py`, `backend/settings.py` | The chosen profile, settings and keys |
 | `ui/dist/call.mjs`, `ui/dist/board.mjs` | The call page: the call, Needs you, Working, Find and History |

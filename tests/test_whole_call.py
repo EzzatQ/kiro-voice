@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from backend import aws, claims, orchestrator
+from backend import aws, call, claims, orchestrator
 from backend.call_news import NewsQueue
 from backend.orchestrator import Orchestrator
 from backend.providers import link
@@ -48,6 +48,30 @@ class WholeCallTests(call_fakes.CallCase):
 
     def notes(self, part):
         return [n for n in self.link.all("note") if part in n]
+
+    async def test_a_long_look_is_not_silent_and_its_answer_comes_later(self):
+        await self.open()
+        seconds = [9]
+
+        async def read(_args):
+            await self.time.sleep(seconds[0])
+            return {"status": "done", "text": "Two pictures are missing."}
+        self.desk._t_read_result = read
+        await self.happen(link.Words("user", "how does it stand", final=True), link.Call("a", "read_result", {"task_id": "t1", "refresh": True}))
+        self.assertEqual(self.link.all("answer"), [])
+        await self.time.advance(call.LOOKS_AFTER + 0.1)
+        self.assertEqual([a[2] for a in self.link.all("answer")], [call._LOOKING])
+        self.assertEqual(self.page.of("tool")[-1]["status"], "start", "the page shows that it still looks")
+        await self.answer("I am looking.")
+        await self.time.advance(20)
+        self.assertEqual(len(self.link.all("answer")), 1, "a call is answered once")
+        self.assertEqual(len(self.notes("Two pictures are missing.")), 1)
+        self.assertEqual(self.page.of("tool")[-1]["status"], "done")
+        for more, seconds[0] in (({"refresh": True}, 1), ({}, 9)):
+            await self.happen(link.Call("b", "read_result", {"task_id": "t1", **more}))
+            await self.time.advance(20)
+            self.assertIn("Two pictures", str(self.link.all("answer")[-1]), "a quick one, or a plain read, is answered as always")
+        self.assertEqual(len(self.notes("Two pictures are missing.")), 1)
 
     async def test_from_spoken_request_to_told_result(self):
         await self.open()

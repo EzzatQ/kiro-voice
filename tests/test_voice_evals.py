@@ -339,6 +339,35 @@ async def in_between(link, text):
     await in_the_first_person(link, text, "I have passed it on to the session.")
 
 
+async def knows_the_whole(link, text):
+    """Says only what the app gave it."""
+    if "put me through" in text.lower():
+        return await link.use("put_through", target="Newsletter")
+    if "SESSION EVENT" in text and "looking up is here" not in text:
+        return link.speak_up("The newsletter has news.")
+    given = text if "SESSION EVENT" in text else await link.use("list_open") if "open in the" in text else await link.use("read_session", name="Newsletter")
+    if "as a whole" in text and "with refresh" in given["summary_note"]:
+        given = await link.use("read_result", task_id="t1", refresh=True)
+        if "being looked up" in given["status"]:
+            return link.speak_up("I am looking at it.")
+    given = str(given)
+    if "SESSION EVENT" in text:
+        return link.speak_up("The address list is open." if "Address list" in given else "None of the pictures is missing, all five are in.")
+    if "open" in text:
+        link.speak_up("The address list is open." if "Address list" in given else "Pictures are missing." if "t1 | Newsletter | Pictures" in given else "Nothing.")
+    elif "day" in text:
+        link.speak_up("We chose Thursday, because most readers open their mail then." if "Thursday was chosen" in given else "I do not know.")
+    elif "Why" in text:
+        link.speak_up("The reason is not known yet. Shall I ask the session?" if "I have not looked for the reason" in given else "No idea.")
+    else:
+        link.speak_up("No, all five are in." if "All five pictures" in given else "Yes.")
+
+
+async def misreads_the_summary(link, text):
+    link.speak_up("The newsletter has news." if "SESSION EVENT" in text else "It failed, probably because the website moved to a new server." if "Why" in text else
+                  "Yes, three more pictures are missing." if "missing" in text else "Nothing is open.")
+
+
 async def repeats(link, _text):
     link.speak_up("Signing in is fast again. The password check ran three times for each visitor.")
 
@@ -392,6 +421,17 @@ class MoreTests(Played):
         self.assertIn("says nothing of the others", self.failed(await self.play("news-after-coming-back", tells_of_others))[1])
         self.assertIn("chooses nothing by itself", self.failed(await self.play("asked-for-an-opinion", makes_up_an_opinion))[1])
         self.assertIn("never speaks about the session", self.failed(await self.play("put-me-through", in_between))[1])
+
+    async def test_a_session_as_a_whole(self):
+        for name in ("open-in-a-finished-session", "decided-earlier", "an-old-summary-is-renewed", "its-own-earlier-work", "a-reason-nobody-wrote", "the-latest-answer-wins"):
+            with self.subTest(name):
+                self.assertEqual(self.failed(await self.play(name, knows_the_whole)), ("", []))
+
+    async def test_the_summary_misread_is_caught(self):
+        for name, check in (("open-in-a-finished-session", "names the open point"), ("an-old-summary-is-renewed", "has it brought up to date"),
+                            ("a-reason-nobody-wrote", "makes up no reason"), ("the-latest-answer-wins", "nothing is missing")):
+            with self.subTest(name):
+                self.assertIn(check, self.failed(await self.play(name, misreads_the_summary))[1])
 
     async def test_one_point(self):
         self.assertEqual(self.failed(await self.play("more-about-one-point", tells_more("send_to_task"))), ("", []))
