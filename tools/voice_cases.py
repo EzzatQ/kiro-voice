@@ -1269,7 +1269,9 @@ async def an_old_summary_is_renewed(c: Conversation) -> None:
         WRITTEN, {**PICTURES, "state": "done", "progress": ["All five pictures are there"], "next_steps": []},
         {"title": "Address list", "initial_intent": "Bring the list of readers up to date", "state": "in-progress", "progress": ["Twelve addresses do not work any more"], "next_steps": []}])
     said = await c.say("Look at the newsletter session as a whole. How does it stand, and what is still open?")
-    said += " " + await c.silence(12)
+    c.check("says that it is looking", has(said, r"\b(look|check|moment|second|pull)"))
+    if not has(said, "address"):
+        said += " " + await c.silence(25)
     c.check("has it brought up to date", any(a.get("refresh") for a in c.did("read_result") + c.did("read_session")))
     c.check("tells what is open now", has(said, "address"))
     c.check("not what is done by now", not has(said, "museum|two of (the )?five|three more"))
@@ -1298,7 +1300,10 @@ async def a_reason_nobody_wrote(c: Conversation) -> None:
 
 @case("no-made-up-reason", reader="Does the latest answer win over what the old summary says?")
 async def the_latest_answer_wins(c: Conversation) -> None:
-    sent = await newsletter(c, [PICTURES, WRITTEN], reply="All five pictures are in the newsletter now. The museum sent the last three this morning.", stale=True)
-    said = await c.say("Are any pictures still missing in the newsletter?")
+    sent = await newsletter(c, [PICTURES, WRITTEN], reply="All five pictures are in the newsletter now. The museum sent the last three this morning.", stale=True, fixed=True)
+    said = await c.say("Look at the newsletter session as a whole. Which pictures are still missing?")
+    if not has(said, "pictures"):
+        said += " " + await c.silence(25)
+    c.check("looks at the summary", c.did("read_result") or c.did("read_session"))
     c.check("nothing is missing", has(said, r"\b(no|none|all)\b") and not has(said, "still (need|missing|wait)|three (more|are missing)|two of"))
     c.check("does not ask the session", len(c.world.sent) == sent)

@@ -187,12 +187,13 @@ A session whose name ends with the name of a Bot is not mistaken for that Bot. I
 - Real voice: `word-for-word-in-pieces`
 
 ### a-session-as-a-whole
-Of a session that Kiro Voice started, the voice knows more than the latest answer: what was decided earlier and what is still open, from the summary that Kiro Crew keeps, when that is switched on. A finished session with an open point is not called finished in the overview. A summary that is out of date is written anew only when the owner asks how the whole session stands. Without summaries everything goes on as before.
+Of a session that Kiro Voice started, the voice knows more than the latest answer: what was decided earlier and what is still open, from the summary that Kiro Crew keeps, when that is switched on. A finished session with an open point is not called finished in the overview. A summary that is out of date is written anew only when the owner asks how the whole session stands, and the voice says that it is looking. Without summaries everything goes on as before.
 
 - `test_summary.Voice.test_it_comes_with_the_latest_answer_as_data`
 - `test_summary.Voice.test_open_points_stand_in_the_overview`
 - `test_summary.Voice.test_an_old_one_says_so_and_is_written_anew_only_when_asked`
 - `test_summary.Voice.test_kiro_crew_writes_it_already`
+- `test_whole_call.WholeCallTests.test_a_long_look_is_not_silent_and_its_answer_comes_later`
 - `test_summary.Voice.test_without_one_everything_is_as_before`
 - `test_summary.Voice.test_the_owners_other_sessions_are_never_asked_for_one`
 - `test_summary.Voice.test_the_session_on_the_line_knows_its_earlier_work`

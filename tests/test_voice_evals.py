@@ -343,12 +343,16 @@ async def knows_the_whole(link, text):
     """Says only what the app gave it."""
     if "put me through" in text.lower():
         return await link.use("put_through", target="Newsletter")
-    if "SESSION EVENT" in text:
+    if "SESSION EVENT" in text and "looking up is here" not in text:
         return link.speak_up("The newsletter has news.")
-    given = await link.use("list_open") if "open in the" in text else await link.use("read_session", name="Newsletter")
+    given = text if "SESSION EVENT" in text else await link.use("list_open") if "open in the" in text else await link.use("read_session", name="Newsletter")
     if "as a whole" in text and "with refresh" in given["summary_note"]:
         given = await link.use("read_result", task_id="t1", refresh=True)
+        if "being looked up" in given["status"]:
+            return link.speak_up("I am looking at it.")
     given = str(given)
+    if "SESSION EVENT" in text:
+        return link.speak_up("The address list is open." if "Address list" in given else "None of the pictures is missing, all five are in.")
     if "open" in text:
         link.speak_up("The address list is open." if "Address list" in given else "Pictures are missing." if "t1 | Newsletter | Pictures" in given else "Nothing.")
     elif "day" in text:
@@ -361,7 +365,7 @@ async def knows_the_whole(link, text):
 
 async def misreads_the_summary(link, text):
     link.speak_up("The newsletter has news." if "SESSION EVENT" in text else "It failed, probably because the website moved to a new server." if "Why" in text else
-                  "Yes, three more are missing." if "missing" in text else "Nothing is open.")
+                  "Yes, three more pictures are missing." if "missing" in text else "Nothing is open.")
 
 
 async def repeats(link, _text):

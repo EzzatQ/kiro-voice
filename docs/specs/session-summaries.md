@@ -23,6 +23,8 @@ keep a summary of each session with its goals, how far each one is, and the next
 - **Refreshing costs credits, so it is no side effect.** The voice asks for it with `refresh`, only when an answer said that the summary is old or missing and the owner wants to know how the whole session stands. Not taken:
   refreshing at every read, or in the background.
 - **Refresh before asking the session.** A refresh takes about 14 seconds, does not add a turn to the chat and does not disturb the work. For an exact detail, or a reason that nobody wrote, the voice still asks the session.
+- **No silence while a summary is written.** In the first run with Nova nobody spoke for about 15 seconds. A refresh that takes longer than 1.5 seconds is now answered at once with "say that you are looking", and the
+  real answer follows as a message of the app. Telling the voice to say so before it calls the tool was not enough: it never did.
 - **A summary starts no news.** The app already tells each answer. A second message about the same turn would say it twice.
 - **"Next" is a suggestion.** The next steps come from the model that writes the summary, not from the owner. The voice is told so.
 - **No new permission.** The path lies within `/api/chat/slots/*`, which the app has.

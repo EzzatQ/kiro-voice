@@ -49,6 +49,7 @@ END_WITHIN = 2.0
 LONG_WORDS = 5.0                        # speech over the voice that no service answers to for so much longer is noise
 ECHO_EVERY = 10
 CARD_WAIT = 1.0
+LOOKS_AFTER, LOOK_WAIT = 1.5, 8.0       # seconds until the voice says that it is still looking, and how long the answer lets it finish that
 CARD_WAIT_TALKING = 4.0                 # while the voice still speaks, the wait is not heard
 ANSWER_DUE = 10.0                       # seconds in which the voice begins to answer, if it answers at all
 SAID_BEFORE = 400                       # characters of what the voice said before a tool answered
@@ -68,6 +69,8 @@ _ALREADY = ("You said this aloud before this answer came, and the owner heard it
             "not in other words either. If the answer shows that it was wrong, put it right in one sentence. If nothing is new, end your turn.")
 _GUESSED = ("You said this aloud before the list came, so it was a guess. Only the list shows how things stand now. If it says something else, first correct yourself in one sentence. "
             "Then tell what the list has and you have not said, and repeat nothing that was right.")
+_LOOKING = {"status": "being looked up; the answer comes in about a quarter of a minute as a [SESSION EVENT]",
+            "say": "Say only, in at most eight words, that you are looking at the whole of it. Do not answer the question yet, and call no tool for it."}
 _STAYS = {"status": "you stay on this; what is new waits", "say": "Say in at most five words that you stay on it. Then wait for the owner."}
 
 
@@ -753,6 +756,8 @@ class Call:
     async def _run_tool(self, call: links.Call, known: dict[str, Any]) -> None:
         target, result, began, conversation = "", None, self._clock(), self._opened
         await self._send({**known, "status": "start"})
+        begun = asyncio.Event()     # the voice is being told to say that it still looks
+        looking = self._spawn(self._still_looking(call, self._link, begun)) if call.name in _READS and call.args.get("refresh") else None
         try:
             result = await self._result_of(call)
             if self._desk is not None:
@@ -768,6 +773,11 @@ class Call:
         except Exception as exc:
             result = result if result is not None else {"error": "tool_failed"}
             log.error("call: tool failed with %s", type(exc).__name__)
+        finally:
+            if looking is not None and not begun.is_set():
+                looking.cancel()
+        if begun.is_set():
+            await looking
         error = result.get("error") if isinstance(result, dict) else None
         self._trace.add("tool_done", name=call.name, id=call.id, ok=not error, target=target,
                         seconds=round(self._clock() - began, 1), **({"error": error} if error else {}))
@@ -786,6 +796,14 @@ class Call:
                                  "Say in one short sentence what of it the owner does not know yet.")
             await self._send({**known, "status": "done", "ok": not error, "target": target})
             return
+        if begun.is_set():         # this call has its answer already, so the real one comes as a note
+            asked = self._clock()
+            while (self._floor.audible or self._floor.answering) and self._live and self._clock() - asked < LOOK_WAIT:
+                await self._sleep(0.1)
+            await self._note(f"{EVENT} What you were looking up is here:\n{json.dumps(result, ensure_ascii=False)}\n"
+                             "Answer the owner's question from it now. If they have gone on to something else, tell it in one sentence.")
+            await self._send({**known, "status": "done", "ok": not error, "target": target})
+            return
         if call.name in _SHOWS and self._desk is not None:
             asked = self._clock()       # "it is on your screen" is often on its way, and its words come after the call
             while "screen" not in self._turn.text and self._live and self._clock() - asked < (CARD_WAIT_TALKING if self._floor.audible else CARD_WAIT):
@@ -800,6 +818,15 @@ class Call:
             self._spawn(self._quiet_later(self._played))
         else:
             await self._quiet()
+
+    async def _still_looking(self, call: links.Call, link: links.Link | None, begun: asyncio.Event) -> None:
+        """Answers a call that takes long, so that the owner does not wait in silence."""
+        await self._sleep(LOOKS_AFTER)
+        if link is None or link is not self._link or not self._live or self._turn.text and not self._turn.over:
+            return                  # it has said something with this call already
+        begun.set()
+        await self._to_link(link.answer(call.id, call.name, dict(_LOOKING)))
+        await self._quiet()
 
     async def _result_of(self, call: links.Call) -> Any:
         if self._desk is not None and call.name in ("next_update", "stay_on_this"):

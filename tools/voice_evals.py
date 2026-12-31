@@ -191,12 +191,12 @@ class World:
     async def read_own(self, key: str) -> dict[str, Any]:
         return await self.get_slot(key)
 
-    def sums_up(self, title: str, goals: list[dict[str, Any]], *, facts: tuple[str, ...] = (), stale: bool = False, newer: list[dict[str, Any]] | None = None) -> None:
-        """Kiro Crew's summary of a session the voice started, and the one it writes when asked."""
+    def sums_up(self, title: str, goals: list[dict[str, Any]], *, facts: tuple[str, ...] = (), stale: bool = False, newer: list[dict[str, Any]] | None = None, fixed: bool = False) -> None:
+        """Kiro Crew's summary of a session the voice started, and the one it writes when asked; *fixed*: it can write none."""
         def body(intents: list[dict[str, Any]], old: bool) -> dict[str, Any]:
             return {"enabled": True, "stale": old, "intents": intents, "constraints": list(facts), "generate_state": "ready"}
         key = self._row(title)["key"]
-        self.summaries[key], self.newer[key] = body(goals, stale), body(newer or goals, False)
+        self.summaries[key], self.newer[key] = body(goals, stale), {} if fixed else body(newer or goals, False)
 
     async def read_summary(self, key: str) -> dict[str, Any]:
         return self.summaries.get(key) or {"enabled": False}
@@ -205,6 +205,8 @@ class World:
         if self.rows[key]["running"]:
             raise CrewError("POST summary: HTTP 409", 409, "summary_turn_running")
         await self._clock.sleep(8)      # it takes a model to write one
+        if not self.newer[key]:
+            raise CrewError("POST summary: HTTP 409", 409, "summary_unavailable")
         self.summaries[key] = self.newer[key]
         return self.summaries[key]
 
