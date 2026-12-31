@@ -1,6 +1,6 @@
 # Talk opens the side panel
 
-**State:** in review. **Design:** [Visual cues](../design/visual-cues.md).
+**State:** in review. **Pull request:** #47. **Design:** [Visual cues](../design/visual-cues.md).
 
 ## Goal
 
