@@ -1,6 +1,6 @@
 # Session summaries
 
-**State:** being built. **Issue:** #48 is about the part that is left. **Pull request:** none yet.
+**State:** built, waits for review. **Issue:** #48 is about the part that is left. **Pull request:** none yet.
 
 ## Goal
 
@@ -31,6 +31,11 @@ keep a summary of each session with its goals, how far each one is, and the next
 
 ## Result
 
-Not finished.
+- Built as decided: the summary stands beside the latest answer in `read_result` and `read_session`, and the open points in `list_open`. It works also while the owner is put through to such a session.
+- **Tested:** automated tests with a stand-in for Kiro Crew. Twelve real voice cases with Nova, six of them new, passed 36 of 36. The voice made up no reason, although an old summary offered two.
+- **Seen when reading them:** after "I am looking", about ten seconds of quiet follow, and a real summary can take longer than the stand-in's eight seconds. Told that the text of the newsletter is finished, Nova says that the
+  newsletter is finished; asked what is open, it is right.
+- **Not tested:** a real Kiro Crew, a real call, a refresh that fails in a call with a real voice, and Gemini, Grok and OpenAI.
+- **Left:** sessions that Kiro Voice did not start, issue #48.
 
 Behaviours: `a-session-as-a-whole`, `no-made-up-reason`.
