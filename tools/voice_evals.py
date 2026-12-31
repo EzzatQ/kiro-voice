@@ -133,6 +133,8 @@ class World:
         self.stopped: list[str] = []
         self.queues: dict[str, list[dict[str, Any]]] = {}       # Kiro Crew's own, for the sessions the voice started
         self.refusing = False
+        self.summaries: dict[str, dict[str, Any]] = {}      # Kiro Crew's, for the sessions the voice started
+        self.newer: dict[str, dict[str, Any]] = {}          # what bringing one up to date gives
         self.bots = [{"id": "research", "name": "Research", "description": "Looks things up on the web", "busy": False}]     # the ones the owner ticked for the app
         self.add("Login page", "Should the error message be red or orange?", needs_input=True, minutes=4)
         self.add("Weekly report", "Collecting the numbers for the weekly report.", running=True, minutes=1)
@@ -188,6 +190,23 @@ class World:
 
     async def read_own(self, key: str) -> dict[str, Any]:
         return await self.get_slot(key)
+
+    def sums_up(self, title: str, goals: list[dict[str, Any]], *, facts: tuple[str, ...] = (), stale: bool = False, newer: list[dict[str, Any]] | None = None) -> None:
+        """Kiro Crew's summary of a session the voice started, and the one it writes when asked."""
+        def body(intents: list[dict[str, Any]], old: bool) -> dict[str, Any]:
+            return {"enabled": True, "stale": old, "intents": intents, "constraints": list(facts), "generate_state": "ready"}
+        key = self._row(title)["key"]
+        self.summaries[key], self.newer[key] = body(goals, stale), body(newer or goals, False)
+
+    async def read_summary(self, key: str) -> dict[str, Any]:
+        return self.summaries.get(key) or {"enabled": False}
+
+    async def write_summary(self, key: str, within: float) -> dict[str, Any]:
+        if self.rows[key]["running"]:
+            raise CrewError("POST summary: HTTP 409", 409, "summary_turn_running")
+        await self._clock.sleep(8)      # it takes a model to write one
+        self.summaries[key] = self.newer[key]
+        return self.summaries[key]
 
     async def list_slots(self) -> list[dict[str, Any]]:
         return [dict(r) for r in self.rows.values()]

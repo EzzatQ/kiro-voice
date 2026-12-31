@@ -56,6 +56,9 @@ class BusyCrew:
             raise CrewError("gone", 404, "slot_not_visible")
         return dict(self.rows[key])
 
+    async def read_summary(self, key):
+        return {"enabled": False}
+
     async def read_own(self, key):
         return await self.get_slot(key)
 

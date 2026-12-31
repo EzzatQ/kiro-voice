@@ -21,6 +21,7 @@ Transport = Callable[..., Awaitable[tuple[int, Any]]]
 _CODE = re.compile(r"[a-z0-9_]{1,64}")
 _TIMEOUT = 15.0
 _BOT_TIMEOUT = 1800.0
+_SUMMARY_TIMEOUT = 4.0          # the voice waits for it before it answers
 _TOKEN_LIFE, _TOKEN_MARGIN, _CREW_TOKEN_LIFE = 300.0, 20.0, 240.0
 
 
@@ -118,10 +119,10 @@ class Crew:
         return self._crew_token
 
     async def _call(self, method: str, path: str, *, params: dict | None = None, json: Any = None,
-                    accept: tuple[int, ...] = (200, 202)) -> Any:
+                    accept: tuple[int, ...] = (200, 202), timeout: float = _TIMEOUT) -> Any:
         for fresh in (False, True):
             query = {**(params or {}), "token": await self.app_token(fresh)}
-            status, answer = await self._request(method, path, params=query, json=json)
+            status, answer = await self._request(method, path, params=query, json=json, timeout=timeout)
             if status not in (401, 403):
                 break
         if status not in accept:
@@ -216,6 +217,14 @@ class Crew:
         kinds = [_str(a.get("kind")) if isinstance(a, dict) else _str(a) for a in activity]
         return detail | {"needs_input": bool(raw.get("needs_input")),
                          "still_working": any(k and k != "automation" for k in kinds)}
+
+    async def read_summary(self, key: str) -> dict:
+        """Kiro Crew's own summary of a session that this app started, as it is stored. Free; it never writes one."""
+        return _dict(await self._call("GET", f"/api/chat/slots/{_segment(slot_key(key))}/summary", timeout=_SUMMARY_TIMEOUT))
+
+    async def write_summary(self, key: str, within: float) -> dict:
+        """Has the summary brought up to date, which costs credits unless it is current. Refused while the session works."""
+        return _dict(await self._call("POST", f"/api/chat/slots/{_segment(slot_key(key))}/summary", timeout=within))
 
     async def read_queue(self, key: str) -> list[dict]:
         """What the owner's messages in the queue say. Only for a session this app started; reports of helpers are left out."""

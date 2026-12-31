@@ -153,6 +153,9 @@ class FakeCrew:
         self.chats: list[tuple[str, str]] = []
         self.failing: Exception | None = None
 
+    async def read_summary(self, key: str) -> dict:
+        return {"enabled": False}
+
     async def get_slot(self, key: str, limit: int = 3) -> dict:
         return dict(self.row)
 

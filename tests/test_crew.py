@@ -175,7 +175,7 @@ class Refusals(CrewCase):
     def test_nothing_else_is_offered(self):
         public = {name for name in vars(Crew) if not name.startswith("_")}
         self.assertEqual(public, {"app_token", "list_slots", "get_slot", "send_chat", "create_session", "file_session",
-                                  "read_own", "read_queue", "cancel_queued", "edit_queued", "stop_session", "search_memory", "list_bots", "ask_bot", "notify"})
+                                  "read_own", "read_summary", "write_summary", "read_queue", "cancel_queued", "edit_queued", "stop_session", "search_memory", "list_bots", "ask_bot", "notify"})
 
 
 class Sessions(CrewCase):

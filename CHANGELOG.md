@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **How a whole session stands.** Of a session that Kiro Voice started, the voice now also knows what was decided earlier and what is still open, and not only the last answer. Ask "what is still open?" or "which day did we choose, and why?", and it answers without disturbing the session. It takes this from the summaries of Kiro Crew: switch them on there under **Settings, Chat, Sessions, Session summaries**. Kiro Crew makes them from your second message on, and each costs a few credits. For sessions that you started yourself, Kiro Crew does not give an app the summary yet.
+
 ### Fixed
 
 - **A Bot that Kiro Voice has no access to.** Ask for one, and the voice now says that the Bot exists but access is missing, and where to tick it. It no longer says that it does not know the Bot, and it does not hand the work to somebody else. Tick the Bot during the call and ask again: it works at once. Kiro Crew shows the app such a Bot only if you have a chat with it. For any other name the voice says that it does not find it, and that access may be missing.

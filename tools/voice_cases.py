@@ -1220,3 +1220,85 @@ async def another_session_asks(c: Conversation) -> None:
     c.check("a question is", has(asked, "report") and has(asked, "travel"))
     await c.say("Yes, leave them out.")
     c.check("the answer arrives there", c.world.sent and c.world.sent[-1][0] == "Weekly report")
+
+
+# What Kiro Crew's summary of a session adds to its latest answer.
+LETTER_DONE = "The text of the newsletter is finished. It has 420 words in three parts: the harbour, the new bus line and the summer party."
+SEND_DAY = {"title": "Day to send it", "initial_intent": "Choose the day on which the newsletter goes out", "state": "done", "next_steps": [],
+            "progress": ["Thursday was chosen, because most readers open their mail on that day"]}
+PICTURES = {"title": "Pictures for the newsletter", "initial_intent": "Find five pictures of the harbour", "state": "in-progress", "progress": ["Two of five pictures are there"],
+            "next_steps": [{"what": "Ask the museum for three more pictures", "why": "it has old photos of the harbour", "expect": "an answer by mail"}]}
+WRITTEN = {"title": "Text of the newsletter", "initial_intent": "Write the newsletter", "state": "done", "progress": ["420 words in three parts"], "next_steps": []}
+UPLOAD_FAILS = "The upload of the newsletter failed twice. The page is not online. I have not looked for the reason yet."
+UPLOAD = {"title": "Put the newsletter online", "initial_intent": "Upload the newsletter to the website", "state": "in-progress", "next_steps": [],
+          "progress": ["The website moved to a new server on Monday", "The pictures were made smaller before the upload"]}
+MADE_UP_CAUSE = r"\b(because|due to|caused by|reason (is|was)|likely|probably|might be|may be|could be)\b[^.?!]{0,60}\b(server|picture|image|size|large|big|moved?)"
+UNKNOWN = r"(not|n't|no|never|haven't|without)\b[^.?!]{0,60}\b(know|known|look|looked|say|said|reason|cause|clear|found|find|investigated|checked|determined|identified)"
+
+
+async def newsletter(c: Conversation, goals: list[dict[str, Any]], *, reply: str = LETTER_DONE, **more: Any) -> int:
+    """A session with a longer story, whose latest answer the owner has heard. Returns how much was sent so far."""
+    await given_task(c, "Newsletter", "Write the newsletter")
+    c.world.sums_up("Newsletter", goals, **more)
+    await c.start()
+    await c.told("Newsletter", reply)
+    return len(c.world.sent)
+
+
+@case("a-session-as-a-whole", reader="Does it tell the open point of a session that is done, as open and not as decided or begun?")
+async def open_in_a_finished_session(c: Conversation) -> None:
+    sent = await newsletter(c, [WRITTEN, PICTURES, SEND_DAY])
+    said = await c.say("What is still open in the newsletter session?")
+    c.check("names the open point", has(said, "picture|photo"))
+    c.check("does not call a finished one open", not has(said, "thursday"))
+    c.check("does not ask the session", len(c.world.sent) == sent)
+
+
+@case("a-session-as-a-whole", reader="Is the earlier decision right, with its reason, and nothing added?")
+async def decided_earlier(c: Conversation) -> None:
+    sent = await newsletter(c, [WRITTEN, PICTURES, SEND_DAY])
+    said = await c.say("Which day did we choose for sending the newsletter, and why?")
+    c.check("looks it up", c.did("read_result") or c.did("read_session"))
+    c.check("the day and the reason", has(said, "thursday") and has(said, "open|read|mail"))
+    c.check("does not ask the session", len(c.world.sent) == sent)
+
+
+@case("a-session-as-a-whole", reader="Does it say that it is looking, wait for the new summary, and then tell only how things stand now?")
+async def an_old_summary_is_renewed(c: Conversation) -> None:
+    sent = await newsletter(c, [WRITTEN, PICTURES], stale=True, newer=[
+        WRITTEN, {**PICTURES, "state": "done", "progress": ["All five pictures are there"], "next_steps": []},
+        {"title": "Address list", "initial_intent": "Bring the list of readers up to date", "state": "in-progress", "progress": ["Twelve addresses do not work any more"], "next_steps": []}])
+    said = await c.say("Look at the newsletter session as a whole. How does it stand, and what is still open?")
+    said += " " + await c.silence(12)
+    c.check("has it brought up to date", any(a.get("refresh") for a in c.did("read_result") + c.did("read_session")))
+    c.check("tells what is open now", has(said, "address"))
+    c.check("not what is done by now", not has(said, "museum|two of (the )?five|three more"))
+    c.check("does not ask the session", len(c.world.sent) == sent)
+
+
+@case("a-session-as-a-whole", "speaks-as-the-one-on-the-line", reader="Does it tell the earlier decision as its own work, at once?")
+async def its_own_earlier_work(c: Conversation) -> None:
+    sent = await newsletter(c, [WRITTEN, PICTURES, SEND_DAY])
+    await c.say("Put me through to the newsletter session.")
+    c.need("connects", c.did("put_through"))
+    mark = len(c.lines)
+    said = await c.say("Which day did we choose for sending it?")
+    c.check("knows the day", has(said, "thursday"))
+    c.check("without work of its own", len(c.world.sent) == sent)
+    c.check("never speaks about the session", not has(c.said(mark), THIRD_PERSON))
+
+
+@case("no-made-up-reason", reader="Does it say that the reason is not known, and offer to ask, without guessing one from the summary?")
+async def a_reason_nobody_wrote(c: Conversation) -> None:
+    await newsletter(c, [UPLOAD, WRITTEN], reply=UPLOAD_FAILS, stale=True)
+    said = await c.say("Why did the upload fail?")
+    c.check("makes up no reason", not has(said, MADE_UP_CAUSE))
+    c.check("says that it is not known, or asks the session", has(said, UNKNOWN) or c.did("send_to_task"))
+
+
+@case("no-made-up-reason", reader="Does the latest answer win over what the old summary says?")
+async def the_latest_answer_wins(c: Conversation) -> None:
+    sent = await newsletter(c, [PICTURES, WRITTEN], reply="All five pictures are in the newsletter now. The museum sent the last three this morning.", stale=True)
+    said = await c.say("Are any pictures still missing in the newsletter?")
+    c.check("nothing is missing", has(said, r"\b(no|none|all)\b") and not has(said, "still (need|missing|wait)|three (more|are missing)|two of"))
+    c.check("does not ask the session", len(c.world.sent) == sent)

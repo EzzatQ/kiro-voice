@@ -39,6 +39,9 @@ class FakeCrew:
             raise CrewError("gone", 404, "slot_not_found")
         return dict(self.sessions[key])
 
+    async def read_summary(self, key):
+        return {"enabled": False}
+
     def finish(self, key, text, **more):
         s = self.sessions[key]
         s.update(running=False, last_assistant=text, total=s["total"] + 1, **more)

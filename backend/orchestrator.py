@@ -33,9 +33,10 @@ from .live import MAX_ANSWER, cut_short, only_start, same_reply
 from .privacy import outbound
 from .prompts import fence, language_rule, without_any_marks
 from .queued import HAS_TO_WAIT, QUEUE_TOOLS, Outbox, QueueTools
-from .reading import Reading
+from .reading import Reading, part_number
 from .settings import Settings, write_private
 from .slots import BOT_PREFIX, bot_slug, state_of
+from .summary import Summaries
 from .updates import RANK, Stood, Update, Updates
 
 log = logging.getLogger("kiro-voice")
@@ -70,6 +71,7 @@ _ITS_NAME = r"\b(?:kiro|kyro|kira|caro|karo|carol|cairo|cara|chiro) ?voice\b"   
 _LEAVES = re.compile(r"\b(?:back|return|go|take|put|connect|transfer|forward|switch|pass|talk)\b.{0,30}" + _ITS_NAME)
 _AROUND_BACK = frozenset("a again alright and back can connect could d forward go hey i just let like me now of ok okay on over pass please put return s so switch take talk "
                          "thank thanks the then through to transfer uh um us want will with would you".split())
+_OWN_KEY = re.compile(r"kiro-voice-[0-9a-f]{10}")      # as start_task names them
 MAX_PASTE = 60_000
 MAX_OTHERS = 30                  # other sessions named in one answer
 ARRIVING = 6.0                   # seconds after being put through in which "back" needs words of the owner; later, a service may just be late with them
@@ -224,11 +226,13 @@ ORCHESTRATOR_TOOLS: list[dict[str, Any]] = [
     {"name": "read_session", "description": "How one of the owner's sessions or Bots stands and what it last said. Works for any session, not only your tasks.",
      "parameters": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string", "description": "The session's title or part of it, or a Bot's name."},
          "next": {"type": "boolean", "description": "True to go on after the part you got last. The app knows where that was."},
-         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."}}}},
+         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."},
+         "refresh": line.REFRESH}}},
     {"name": "read_result", "description": "The latest full answer of one task, also to go on reading a long one. Quick, and does not disturb the task.",
      "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"},
          "next": {"type": "boolean", "description": "True to go on after the part you got last. The app knows where that was."},
-         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."}}}},
+         "part": {"type": "integer", "description": "Only to jump to one part of a long answer; 1, the start, if left out."},
+         "refresh": line.REFRESH}}},
     {"name": "stop_task", "description": "Stop a running task because the owner said so.",
      "parameters": {"type": "object", "required": ["task_id"], "properties": {"task_id": {"type": "string"}}}},
     *QUEUE_TOOLS,
@@ -365,6 +369,7 @@ class Orchestrator(QueueTools):
         self.attachments: dict[str, Attachment] = {}
         self._pastes = 0
         self._reading = Reading()
+        self._summaries = Summaries(crew, sleep)
         self._asked_which = ""           # the owner's words that named a Bot when a task was started without one
         self._arrived_with, self._arrived_at = "", -1e9      # the words that led to the one on the line, and when that was
         self._spoken = False             # the owner has said something since then, or may have
@@ -605,6 +610,7 @@ class Orchestrator(QueueTools):
         what = "one of your owner's Bots, with a role and a memory of your own" if self._line_is_bot() else "one of your owner's work sessions"
         role = next((b["description"] for b in self.bots if self.line_key() in (b["id"], b["thread"])), "")
         parts = [line.INSTRUCTION.format(name=self.line_name(), what=what, speak=language_rule(language, self.follow_language, self.other_languages), more=LINE_MORE,
+                                         earlier=line.EARLIER_WITH_SUMMARY if self._started_here(self.line_key()) else line.EARLIER,
                                          role=f"Your role:\n{fence(role, 300)}\n" if role else ""), self._today()]
         if self.briefing.text:
             parts.append("Background about the owner, which may be out of date. Use it to understand names and projects:\n" + fence(self.briefing.text, briefing.MAX_CHARS))
@@ -1568,7 +1574,9 @@ class Orchestrator(QueueTools):
                 out["say"] = "Begin with what waits for the owner, and say what it waits for. Only after that name what is working, then the rest."
         except CrewError as exc:
             out["other_sessions"] = f"not available: {exc.brief()}"
-        return out
+            return out
+        rested = [t for t in self._shown() if t.kind == "session" and t.status != WORKING and not t.dismissed]
+        return {**out, **await self._summaries.open([(t.target, f"{t.id} | {t.title}") for t in rested])}
 
     @staticmethod
     def _waits(row: dict[str, Any]) -> bool:
@@ -1592,6 +1600,14 @@ class Orchestrator(QueueTools):
         return " | ".join(x for x in (self._row_name(row), state_of(row), self._age(row), f"{who}: {said}" if said else "",
                                       "choices: " + safe_line(" / ".join(row["options"]), 200) if row.get("options") else "") if x) + (PUT_AWAY if self._put_away(row) else "")
 
+    def _started_here(self, key: str) -> bool:
+        """A session of this app, also one that is no longer in the task list."""
+        return bool(_OWN_KEY.fullmatch(key)) or self._ours(key)
+
+    @staticmethod
+    def _onward(args: dict[str, Any]) -> bool:
+        return bool(args.get("next")) or part_number(args.get("part") or 1) > 1
+
     async def _t_read_session(self, args: dict[str, Any]) -> dict[str, Any]:
         want, name = norm(args.get("name")), args.get("name")
         if self.direct and (not want or want == norm(self.line_name())):
@@ -1609,9 +1625,18 @@ class Orchestrator(QueueTools):
         out = {"session": fence(self._row_name(hits[0]), 100), "state": state_of(row), "last_active": self._age(row) or "unknown"}
         if row.get("options"):
             out["choices"] = fence(" / ".join(row["options"]), 400)
+        whole: dict[str, str] = {}
+        if self._started_here(key := hits[0]["key"]):       # the app may read all of it, and not only its row in the list
+            try:
+                full = (await self._crew.read_own(key)).get("last_assistant") or full
+            except CrewError as exc:
+                log.info("the latest message could only be read from the list: %s", exc.brief())
+            if full and not self._onward(args):
+                whole = await self._summaries.give(key, busy=bool(row.get("running") or row.get("queue_len")), refresh=args.get("refresh"), own_voice=own)
         if full:
-            text, note = self._reading.give(hits[0]["key"], full, args.get("part"), args.get("next"))
-            return {**out, **({"latest_reply": text} if text else {}), **({"note": note} if note else {}), **({"scope": LINE_SCOPE} if own else {})}
+            text, note = self._reading.give(key, full, args.get("part"), args.get("next"))
+            return {**out, **({"latest_reply": text} if text else {}), **({"note": note} if note else {}), **whole,
+                    **({"scope": LINE_SCOPE} if own and "summary" not in whole else {})}
         out["last_message_from"] = "the owner" if row.get("last_role") == "user" else "the session"
         return {**out, "last_message_start": fence(start or "nothing yet", 300),
                 "note": LINE_START if own else ONLY_START}
@@ -1637,7 +1662,9 @@ class Orchestrator(QueueTools):
         if not whole and answer:
             return {"status": task.status, "text": fence(answer, 300), "note": ONLY_START}
         text, note = self._reading.give(task.target, answer or "nothing yet", args.get("part"), args.get("next"))
-        return {"status": task.status, **({"text": text} if text else {}), **({"note": note} if note else {})}
+        whole = {} if task.kind != "session" or not answer or self._onward(args) else await self._summaries.give(
+            task.target, busy=task.status == WORKING, refresh=args.get("refresh"))
+        return {"status": task.status, **({"text": text} if text else {}), **({"note": note} if note else {}), **whole}
 
     async def _t_stop_task(self, args: dict[str, Any]) -> dict[str, Any]:
         task = self._task(args.get("task_id"))

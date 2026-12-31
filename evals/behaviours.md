@@ -64,6 +64,7 @@ Put through to a session or a Bot, the voice is that session or Bot: it speaks i
 - Real voice: `speak-as-the-bot`
 - Real voice: `others-wait-while-on-the-line`
 - Real voice: `put-me-through`
+- Real voice: `its-own-earlier-work`
 
 ### back-once
 "Back to Kiro Voice", also when it is misheard, leads back once. The same words never put the owner through to somebody again, and the voice says that it is back and does not look for a session of that name. On the next visit to the same session or Bot the old "back" does not count: the owner stays there until they ask again.
@@ -184,6 +185,32 @@ A session whose name ends with the name of a Bot is not mistaken for that Bot. I
 - Real voice: `not-in-a-long-answer`
 - Real voice: `word-for-word`
 - Real voice: `word-for-word-in-pieces`
+
+### a-session-as-a-whole
+Of a session that Kiro Voice started, the voice knows more than the latest answer: what was decided earlier and what is still open, from the summary that Kiro Crew keeps, when that is switched on. A finished session with an open point is not called finished in the overview. A summary that is out of date is written anew only when the owner asks how the whole session stands. Without summaries everything goes on as before.
+
+- `test_summary.Voice.test_it_comes_with_the_latest_answer_as_data`
+- `test_summary.Voice.test_open_points_stand_in_the_overview`
+- `test_summary.Voice.test_an_old_one_says_so_and_is_written_anew_only_when_asked`
+- `test_summary.Voice.test_kiro_crew_writes_it_already`
+- `test_summary.Voice.test_without_one_everything_is_as_before`
+- `test_summary.Voice.test_the_owners_other_sessions_are_never_asked_for_one`
+- `test_summary.Voice.test_the_session_on_the_line_knows_its_earlier_work`
+- `test_voice_evals.MoreTests.test_a_session_as_a_whole`
+- Real voice: `open-in-a-finished-session`
+- Real voice: `decided-earlier`
+- Real voice: `an-old-summary-is-renewed`
+- Real voice: `its-own-earlier-work`
+
+### no-made-up-reason
+What neither the latest answer nor the summary says, such as why something failed, the voice does not make up from the two. Where they differ, the latest answer is right. With only the start of an answer the voice gets no summary at all.
+
+- `test_summary.Voice.test_it_comes_with_the_latest_answer_as_data`
+- `test_summary.Voice.test_by_its_name_too_with_the_whole_answer`
+- `test_summary.Understood.test_only_a_current_one_names_open_points`
+- `test_voice_evals.MoreTests.test_the_summary_misread_is_caught`
+- Real voice: `a-reason-nobody-wrote`
+- Real voice: `the-latest-answer-wins`
 
 ### subject-change-is-named
 When the voice moves to another subject it says so and names it. With several answers it says how many there are.
