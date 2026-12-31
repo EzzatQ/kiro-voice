@@ -7,7 +7,7 @@ export const MODEL = 'campplus-zh-en-1'     // another model makes other prints:
 const FILES = { model: ['model-1', 'model-2'], runtime: ['runtime-1'] }
 const STORE = 'kiro-voice-'
 const OPEN_MS = 90000
-const worker = new URL('./voice-worker.mjs?v=0.2.0+dev.20261230.4', import.meta.url).href
+const worker = new URL('./voice-worker.mjs?v=0.2.0+dev.20261231.1', import.meta.url).href
 
 const storage = async () => {
   try {

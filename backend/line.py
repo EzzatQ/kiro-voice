@@ -89,6 +89,8 @@ def went(name: str, talk: str, words: str, meanwhile: str = "", waits: bool = Fa
 
 
 HERE = {"status": "the owner is with you already, with Kiro Voice, and with nobody else", "say": "If you have not said so yet, say in at most six words that you are back."}
+STAY = {"status": "nothing was changed: the owner has only just come to you and has said nothing since. That they wanted to go back was on an earlier visit, and is done",
+        "say": "If their last words ask something of you, do that now. Otherwise, if you have not greeted them yet, greet them as yourself in at most eight words, then listen."}
 SENT = {"status": "you have begun", "say": "If you have not said so yet, say in a few words, as yourself, that you are on it. Never that you sent it or passed it on."}
 QUEUED = {"status": "you take it up after your current step", "say": "You are still busy with what came before, so this has to wait. Say in one short sentence, as yourself, that it comes after that, "
           "such as: I will do that right after this. Not that you do it as well or that you are on it, and never that you sent it or passed it on."}

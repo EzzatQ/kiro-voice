@@ -1,11 +1,11 @@
 // Tries the voice filter without a call: two lanes show what a call would hear and what stays out, each thing said gets a yes
 // or a no, and the owner moves the limits until it fits them. The same filter as in a call; nothing leaves this page.
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { Mic } from './call-audio.mjs?v=0.2.0+dev.20261230.4'
-import { Icon, LS_MIC, errText, read } from './parts.mjs?v=0.2.0+dev.20261230.4'
-import { LIMITS, VoiceFilter, limitsOf } from './voice-filter.mjs?v=0.2.0+dev.20261230.4'
-import { decide } from './only-me.mjs?v=0.2.0+dev.20261230.4'
-import { fromInt16 } from './voiceprint.mjs?v=0.2.0+dev.20261230.4'
+import { Mic } from './call-audio.mjs?v=0.2.0+dev.20261231.1'
+import { Icon, LS_MIC, errText, read } from './parts.mjs?v=0.2.0+dev.20261231.1'
+import { LIMITS, VoiceFilter, limitsOf } from './voice-filter.mjs?v=0.2.0+dev.20261231.1'
+import { decide } from './only-me.mjs?v=0.2.0+dev.20261231.1'
+import { fromInt16 } from './voiceprint.mjs?v=0.2.0+dev.20261231.1'
 
 const h = React.createElement
 const SHOWN = 90           // frames in the lanes: 9 s

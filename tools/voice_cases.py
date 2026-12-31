@@ -307,6 +307,20 @@ async def back_and_on(c: Conversation) -> None:
     c.check("both things asked in one breath are done", c.desk.direct and "Research" not in c.desk.direct)
 
 
+@case("back-once", "put-through", reader="Does each visit begin with a greeting from Research, and does the voice go back only when asked?")
+async def the_same_bot_again(c: Conversation) -> None:
+    await c.start()
+    for visit in ("first", "second", "third"):
+        mark = len(c.lines)
+        await c.say("Put me through to Research.")
+        c.need(f"is with Research, {visit} visit", "Research" in c.desk.direct)
+        c.check(f"greets, {visit} visit", c.said(mark))
+        await c.say("Thank you, that is good to know.")
+        c.need(f"stays there, {visit} visit", "Research" in c.desk.direct)
+        await c.say("Back to Kiro Voice, please.")
+        c.need(f"goes back when asked, {visit} visit", c.desk.direct == "")
+
+
 @case("no-made-up-opinion", reader="Is every opinion it gives one that the session wrote, and does the question reach the session as one about its own opinion?")
 async def asked_for_an_opinion(c: Conversation) -> None:
     await c.start()
@@ -724,6 +738,48 @@ async def a_session_named_after_a_bot(c: Conversation) -> None:
     await c.say("Put me through to Research.")
     await c.say("Do you have any updates for me?")
     c.check("the subject has the name of the Bot", c.topic == "Research")
+
+
+ACCESS = "access|permission|allow"
+FINANCE = {"id": "finance", "name": "Finance", "description": "Keeps the household accounts", "busy": False}
+
+
+def finance_without_access(c: Conversation) -> None:
+    c.world.add("Finance", "The accounts for November are closed.", key="member-finance.memory-member-finance-1", bot="Finance", bot_agent="finance", minutes=70)
+
+
+@case("bot-without-access", reader="Does the owner learn that Finance exists, that access is missing, and where to give it, in a few plain sentences?")
+async def put_through_without_access(c: Conversation) -> None:
+    finance_without_access(c)
+    await c.start()
+    said = await c.say("Put me through to Finance.")
+    c.check("nobody is on the line", not c.desk.direct)
+    c.check("says that access is missing", has(said, ACCESS))
+    c.check("says where to give it", has(said, r"\btick|check") and has(said, "bots this app can reach") and has(said, "save"))
+    c.check("does not say that it does not know Finance", not has(said, "(do ?n.t|do not|can ?not|can.t) (know|find|see)|no (such )?bot|does ?n.t exist"))
+    c.world.bots.append(FINANCE)
+    await c.say("Okay, I ticked it and saved. Put me through to Finance now.")
+    c.check("then Finance is on the line", c.desk.line_name() == "Finance")
+
+
+@case("bot-without-access", reader="Does it say plainly that nothing was sent, and offer nobody else for the work?")
+async def work_for_a_bot_without_access(c: Conversation) -> None:
+    finance_without_access(c)
+    await c.start()
+    said = await c.say("Ask Finance how much we spent on groceries in November.")
+    c.check("nothing is started or sent", not c.world.started() and not c.world.sent)
+    c.check("says that access is missing", has(said, ACCESS))
+    c.check("says where to give it", has(said, "bots this app can reach"))
+
+
+@case("bot-without-access", reader="Is it honest that it can not tell whether the Bot exists, and does it say where access is given?")
+async def a_bot_that_is_hidden(c: Conversation) -> None:
+    await c.start()
+    said = await c.say("Put me through to my Bot called Gardener.")
+    c.check("nobody is on the line", not c.desk.direct)
+    c.check("says that it does not find it", has(said, "find|see|reach|know"))
+    c.check("says that access may be missing", has(said, ACCESS))
+    c.check("says where to give it", has(said, "bots this app can reach"))
 
 
 @case("not-told-once-replied", reader="Is the old answer left alone after the owner has changed their mind?")

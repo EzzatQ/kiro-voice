@@ -1,12 +1,12 @@
 // Teaches the app the owner's voice. The recording stays in this page and is thrown away; only the voice print is kept.
 import React, { useEffect, useRef, useState } from 'react'
-import { apiBase } from './link.mjs?v=0.2.0+dev.20261230.4'
-import { Mic } from './call-audio.mjs?v=0.2.0+dev.20261230.4'
-import { Icon, LS_MIC, errText, read } from './parts.mjs?v=0.2.0+dev.20261230.4'
-import { MODEL, openModel } from './voice-model.mjs?v=0.2.0+dev.20261230.4'
-import { Ear } from './only-me.mjs?v=0.2.0+dev.20261230.4'
-import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.2.0+dev.20261230.4'
-import { kind } from './voice-filter.mjs?v=0.2.0+dev.20261230.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261231.1'
+import { Mic } from './call-audio.mjs?v=0.2.0+dev.20261231.1'
+import { Icon, LS_MIC, errText, read } from './parts.mjs?v=0.2.0+dev.20261231.1'
+import { MODEL, openModel } from './voice-model.mjs?v=0.2.0+dev.20261231.1'
+import { Ear } from './only-me.mjs?v=0.2.0+dev.20261231.1'
+import { alike, fromInt16, join, middle } from './voiceprint.mjs?v=0.2.0+dev.20261231.1'
+import { kind } from './voice-filter.mjs?v=0.2.0+dev.20261231.1'
 
 const h = React.createElement
 const NEED = 120       // frames of speech: 12 s

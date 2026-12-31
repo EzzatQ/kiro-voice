@@ -1134,6 +1134,8 @@ class Call:
             link.setup.tools = desk.tools
             link.setup.voice = self._voice_of(key, self._config, self._provider)
             self._background_tools = {tool["name"] for tool in desk.tools if tool.get("async")}
+            if left and words:
+                link.forget(words)      # else the voice there goes back at once when the owner comes again
             self._start_renewal("the owner is put through" if key else "the owner is back", to=key)
             if greet:
                 await self._note(desk.connected_note(words, left, talk))

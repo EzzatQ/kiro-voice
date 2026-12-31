@@ -2,10 +2,10 @@
 // then start or stop. The dashboard keeps this file until a reload, so the store may be of another release: only
 // what starts and stops a call is needed from it, and everything else may be missing.
 import { useEffect } from 'react'
-import * as store from './store.mjs?v=0.2.0+dev.20261230.4'
-import * as report from './report.mjs?v=0.2.0+dev.20261230.4'
-import * as build from './build.mjs?v=0.2.0+dev.20261230.4'
-import { useClientOrError, useHost } from './host.mjs?v=0.2.0+dev.20261230.4'
+import * as store from './store.mjs?v=0.2.0+dev.20261231.1'
+import * as report from './report.mjs?v=0.2.0+dev.20261231.1'
+import * as build from './build.mjs?v=0.2.0+dev.20261231.1'
+import { useClientOrError, useHost } from './host.mjs?v=0.2.0+dev.20261231.1'
 
 const ONE_CLICK_MS = 400
 let last = -Infinity

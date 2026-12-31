@@ -1,8 +1,8 @@
 // "Answer only my voice" in a call: it loads what it needs, lets nothing through until then, and outlives a broken line.
-import { apiBase } from './link.mjs?v=0.2.0+dev.20261230.4'
-import { onPhone } from './awake.mjs?v=0.2.0+dev.20261230.4'
-import { MODEL, openModel } from './voice-model.mjs?v=0.2.0+dev.20261230.4'
-import { O, OnlyMe } from './only-me.mjs?v=0.2.0+dev.20261230.4'
+import { apiBase } from './link.mjs?v=0.2.0+dev.20261231.1'
+import { onPhone } from './awake.mjs?v=0.2.0+dev.20261231.1'
+import { MODEL, openModel } from './voice-model.mjs?v=0.2.0+dev.20261231.1'
+import { O, OnlyMe } from './only-me.mjs?v=0.2.0+dev.20261231.1'
 
 export const kind = () => (onPhone() ? 'phone' : 'computer')     // their microphones differ, so each can have its own voice print
 export const LIMITS = { match: O.match, short: O.short }

@@ -189,6 +189,25 @@ class NovaTests(unittest.IsolatedAsyncioTestCase):
         await self.p.change("bot")
         self.assertEqual([t for r, _, t in self.streams[3].texts() if r != "SYSTEM"], ["how high is it"])
 
+    async def test_a_goodbye_is_not_carried_over_to_the_next_visit(self):
+        await self.p.change("bot")
+        kept = [("USER", "how high is it"), ("ASSISTANT", "330 metres.")]
+        bye = [("USER", "back to"), ("USER", "kiro voice")]
+        told = ("USER", "[SESSION EVENT] Result of send_to_task: call put_through")
+        for after in ([], [("ASSISTANT", "One moment.")], [told], [told, ("ASSISTANT", "One moment.")]):
+            self.p._history = [*kept, *bye, *after]
+            self.p.forget("back to  kiro voice")
+            self.assertEqual(self.p._history, kept)
+        for other in ([*bye, ("USER", "and how old")], [("USER", "back"), ("ASSISTANT", "Hi."), ("USER", "how old is it")]):
+            self.p._history = [*kept, *other]
+            self.p.forget("back to kiro voice")
+            self.assertEqual(self.p._history, [*kept, *other], "other words came last")
+        self.p._history = [*kept, *bye]
+        self.p.forget("back to kiro voice")
+        await self.p.change("")
+        await self.p.change("bot")
+        self.assertEqual([t for r, _, t in self.streams[-1].texts() if r != "SYSTEM"], ["how high is it", "330 metres."])
+
     async def test_rest_closes_the_connection_and_the_next_one_knows_the_thread(self):
         await self.feed(*text("u", "USER", "find a flight"), *text("f", "ASSISTANT", "On it."))
         for _ in range(2):
